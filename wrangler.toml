@@ -1,0 +1,34 @@
+name = "dnd-table"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+
+# 前端靜態資產（public/index.html），與 Worker 同一個部署（同源，不需要 CORS）
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# 房間狀態：每房一個 Durable Object（SQLite-backed）。這是唯一的 storage binding。
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomDO"]
+
+# Plain vars（也可在 Dashboard > Worker > Settings > Variables and Secrets 新增/修改）
+[vars]
+AI_PROVIDER = "openai-compatible"
+AI_BASE_URL = "https://api.openai.com/v1"
+AI_MODEL = "gpt-4o-mini"
+N8N_AI_WEBHOOK_URL = ""
+PUBLIC_BASE_URL = ""
+ALLOWED_ORIGINS = ""
+MAX_PLAYERS_PER_ROOM = "12"
+ROOM_TTL_DAYS = "30"
+AI_MAX_TOKENS = "800"
+AI_TEMPERATURE = "0.8"
+
+# Secrets（不要寫在這裡，用指令或 Dashboard 新增）：
+#   wrangler secret put AI_API_KEY
+#   wrangler secret put SESSION_SECRET

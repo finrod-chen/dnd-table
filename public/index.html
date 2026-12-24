@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DND 線上跑團｜霧汐港與沉鐘</title>
+<meta name="theme-color" content="#58180d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Noto+Serif+TC:wght@400;600;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Noto+Serif+TC:wght@400;600;700;900&display=swap" rel="stylesheet"></noscript>
+<meta name="description" content="貼連結給朋友就能加入的線上桌上角色扮演：建角、擲骰、戰鬥追蹤、AI 隊友與 AI DM。">
+<style>
+:root{
+--parchment:#f7ead0;--parchment2:#fdf3dc;--parchment3:#efe0bd;
+--ink:#241a12;--ink2:#4a3826;--muted:#6d5638;
+--burgundy:#58180d;--red:#822000;--red2:#9c2b12;
+--gold:#c9ad6a;--gold2:#a8894a;--goldlight:#e8d29a;
+--line:#b89b62;--ok:#3f6212;
+--serif:"Noto Serif TC","Songti TC","PMingLiU",Georgia,serif;
+--display:"Cinzel","Noto Serif TC","Songti TC",Georgia,serif;
+--noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.32 0 0 0 0 0.16 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--ink);font-family:var(--serif);line-height:1.65;font-size:16px;
+background:
+ radial-gradient(120% 70% at 50% -10%,#7a2a16 0%,transparent 55%),
+ radial-gradient(90% 60% at 50% 115%,#3a0f06 0%,transparent 60%),
+ linear-gradient(160deg,#4a1409,#2b0c05 55%,#1d0703);
+min-height:100vh}
+/* ---- book cover header ---- */
+header{position:sticky;top:0;z-index:20;text-align:center;color:var(--goldlight);
+padding:16px 16px 12px;
+background:
+ linear-gradient(180deg,rgba(0,0,0,.35),transparent 40%,rgba(0,0,0,.45)),
+ var(--noise),
+ linear-gradient(180deg,#6d1f0e,#58180d 60%,#431207);
+border-bottom:3px double var(--gold);
+box-shadow:0 4px 18px rgba(0,0,0,.55)}
+header .crest{display:flex;align-items:center;justify-content:center;gap:14px}
+header .crest svg{width:44px;height:44px;flex:0 0 auto;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+h1{font-family:var(--display);font-size:clamp(22px,6vw,34px);font-weight:900;letter-spacing:.14em;margin:0;
+color:var(--goldlight);text-shadow:0 1px 0 #2b0c05,0 2px 6px rgba(0,0,0,.7)}
+header .subtitle{font-family:var(--display);letter-spacing:.42em;font-size:11px;color:var(--gold);margin-top:2px;text-transform:uppercase}
+#roomBar{margin-top:8px;color:#e6cf9e;font-size:13px}
+#roomBar .muted{color:#d8bd85;word-break:break-all}
+/* ---- parchment page ---- */
+main{max-width:920px;margin:18px auto 0;padding:26px 18px 110px;position:relative;
+background:
+ radial-gradient(60% 40% at 8% 4%,rgba(160,110,50,.20),transparent 70%),
+ radial-gradient(50% 35% at 95% 90%,rgba(140,90,40,.22),transparent 70%),
+ radial-gradient(120% 90% at 50% 50%,transparent 62%,rgba(120,80,35,.28) 100%),
+ var(--noise),
+ linear-gradient(175deg,var(--parchment2),var(--parchment) 45%,var(--parchment3));
+border:1px solid #8a6a3b;
+box-shadow:0 0 0 4px rgba(201,173,106,.25),0 18px 50px rgba(0,0,0,.65),inset 0 0 60px rgba(140,95,40,.25)}
+@media(min-width:700px){main{padding:38px 44px 110px;border-radius:4px 14px 14px 4px}}
+/* chapter headings */
+h2{font-family:var(--display);font-size:clamp(19px,4.6vw,25px);font-weight:700;letter-spacing:.08em;
+color:var(--burgundy);margin:6px 0 14px;padding-bottom:8px;position:relative}
+h2::after{content:"";position:absolute;left:0;right:0;bottom:0;height:7px;
+background:linear-gradient(90deg,var(--red) 0%,var(--red2) 55%,transparent 100%);
+clip-path:polygon(0 18%,100% 42%,100% 58%,0 82%)}
+h2 .chap{display:block;font-size:11px;letter-spacing:.5em;color:var(--gold2);text-transform:uppercase;margin-bottom:2px}
+h3{font-family:var(--display);font-size:16px;letter-spacing:.06em;color:var(--red);margin:16px 0 6px;
+border-bottom:1px solid var(--gold);padding-bottom:3px}
+p{margin:8px 0}
+/* cards = rulebook panels / stat blocks */
+.card{position:relative;margin:22px 0;padding:20px 18px 18px;
+background:linear-gradient(180deg,rgba(255,250,235,.75),rgba(247,234,208,.55)),var(--noise);
+border:1px solid var(--gold2);
+box-shadow:inset 0 0 0 3px rgba(253,243,220,.8),inset 0 0 0 4px rgba(168,137,74,.55),0 3px 10px rgba(90,55,20,.18)}
+.card::before,.card::after{content:"❦";position:absolute;color:var(--gold2);font-size:15px;line-height:1;background:transparent}
+.card::before{top:5px;left:8px}.card::after{bottom:5px;right:8px;transform:scaleX(-1)}
+label{display:block;font-family:var(--display);font-size:12.5px;font-weight:700;letter-spacing:.14em;
+color:var(--burgundy);margin:14px 0 5px;text-transform:uppercase}
+input,select,textarea{width:100%;padding:10px 12px;font-family:var(--serif);font-size:16px;color:var(--ink);
+background:linear-gradient(180deg,#fffaf0,#fbf0d8);border:1px solid var(--gold2);border-radius:2px;
+box-shadow:inset 0 2px 5px rgba(120,85,35,.18)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--red);outline-offset:1px;border-color:var(--red)}
+textarea{min-height:74px;resize:vertical}
+input[type=color]{padding:3px;height:44px}
+button{font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:15px;cursor:pointer;
+color:var(--goldlight);margin:12px 8px 0 0;padding:11px 20px;border-radius:2px;
+background:linear-gradient(180deg,#8c2a10,#58180d 60%,#431207);
+border:1px solid var(--gold2);
+box-shadow:inset 0 0 0 1px rgba(232,210,154,.35),0 3px 8px rgba(60,25,8,.35);
+transition:transform .08s,filter .15s}
+button:hover{filter:brightness(1.14)}button:active{transform:translateY(1px)}
+button.ghost{background:linear-gradient(180deg,#fdf3dc,#f1e2c0);color:var(--burgundy);border:1px solid var(--red)}
+button.ghost.selected{background:linear-gradient(180deg,#8c2a10,#58180d);color:var(--goldlight);border-color:var(--gold2);
+box-shadow:inset 0 0 0 1px rgba(232,210,154,.5),0 3px 8px rgba(60,25,8,.4)}
+button.small{padding:7px 13px;font-size:13px}
+button:disabled{opacity:.55;cursor:wait}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1;min-width:110px}
+.badge{display:inline-block;padding:2px 11px;margin:0 6px 4px 0;font-family:var(--display);
+font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--burgundy);
+background:linear-gradient(180deg,#f3dfae,#e2c887);border:1px solid var(--gold2);border-radius:999px;
+box-shadow:inset 0 1px 0 #fff8e6}
+.muted{color:var(--muted);font-size:13.5px}
+.err{color:var(--red2);font-weight:700;min-height:22px;text-align:center}
+/* adventure log = chronicle */
+#log{max-height:48vh;overflow:auto;display:flex;flex-direction:column;gap:0;padding-right:4px;
+scrollbar-color:var(--gold2) transparent}
+.msg{padding:9px 12px;white-space:pre-wrap;word-break:break-word;border-bottom:1px solid rgba(168,137,74,.45)}
+.msg:nth-child(odd){background:rgba(255,250,238,.5)}
+.msg .who{font-family:var(--display);font-weight:700;letter-spacing:.06em;color:var(--red);font-size:13.5px}
+.msg.roll{background:linear-gradient(90deg,rgba(201,173,106,.35),transparent);border-left:4px solid var(--gold2)}
+.msg.system{font-style:italic;color:var(--ink2)}
+.msg.ai{background:linear-gradient(90deg,rgba(88,24,13,.12),transparent);border-left:4px solid var(--burgundy)}
+/* dice = polyhedral buttons */
+.dice{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.dice button{flex:0 0 auto;width:62px;height:58px;padding:0;font-size:16px;color:var(--goldlight);
+background:radial-gradient(circle at 50% 32%,#a83a18,#58180d 68%,#380f05);
+border:none;border-radius:0;
+clip-path:polygon(50% 0%,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%);
+filter:drop-shadow(0 3px 4px rgba(60,25,8,.45))}
+.dice button:hover{filter:brightness(1.2) drop-shadow(0 3px 4px rgba(60,25,8,.45))}
+/* bottom tabs = leather book spine */
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;
+background:linear-gradient(180deg,#6d1f0e,#431207);border-top:3px double var(--gold);
+box-shadow:0 -6px 20px rgba(0,0,0,.5)}
+nav.tabs button{flex:1;background:none;border:none;box-shadow:none;margin:0;padding:11px 2px 13px;
+color:#d8bd85;font-size:14px;letter-spacing:.22em;border-radius:0}
+nav.tabs button .ic{display:block;font-size:17px;letter-spacing:0;margin-bottom:1px}
+nav.tabs button.on{color:var(--goldlight);background:linear-gradient(180deg,rgba(201,173,106,.28),transparent);
+box-shadow:inset 0 3px 0 var(--gold)}
+/* battle grid = ink map */
+#grid{display:grid;grid-template-columns:repeat(10,1fr);gap:0;margin-top:12px;
+border:2px solid var(--ink2);outline:1px solid var(--gold2);outline-offset:3px;
+background:
+ radial-gradient(circle at 88% 12%,rgba(130,32,0,.10) 0 34px,transparent 35px),
+ repeating-linear-gradient(0deg,transparent 0 31px,rgba(120,85,35,.06) 31px 32px),
+ var(--noise),linear-gradient(160deg,#f3e5c3,#e9d7ae)}
+.cell{aspect-ratio:1;border:.5px solid rgba(74,56,38,.55);display:flex;align-items:center;justify-content:center;
+font-size:11px;font-weight:700;text-align:center;cursor:pointer;overflow:hidden;padding:1px;color:var(--ink)}
+.cell:hover{background:rgba(201,173,106,.35)}
+.cell.sel{outline:2.5px solid var(--red);outline-offset:-2.5px;background:rgba(156,43,18,.16)}
+/* rulebook tables */
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:10px 0;
+border-top:2.5px solid var(--burgundy);border-bottom:2.5px solid var(--burgundy)}
+th{font-family:var(--display);letter-spacing:.1em;color:var(--goldlight);text-align:left;
+background:linear-gradient(180deg,#7a2410,#58180d);padding:7px 8px;font-size:13px}
+td{padding:7px 8px;border-bottom:1px solid rgba(168,137,74,.5);vertical-align:top}
+tbody tr:nth-child(even) td,tr:nth-child(even) td{background:rgba(201,173,106,.16)}
+tr.turn td{background:linear-gradient(90deg,rgba(156,43,18,.28),rgba(201,173,106,.3))!important;font-weight:700}
+/* stat blocks */
+.statblock{margin:16px 0;padding:14px 16px 12px;position:relative;
+background:linear-gradient(180deg,#fdf6e3,#f7ead0),var(--noise);
+border:1px solid var(--gold2);box-shadow:0 4px 14px rgba(90,55,20,.25)}
+.statblock::before,.statblock::after{content:"";display:block;height:7px;margin:-14px -16px 10px;
+background:linear-gradient(90deg,var(--burgundy),var(--red2) 60%,var(--burgundy));
+clip-path:polygon(0 0,100% 38%,100% 62%,0 100%)}
+.statblock::after{margin:12px -16px -12px;transform:scaleY(-1)}
+.statblock .sb-name{font-family:var(--display);font-size:21px;font-weight:900;letter-spacing:.06em;color:var(--burgundy);line-height:1.25}
+.statblock .sb-sub{font-style:italic;color:var(--ink2);font-size:13.5px;border-bottom:1px solid var(--gold);padding-bottom:6px}
+.statblock .sb-line{font-size:14.5px;margin:5px 0}.statblock .sb-line b{color:var(--red)}
+.abilities{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;text-align:center;margin:10px 0;
+border-top:1px solid var(--gold);border-bottom:1px solid var(--gold);padding:7px 0}
+.abilities div b{display:block;font-family:var(--display);font-size:11px;letter-spacing:.08em;color:var(--burgundy)}
+.abilities div span{font-size:16px;font-weight:700}
+.abilities div i{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+/* rules two-column */
+@media(min-width:760px){.rules-cols{columns:2;column-gap:38px;column-rule:1px solid rgba(168,137,74,.6)}
+.rules-cols .rule{break-inside:avoid}}
+.rule h3{margin-top:4px}
+.dropcap::first-letter{font-family:var(--display);font-size:3.1em;font-weight:900;line-height:.82;
+float:left;padding:4px 10px 0 0;color:var(--burgundy);text-shadow:1px 1px 0 var(--gold)}
+.ornament{text-align:center;color:var(--gold2);letter-spacing:1.2em;margin:18px 0 4px;font-size:14px;user-select:none}
+.hidden{display:none!important}
+::selection{background:var(--gold);color:var(--burgundy)}
+@media(max-width:520px){main{margin-top:0;border-left:none;border-right:none;padding:20px 14px 104px}
+.card{padding:16px 13px}.abilities{grid-template-columns:repeat(3,1fr)}
+.dice button{width:54px;height:50px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="crest"><svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#c9ad6a" stroke-width="4" stroke-linecap="round"><path d="M18 14 L74 70M74 70l8 8M66 78l12-12" fill="none"/><path d="M82 14 L26 70M26 70l-8 8M34 78L22 66" fill="none"/></g><circle cx="50" cy="46" r="5" fill="#c9ad6a"/></svg><div><h1>DND 線上跑團</h1><div class="subtitle">霧汐港與沉鐘 · 冒險者手冊</div></div><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#e8d29a" stroke-width="3" stroke-linejoin="round"><polygon points="50,4 92,27 92,73 50,96 8,73 8,27" fill="#431207"/><polygon points="50,20 78,66 22,66"/><path d="M50 4v16M92 27 78 66M8 27l14 39M50 96 22 66M50 96l28-30M8 73h84"/></g><text x="50" y="60" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-size="24" font-weight="900" fill="#e8d29a">20</text></svg></div>
+  <div id="roomBar">貼連結給朋友就能加入，不需要帳號。</div>
+</header>
+<main>
+  <div id="err" class="err" role="alert"></div>
+
+  <!-- 入口 -->
+  <section id="entry">
+    <div class="card" id="joinCard">
+      <h2><span class="chap">Chapter I · 入團</span>加入房間</h2>
+      <div id="joinInfo" class="muted">輸入房間代碼，或直接開啟朋友貼給你的連結。</div>
+      <label>房間代碼</label><input id="joinCode" maxlength="6" style="text-transform:uppercase" placeholder="例如 HSH5A6">
+      <label>你的顯示名稱</label><input id="joinName" maxlength="30" placeholder="朋友怎麼稱呼你">
+      <label>房間密碼（若有）</label><input id="joinPassword" type="password" maxlength="100">
+      <button id="joinBtn">加入房間</button>
+    </div>
+    <div class="card">
+      <h2><span class="chap">Chapter II · 開團</span>開新團</h2>
+      <label>團名</label><input id="createName" maxlength="60" value="霧汐港與沉鐘">
+      <label>你的顯示名稱（房主／DM）</label><input id="createHost" maxlength="30" placeholder="你的名字">
+      <label>房間密碼（可留空，建議設定）</label><input id="createPassword" type="password" maxlength="100">
+      <label>誰當 DM？</label>
+      <div class="row">
+        <button type="button" class="ghost" id="dmHuman">🧑 我當 DM</button>
+        <button type="button" class="ghost" id="dmAi">🎭 AI 當 DM</button>
+      </div>
+      <button id="createBtn">建立房間</button>
+    </div>
+  </section>
+
+  <!-- 桌面 -->
+  <section id="tab-table" class="hidden">
+    <div class="card">
+      <h2><span class="chap">Chronicle</span>冒險紀錄</h2>
+      <div id="log"></div>
+      <label>以角色身分發言（可選）</label><select id="speakAs"><option value="">用顯示名稱</option></select>
+      <label>訊息／行動宣告</label><textarea id="msgText" maxlength="1000" placeholder="例如：我蹲下來檢查碼頭的濕腳印。"></textarea>
+      <button id="sendBtn">送出</button>
+    </div>
+    <div class="card">
+      <h2><span class="chap">Dice</span>擲骰</h2>
+      <label>標籤（例如：察覺檢定）</label><input id="rollLabel" maxlength="60">
+      <div class="row">
+        <div><label>修正值</label><input id="rollMod" type="number" value="0" min="-20" max="20"></div>
+        <div><label>優勢／劣勢（d20）</label>
+          <select id="rollAdv"><option value="">一般</option><option value="adv">優勢</option><option value="dis">劣勢</option></select></div>
+      </div>
+      <div class="dice" id="diceBtns"></div>
+      <div class="muted">所有擲骰公開記錄，全團同步看得到。</div>
+    </div>
+    <div class="card">
+      <h2><span class="chap">Companions</span>AI 隊友與 DM</h2>
+      <div id="aiState" class="muted">檢查 AI 設定中…</div>
+      <div id="aiHostTools"></div>
+      <label>給 AI 的請求</label><textarea id="aiPrompt" maxlength="500" placeholder="例如：我們走進燈塔，請推進劇情。"></textarea>
+      <button id="aiDmBtn">🎭 AI DM 推進劇情</button>
+      <button id="aiCompanionBtn" class="ghost">🤖 請 AI 隊友行動</button>
+    </div>
+    <div class="card">
+      <h2><span class="chap">Battle Map</span>戰棋（10×8）</h2>
+      <div class="row">
+        <div><label>棋子名稱</label><input id="tokenLabel" maxlength="20" placeholder="角色名縮寫"></div>
+        <div><label>顏色</label><input id="tokenColor" type="color" value="#822000"></div>
+      </div>
+      <button id="tokenAdd" class="small">新增棋子到左上角</button>
+      <span class="muted">點棋子選取，再點格子移動（只能移自己的，DM 可移全部）。</span>
+      <div id="grid" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- 角色 -->
+  <section id="tab-characters" class="hidden">
+    <div class="card"><h2><span class="chap">The Party</span>隊伍</h2><div id="party"></div></div>
+    <div class="card">
+      <h2><span class="chap">Character</span>我的角色</h2>
+      <div class="row">
+        <div><label>角色名</label><input id="chName" maxlength="40"></div>
+        <div><label>等級</label><input id="chLevel" type="number" value="1" min="1" max="20"></div>
+      </div>
+      <div class="row">
+        <div><label>種族（SRD）</label><select id="chAncestry">
+          <option>人類</option><option>精靈</option><option>矮人</option><option>半身人</option><option>侏儒</option>
+          <option>半精靈</option><option>半獸人</option><option>提夫林</option><option>龍裔</option></select></div>
+        <div><label>職業（SRD）</label><select id="chClass">
+          <option>戰士</option><option>法師</option><option>牧師</option><option>盜賊</option><option>遊俠</option>
+          <option>聖騎士</option><option>野蠻人</option><option>吟遊詩人</option><option>德魯伊</option>
+          <option>武僧</option><option>術士</option><option>邪術師</option></select></div>
+      </div>
+      <p class="muted">能力值可用標準陣列 15、14、13、12、10、8 分配。</p>
+      <div class="row" id="abilityRow"></div>
+      <div class="row">
+        <div><label>HP</label><input id="chHp" type="number" value="10"></div>
+        <div><label>最大 HP</label><input id="chMaxHp" type="number" value="10"></div>
+        <div><label>AC</label><input id="chAc" type="number" value="10"></div>
+        <div><label>速度（呎）</label><input id="chSpeed" type="number" value="30"></div>
+      </div>
+      <label>技能／熟練</label><input id="chSkills" maxlength="300" placeholder="察覺、隱匿、運動…">
+      <label>裝備</label><textarea id="chInventory" maxlength="500"></textarea>
+      <label>筆記</label><textarea id="chNotes" maxlength="1000"></textarea>
+      <button id="chSave">儲存角色</button>
+    </div>
+  </section>
+
+  <!-- 戰鬥 -->
+  <section id="tab-combat" class="hidden">
+    <div class="card">
+      <h2><span class="chap">Combat</span>先攻與戰鬥</h2>
+      <div id="combatView"></div>
+      <div id="combatHost"></div>
+    </div>
+  </section>
+
+  <!-- 劇本 -->
+  <section id="tab-adventure" class="hidden">
+    <div class="card"><h2 id="advTitle"></h2><p id="advHandout" class="dropcap"></p><div id="advActs"></div></div>
+  </section>
+
+  <!-- 規則 -->
+  <section id="tab-rules" class="hidden">
+    <div class="card">
+      <h2><span class="chap">Appendix · Rules</span>規則速查（SRD 5.1 相容）</h2>
+      <div class="rules-cols"><div class="rule"><h3>基本檢定</h3><p>擲 d20 + 能力修正值（+ 熟練加值，若熟練）≥ DC 即成功。能力修正值 =（能力值 − 10）÷ 2，無條件捨去。熟練加值：1–4 級 +2，5–8 級 +3，9–12 級 +4，13–16 級 +5，17–20 級 +6。</p></div><div class="rule"><h3>優勢與劣勢</h3><p>擲兩顆 d20 取高（優勢）或取低（劣勢）；同時有兩者時互相抵銷。</p></div><div class="rule"><h3>戰鬥回合</h3><p>先攻決定順序。每回合可移動至多速度距離、執行一個動作，另可能有附贈動作與反應。攻擊檢定 d20 + 攻擊加值 ≥ 目標 AC 即命中，再擲傷害骰。</p></div><div class="rule"><h3>死亡豁免</h3><p>HP 降至 0 時倒地，每回合擲 d20：10 以上成功一次，低於 10 失敗一次；成功 3 次穩定，失敗 3 次死亡。擲出 20 回復 1 HP，擲出 1 算失敗兩次。</p></div><div class="rule"><h3>休息</h3><p>短休至少 1 小時，可花費生命骰回復 HP。長休至少 8 小時，回復全部 HP 與一半生命骰。</p></div><div class="rule"><h3>常見狀態</h3><p>倒地（攻擊者近戰有優勢、遠程有劣勢；自身攻擊有劣勢）、中毒（攻擊與能力檢定有劣勢）、束縛（速度 0、攻擊有劣勢、被攻擊有優勢、敏捷豁免有劣勢）、昏迷（無法行動、被近距離命中自動重擊）。</p>
+      <p class="muted">本頁規則摘要依 System Reference Document 5.1（SRD 5.1）撰寫，SRD 5.1 以 Creative Commons Attribution 4.0 International（CC-BY 4.0）授權釋出。劇本《霧汐港與沉鐘》為原創內容。</p></div></div>
+      </div>
+  </section>
+</main>
+
+<nav class="tabs hidden" id="tabs">
+  <button data-tab="table" class="on"><span class="ic">⚜</span>桌面</button>
+  <button data-tab="characters"><span class="ic">♞</span>角色</button>
+  <button data-tab="combat"><span class="ic">⚔</span>戰鬥</button>
+  <button data-tab="adventure"><span class="ic">✦</span>劇本</button>
+  <button data-tab="rules"><span class="ic">❦</span>規則</button>
+</nav>
+
+<script>
+const $=id=>document.getElementById(id);
+const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null};
+const ABIL=[["str","力量"],["dex","敏捷"],["con","體質"],["int","智力"],["wis","感知"],["cha","魅力"]];
+$("abilityRow").innerHTML=ABIL.map(([k,n])=>`<div><label>${n}</label><input id="ab-${k}" type="number" value="10" min="1" max="30"></div>`).join("");
+$("diceBtns").innerHTML=[4,6,8,10,12,20,100].map(s=>`<button class="ghost" data-sides="${s}">d${s}</button>`).join("");
+function err(t){$("err").textContent=t||""}
+async function api(path,opts={}){
+  const res=await fetch(path,{method:opts.method||"GET",headers:{"content-type":"application/json",...(state.token?{"x-player-token":state.token}:{})},body:opts.body?JSON.stringify(opts.body):undefined});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||("請求失敗 "+res.status));
+  return data;
+}
+function saveSession(){localStorage.setItem("dnd-session",JSON.stringify({code:state.code,token:state.token,playerId:state.playerId}))}
+function enterRoom(data){
+  state.code=data.code;state.token=data.token;state.playerId=data.playerId;state.room=data.room;
+  saveSession();
+  history.replaceState(null,"","?room="+state.code);
+  render();
+}
+async function refresh(){
+  if(!state.code||!state.token)return;
+  try{const d=await api("/api/rooms/"+state.code);if(d.joined){state.room=d.room;render()}}catch(e){/* 輪詢失敗靜默，下次再試 */}
+}
+setInterval(refresh,3000);
+
+$("dmHuman").onclick=()=>{state.aiDmChoice=false;$("dmHuman").classList.add("selected");$("dmAi").classList.remove("selected")};
+$("dmAi").onclick=()=>{state.aiDmChoice=true;$("dmAi").classList.add("selected");$("dmHuman").classList.remove("selected")};
+$("dmHuman").click();
+
+$("createBtn").onclick=async()=>{err("");
+  try{const d=await api("/api/rooms",{method:"POST",body:{name:$("createName").value,hostName:$("createHost").value,password:$("createPassword").value,aiDm:state.aiDmChoice}});
+  enterRoom(d)}catch(e){err(e.message)}};
+$("joinBtn").onclick=async()=>{err("");
+  const code=$("joinCode").value.trim().toUpperCase();
+  try{const d=await api("/api/rooms/"+code+"/join",{method:"POST",body:{displayName:$("joinName").value,password:$("joinPassword").value}});
+  enterRoom(d)}catch(e){err(e.message)}};
+
+async function post(sub,body){err("");try{const d=await api(`/api/rooms/${state.code}/${sub}`,{method:"POST",body:{token:state.token,...body}});if(d.room){state.room=d.room;render()}return d}catch(e){err(e.message);throw e}}
+$("sendBtn").onclick=async()=>{const t=$("msgText").value.trim();if(!t)return;await post("messages",{text:t,characterId:$("speakAs").value||undefined}).catch(()=>{});$("msgText").value=""};
+$("diceBtns").addEventListener("click",e=>{const s=e.target.dataset.sides;if(!s)return;
+  post("roll",{sides:+s,count:1,modifier:+$("rollMod").value||0,advantage:$("rollAdv").value||undefined,label:$("rollLabel").value,characterId:$("speakAs").value||undefined}).catch(()=>{})});
+$("chSave").onclick=()=>{const abilities={};ABIL.forEach(([k])=>abilities[k]=+$("ab-"+k).value);
+  post("characters",{character:{id:state.myCharacterId||undefined,name:$("chName").value,level:+$("chLevel").value,ancestry:$("chAncestry").value,className:$("chClass").value,abilities,hp:+$("chHp").value,maxHp:+$("chMaxHp").value,ac:+$("chAc").value,speed:+$("chSpeed").value,skills:$("chSkills").value,inventory:$("chInventory").value,notes:$("chNotes").value}}).catch(()=>{})};
+$("tokenAdd").onclick=()=>post("tokens",{action:"add",tokenData:{label:$("tokenLabel").value||"棋子",color:$("tokenColor").value,x:0,y:0}}).catch(()=>{});
+$("aiDmBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="🎭 AI DM 思考中…";
+  try{await post("ai",{mode:"dm",prompt:$("aiPrompt").value})}catch(_){}e.target.disabled=false;e.target.textContent="🎭 AI DM 推進劇情"};
+$("aiCompanionBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="🤖 AI 隊友思考中…";
+  try{await post("ai",{mode:"companion",prompt:$("aiPrompt").value})}catch(_){}e.target.disabled=false;e.target.textContent="🤖 請 AI 隊友行動"};
+
+$("tabs").addEventListener("click",e=>{const t=e.target.dataset.tab;if(!t)return;
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+  ["table","characters","combat","adventure","rules"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==t))});
+
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(){
+  const r=state.room;if(!r)return;
+  $("entry").classList.add("hidden");$("tabs").classList.remove("hidden");
+  if($("tab-table").classList.contains("hidden")&&![...document.querySelectorAll("main section")].some(s=>s.id.startsWith("tab-")&&!s.classList.contains("hidden")))$("tab-table").classList.remove("hidden");
+  const link=location.origin+location.pathname+"?room="+r.code;
+  $("roomBar").innerHTML=`<span class="badge">房間 ${esc(r.code)}</span>${r.aiDm?'<span class="badge">🎭 AI DM 開啟中</span>':""}<span class="badge">${r.players.length} 人</span>
+    <button class="small ghost" id="copyLink">複製邀請連結</button> <span class="muted">${esc(link)}</span>`;
+  $("copyLink").onclick=()=>navigator.clipboard?.writeText(link).then(()=>err("邀請連結已複製，貼給朋友即可。"));
+  // 紀錄
+  $("log").innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)}"><span class="who">${esc(m.author)}</span> ${esc(m.text)}</div>`).join("");
+  $("log").scrollTop=$("log").scrollHeight;
+  const mine=r.characters.filter(c=>c.ownerId===state.playerId);
+  if(mine[0])state.myCharacterId=mine[0].id;
+  $("speakAs").innerHTML='<option value="">用顯示名稱</option>'+mine.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  // AI 區
+  $("aiState").textContent=state.aiConfigured
+    ?`AI 已接通。AI DM：${r.aiDm?"開啟中":"關閉"}；AI 隊友：${r.aiCompanion?esc(r.aiCompanion.name)+"（"+esc(r.aiCompanion.className)+"）":"尚未加入"}`
+    :"AI 尚未設定：站長需在 Worker 設定 AI_PROVIDER 與 AI_API_KEY（或 N8N_AI_WEBHOOK_URL）後，AI DM／隊友才能使用。其他功能不受影響。";
+  $("aiHostTools").innerHTML=r.isHost?`
+    <button class="small ghost" id="toggleAiDm">${r.aiDm?"關閉 AI DM":"開啟 AI DM"}</button>
+    <button class="small ghost" id="addCompanion">${r.aiCompanion?"移除 AI 隊友":"加入 AI 隊友（霧子・遊俠）"}</button>`:"";
+  if(r.isHost){
+    $("toggleAiDm").onclick=()=>post("settings",{aiDm:!r.aiDm}).catch(()=>{});
+    $("addCompanion").onclick=()=>post("settings",{aiCompanion:r.aiCompanion?null:{name:"霧子",className:"遊俠",personality:"沉穩、好奇心強，說話簡短"}}).catch(()=>{});
+  }
+  // 棋盤
+  let cells="";
+  for(let y=0;y<8;y++)for(let x=0;x<10;x++){
+    const toks=r.tokens.filter(t=>t.x===x&&t.y===y);
+    cells+=`<div class="cell ${toks.some(t=>t.id===state.selectedToken)?"sel":""}" data-x="${x}" data-y="${y}">${toks.map(t=>`<span data-token="${t.id}" style="color:${esc(t.color)};font-weight:700">${esc(t.label)}</span>`).join(" ")}</div>`;
+  }
+  $("grid").innerHTML=cells;
+  $("grid").querySelectorAll(".cell").forEach(cell=>cell.onclick=()=>{
+    const tokEl=cell.querySelector("[data-token]");
+    if(tokEl&&state.selectedToken!==tokEl.dataset.token){state.selectedToken=tokEl.dataset.token;render();return}
+    if(state.selectedToken)post("tokens",{action:"move",tokenData:{id:state.selectedToken,x:+cell.dataset.x,y:+cell.dataset.y}}).catch(()=>{});
+  });
+  // 隊伍
+  const mod=v=>{const m=Math.floor((v-10)/2);return (m>=0?"+":"")+m};
+  $("party").innerHTML=r.characters.length?r.characters.map(c=>`<div class="statblock"><div class="sb-name">${esc(c.name)}</div><div class="sb-sub">${esc(c.ancestry)} ${esc(c.className)}，${c.level} 級 · 玩家：${esc(c.ownerName)}</div><p class="sb-line"><b>護甲等級</b> ${c.ac}　<b>生命值</b> ${c.hp}／${c.maxHp}　<b>速度</b> ${c.speed} 呎</p><div class="abilities">${ABIL.map(([k,n])=>`<div><b>${n}</b><span>${c.abilities[k]}</span><i>(${mod(c.abilities[k])})</i></div>`).join("")}</div>${c.skills?`<p class="sb-line"><b>技能</b> ${esc(c.skills)}</p>`:""}${c.inventory?`<p class="sb-line"><b>裝備</b> ${esc(c.inventory)}</p>`:""}</div>`).join(""):'<p class="muted">尚無角色，在下方建立你的角色。</p>';
+  // 戰鬥
+  const cb=r.combat;
+  $("combatView").innerHTML=cb.active
+    ?`<p>第 ${cb.round} 輪</p><table><tr><th>先攻</th><th>名稱</th><th>HP</th><th>AC</th><th>狀態</th></tr>${cb.entries.map((e,i)=>`<tr class="${i===cb.turnIndex?"turn":""}"><td>${e.initiative}</td><td>${esc(e.name)}${e.isNpc?"（NPC）":""}</td><td>${e.hp}/${e.maxHp}</td><td>${e.ac}</td><td>${esc(e.conditions)}</td></tr>`).join("")}</table>`
+    :'<p class="muted">尚未開始戰鬥。</p>';
+  $("combatHost").innerHTML=r.isHost?`
+    <h3>DM 戰鬥工具</h3>
+    <label>參戰單位（每行：名稱,先攻,HP,AC；NPC 在名稱前加 *）</label>
+    <textarea id="combatEntries" placeholder="阿嵐,18,24,15&#10;*霧鰻,12,11,12"></textarea>
+    <button class="small" id="combatStart">擲先攻開戰（依填寫值排序）</button>
+    <button class="small ghost" id="combatNext">下一回合</button>
+    <button class="small ghost" id="combatEnd">結束戰鬥</button>
+    <div class="row"><div><label>調整 HP：單位</label><select id="hpEntry">${cb.entries.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("")}</select></div>
+    <div><label>新 HP</label><input id="hpValue" type="number"></div></div>
+    <button class="small ghost" id="hpApply">套用 HP</button>`:'<p class="muted">戰鬥由 DM 操作。</p>';
+  if(r.isHost){
+    $("combatStart").onclick=()=>{const entries=$("combatEntries").value.split("\n").filter(Boolean).map(line=>{
+      const [name,init,hp,ac]=line.split(",").map(s=>s.trim());
+      return{name:name.replace(/^\*/,""),isNpc:name.startsWith("*"),initiative:+init||10,hp:+hp||10,maxHp:+hp||10,ac:+ac||10}});
+      post("combat",{action:"start",entries}).catch(()=>{})};
+    $("combatNext").onclick=()=>post("combat",{action:"next"}).catch(()=>{});
+    $("combatEnd").onclick=()=>post("combat",{action:"end"}).catch(()=>{});
+    $("hpApply").onclick=()=>post("combat",{action:"update",entryId:$("hpEntry").value,hp:+$("hpValue").value}).catch(()=>{});
+  }
+  // 劇本
+  $("advTitle").textContent="《"+r.adventure.title+"》";
+  $("advHandout").textContent=r.adventure.playerHandout;
+  $("advActs").innerHTML=r.adventure.acts.map(a=>`<h3>${esc(a.name)}</h3><p>${esc(a.player)}</p>${a.dm?`<p class="muted">DM 筆記：${esc(a.dm)}</p>`:""}`).join("");
+}
+
+// 啟動：連結代碼 / 還原 session / AI 設定狀態
+(async()=>{
+  try{state.aiConfigured=(await api("/api/config")).aiConfigured}catch(_){}
+  const params=new URLSearchParams(location.search);
+  const code=(params.get("room")||"").toUpperCase();
+  if(code){$("joinCode").value=code;
+    try{const d=await api("/api/rooms/"+code);
+      $("joinInfo").textContent=d.name?`房間「${d.name}」目前 ${d.playerCount} 人${d.hasPassword?"，需要密碼":""}。輸入顯示名稱即可加入。`:"找不到這個房間，請確認代碼。";
+    }catch(e){$("joinInfo").textContent="找不到這個房間，請確認代碼。"}}
+  try{const s=JSON.parse(localStorage.getItem("dnd-session")||"null");
+    if(s&&s.code&&s.token&&(!code||code===s.code)){state.code=s.code;state.token=s.token;state.playerId=s.playerId;await refresh()}}catch(_){}
+})();
+</script>
+</body>
+</html>
