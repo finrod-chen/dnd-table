@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v8", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v8"));
+check("service worker served v9", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v9"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -646,7 +646,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
   check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  check("SW 快取 v8", sw.includes("dicetower-shell-v8"));
+  check("SW 快取 v9", sw.includes("dicetower-shell-v9"));
 }
 
 // ---- 自動回合流程 turnFlow 狀態機 ----
@@ -982,7 +982,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("發言身分輪詢保留+頂欄不換行", html.includes("speakPrev") && html.includes(".room-slim{flex-wrap:nowrap"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v8 前後端一致", sw.includes("dicetower-shell-v8") && workerSrc.includes("dicetower-shell-v8") && !sw.includes("dicetower-shell-v7"));
+  check("SW v9 前後端一致", sw.includes("dicetower-shell-v9") && workerSrc.includes("dicetower-shell-v9") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -991,7 +991,15 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   const fs = await import("node:fs");
   const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   const guide = html.slice(html.indexOf('id="tab-guide"'), html.indexOf('id="tab-settings"'));
-  check("流程圖為編號步驟清單", guide.includes('<ol class="flow"') && (guide.match(/class="step-num"/g)||[]).length===8 && guide.includes("探索回合") && guide.includes("全員行動完，AI 隊友與 AI DM 自動推進"));
+  check("流程圖為油畫徽章步驟清單（無號碼）", guide.includes('<ol class="flow"') && (guide.match(/data-guide-icon=/g)||[]).length===8 && !guide.includes("step-num") && guide.includes("探索回合") && guide.includes("全員行動完，AI 隊友與 AI DM 自動推進"));
+  check("流程圖示金環徽章樣式", html.includes(".flow .step-icon{") && html.includes("border-radius:50%") && html.includes(".flow .step-icon img{"));
+  check("流程圖示懶載入", html.includes("loadGuideIcon") && html.includes("/guide-icons/${id}.js") && html.includes("guideIconObserver") && html.includes("hydrateGuideIcons"));
+  for (const id of ["start-party","invite","create-hero","opening","explore","combat","rest-level","recap-archive"]) {
+    const js = fs.readFileSync(new URL(`../public/guide-icons/${id}.js`, import.meta.url), "utf8");
+    const b64 = (js.match(/base64,([A-Za-z0-9+/=]+)/) || [])[1] || "";
+    const buf = Buffer.from(b64, "base64");
+    check(`說明圖示 ${id} WebP<=40KB`, js.includes(`GUIDE_ICON_ART["${id}"]`) && buf.subarray(0,4).toString() === "RIFF" && buf.subarray(8,12).toString() === "WEBP" && buf.length <= 40960);
+  }
   check("流程圖無 chevron clip-path", !html.includes("clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%") && html.includes(".flow .step{position:relative;display:flex") && html.includes(".flow::before"));
   check("流程卡手機文字可換行", html.includes(".flow .step b{") && html.includes("overflow-wrap:anywhere") && html.includes("@media(min-width:760px){.flow{display:grid"));
   // TTS robust fixes
@@ -1008,7 +1016,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("手動朗讀走 speakText", html.includes("await speakText(m.text,m.id)") && html.includes('data-speak='));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v8 前後端一致", sw.includes("dicetower-shell-v8") && workerSrc.includes("dicetower-shell-v8") && !sw.includes("dicetower-shell-v7"));
+  check("SW v9 前後端一致", sw.includes("dicetower-shell-v9") && workerSrc.includes("dicetower-shell-v9") && !sw.includes("dicetower-shell-v8"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

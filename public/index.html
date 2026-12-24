@@ -275,12 +275,14 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
 /* system guide */
 .guide-toc{columns:2;column-gap:28px}.guide-toc a{color:var(--red);font-weight:700;text-decoration:none}
 .guide-toc li{margin:5px 0;break-inside:avoid}
-/* 整輪流程：垂直時間軸步驟卡（手機優先，無 clip-path 箭頭） */
+/* 整輪流程：垂直時間軸步驟卡＋油畫徽章圖示（手機優先，無步驟號碼） */
 .flow{list-style:none;margin:16px 0 6px;padding:0;position:relative}
-.flow::before{content:"";position:absolute;left:19px;top:14px;bottom:14px;width:2px;background:linear-gradient(180deg,var(--gold2),var(--red),var(--gold2));opacity:.55}
+.flow::before{content:"";position:absolute;left:39px;top:14px;bottom:14px;width:2px;background:linear-gradient(180deg,var(--gold2),var(--red),var(--gold2));opacity:.55}
 .flow .step{position:relative;display:flex;gap:14px;align-items:flex-start;margin:0 0 10px;padding:12px 14px 12px 12px;border:1px solid var(--gold2);border-radius:4px;background:linear-gradient(180deg,#fff8e6,#f3e3bc);box-shadow:0 2px 8px rgba(88,24,13,.12)}
 .flow .step:last-child{margin-bottom:0}
-.flow .step-num{flex:0 0 auto;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:900;font-size:16px;color:var(--goldlight);background:radial-gradient(circle at 35% 30%,var(--accent2),var(--accent));border:2px solid var(--gold2);box-shadow:0 0 0 3px #fff8e6;z-index:1}
+.flow .step-icon{flex:0 0 auto;width:56px;height:56px;border-radius:50%;overflow:hidden;border:2px solid var(--gold2);box-shadow:0 0 0 3px #fff8e6,0 2px 8px rgba(88,24,13,.25);z-index:1;background:radial-gradient(circle at 35% 30%,var(--accent2),var(--accent))}
+.flow .step-icon img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+.flow .step-icon img.loading{opacity:0}
 .flow .step-body{min-width:0;flex:1}
 .flow .step b{display:block;font-family:var(--display);font-size:16.5px;letter-spacing:.05em;color:var(--burgundy);line-height:1.35;overflow-wrap:anywhere}
 .flow .step span{display:block;margin-top:2px;font-size:13.5px;line-height:1.55;color:var(--ink2);overflow-wrap:anywhere}
@@ -640,14 +642,14 @@ nav.tabs button .ic{display:block;font-size:15px;margin:0;line-height:1.15}
       <h2><span class="chap">System Guide</span>系統說明：整輪遊戲操作流程</h2>
       <p class="dropcap">這一頁把一場團從開團、加入、建角、探索、戰鬥、休息升級，到結束封存的完整流程寫清楚。第一次玩先看快速清單，卡住時再查對應章節。</p>
       <ol class="flow" aria-label="整輪流程">
-        <li class="step"><span class="step-num" aria-hidden="true">1</span><span class="step-body"><b>開團</b><span>房主選劇本、設密碼，決定真人 DM 或 AI DM。</span></span></li>
-        <li class="step"><span class="step-num" aria-hidden="true">2</span><span class="step-body"><b>邀請加入</b><span>把邀請連結貼給朋友，填顯示名稱就能進房。</span></span></li>
-        <li class="step"><span class="step-num" aria-hidden="true">3</span><span class="step-body"><b>建角</b><span>選職業範本一鍵建立，熟悉後再進階自訂。</span></span></li>
-        <li class="step"><span class="step-num" aria-hidden="true">4</span><span class="step-body"><b>開場</b><span>DM 展示手冊與場景，唸出開場把大家帶進故事。</span></span></li>
-        <li class="step"><span class="step-num" aria-hidden="true">5</span><span class="step-body"><b>探索回合</b><span>全員行動完，AI 隊友與 AI DM 自動推進到下一回合。</span></span></li>
-        <li class="step"><span class="step-num" aria-hidden="true">6</span><span class="step-body"><b>戰鬥</b><span>照先攻輪流行動，怪物回合自動結算跳過。</span></span></li>
-        <li class="step"><span class="step-num" aria-hidden="true">7</span><span class="step-body"><b>休息／升級</b><span>短休、長休回復狀態，XP 夠了就升級。</span></span></li>
-        <li class="step"><span class="step-num" aria-hidden="true">8</span><span class="step-body"><b>提要／封存</b><span>產生本場提要與劇情記憶，匯出備份後關閉房間。</span></span></li>
+        <li class="step"><span class="step-icon" aria-hidden="true"><img data-guide-icon="start-party" class="loading" alt="" loading="lazy" decoding="async"></span><span class="step-body"><b>開團</b><span>房主選劇本、設密碼，決定真人 DM 或 AI DM。</span></span></li>
+        <li class="step"><span class="step-icon" aria-hidden="true"><img data-guide-icon="invite" class="loading" alt="" loading="lazy" decoding="async"></span><span class="step-body"><b>邀請加入</b><span>把邀請連結貼給朋友，填顯示名稱就能進房。</span></span></li>
+        <li class="step"><span class="step-icon" aria-hidden="true"><img data-guide-icon="create-hero" class="loading" alt="" loading="lazy" decoding="async"></span><span class="step-body"><b>建角</b><span>選職業範本一鍵建立，熟悉後再進階自訂。</span></span></li>
+        <li class="step"><span class="step-icon" aria-hidden="true"><img data-guide-icon="opening" class="loading" alt="" loading="lazy" decoding="async"></span><span class="step-body"><b>開場</b><span>DM 展示手冊與場景，唸出開場把大家帶進故事。</span></span></li>
+        <li class="step"><span class="step-icon" aria-hidden="true"><img data-guide-icon="explore" class="loading" alt="" loading="lazy" decoding="async"></span><span class="step-body"><b>探索回合</b><span>全員行動完，AI 隊友與 AI DM 自動推進到下一回合。</span></span></li>
+        <li class="step"><span class="step-icon" aria-hidden="true"><img data-guide-icon="combat" class="loading" alt="" loading="lazy" decoding="async"></span><span class="step-body"><b>戰鬥</b><span>照先攻輪流行動，怪物回合自動結算跳過。</span></span></li>
+        <li class="step"><span class="step-icon" aria-hidden="true"><img data-guide-icon="rest-level" class="loading" alt="" loading="lazy" decoding="async"></span><span class="step-body"><b>休息／升級</b><span>短休、長休回復狀態，XP 夠了就升級。</span></span></li>
+        <li class="step"><span class="step-icon" aria-hidden="true"><img data-guide-icon="recap-archive" class="loading" alt="" loading="lazy" decoding="async"></span><span class="step-body"><b>提要／封存</b><span>產生本場提要與劇情記憶，匯出備份後關閉房間。</span></span></li>
       </ol>
       <nav class="sticky-chips" id="guideToc" aria-label="說明目錄">
         <a href="#guide-prep">開團準備</a><a href="#guide-join">加入</a><a href="#guide-character">建角</a><a href="#guide-opening">開場</a><a href="#guide-explore">探索回合</a><a href="#guide-combat">戰鬥</a><a href="#guide-rest">休息升級</a><a href="#guide-ai">AI／自動推進</a><a href="#guide-end">結束封存</a><a href="#guide-faq">常見問題</a><a href="#guide-pwa">安裝 App</a><a href="#guide-roles">權限表</a>
@@ -912,6 +914,31 @@ function hydrateScenarioArt(root){
     if(window.SCENARIO_ART[img.dataset.art]){img.src=window.SCENARIO_ART[img.dataset.art];img.classList.remove("loading");}
     else if(artObserver)artObserver.observe(img);
     else loadScenarioArt(img.dataset.art).then(src=>{if(src){img.src=src;img.classList.remove("loading");}});
+  });
+}
+// 說明流程油畫徽章圖示：base64 模組懶載入（public/guide-icons/<id>.js），首屏不載入
+window.GUIDE_ICON_ART=window.GUIDE_ICON_ART||{};
+const guideIconLoading={};
+function loadGuideIcon(id){
+  if(window.GUIDE_ICON_ART[id])return Promise.resolve(window.GUIDE_ICON_ART[id]);
+  if(guideIconLoading[id])return guideIconLoading[id];
+  guideIconLoading[id]=new Promise(resolve=>{
+    const sc=document.createElement("script");sc.src=`/guide-icons/${id}.js`;sc.async=true;
+    sc.onload=()=>resolve(window.GUIDE_ICON_ART[id]||"");
+    sc.onerror=()=>resolve("");
+    document.head.appendChild(sc);
+  });
+  return guideIconLoading[id];
+}
+const guideIconObserver=("IntersectionObserver" in window)?new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(!e.isIntersecting)return;const img=e.target;guideIconObserver.unobserve(img);
+    loadGuideIcon(img.dataset.guideIcon).then(src=>{if(src){img.src=src;img.classList.remove("loading");}});});
+},{rootMargin:"240px"}):null;
+function hydrateGuideIcons(root){
+  (root||document).querySelectorAll("img[data-guide-icon]").forEach(img=>{
+    if(window.GUIDE_ICON_ART[img.dataset.guideIcon]){img.src=window.GUIDE_ICON_ART[img.dataset.guideIcon];img.classList.remove("loading");}
+    else if(guideIconObserver)guideIconObserver.observe(img);
+    else loadGuideIcon(img.dataset.guideIcon).then(src=>{if(src){img.src=src;img.classList.remove("loading");}});
   });
 }
 function renderScenarioGrid(){
@@ -1367,6 +1394,7 @@ function switchTab(t){
   // 戰棋地圖只有一張：戰鬥頁放最上方，桌面頁放側欄（桌面）／河道下方（手機）
   const slot=t==="combat"?$("combatMapSlot"):$("gameMapSlot"),card=$("mapCard");
   if(slot&&card&&card.parentNode!==slot)slot.appendChild(card);
+  if(t==="guide")hydrateGuideIcons($("tab-guide"));
   window.scrollTo({top:0,behavior:"smooth"});
 }
 // 規則搜尋＋分類 chips
@@ -1862,7 +1890,7 @@ $("guideOpenEntry").onclick=()=>{
   const g=$("tab-guide"),open=g.classList.contains("hidden");
   g.classList.toggle("hidden",!open);
   $("guideOpenEntry").textContent=open?"❧ 收起說明":"❧ 系統說明";
-  if(open)g.scrollIntoView({behavior:"smooth"});
+  if(open){hydrateGuideIcons(g);g.scrollIntoView({behavior:"smooth"});}
 };
 </script>
 </body>
