@@ -512,5 +512,21 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("apple-touch-icon PNG", resApple.status === 200 && resApple.headers.get("content-type") === "image/png");
 }
 
+// 劇本油畫插圖：base64 懶載入模組
+{
+  const fs = await import("node:fs");
+  const ids = ["mistbell-harbor","sunken-sun-tomb","hollowmere-manor","skywhale-heist","frostfall-north","verdant-temple","clockwork-city","fey-carnival"];
+  for (const id of ids) {
+    const f = new URL(`../public/art/${id}.js`, import.meta.url);
+    const js = fs.readFileSync(f, "utf8");
+    const m = js.match(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/);
+    const bytes = m ? Buffer.from(m[1], "base64") : Buffer.alloc(0);
+    check(`插圖模組 ${id}`, js.includes(`SCENARIO_ART["${id}"]`) && bytes.length > 50000 && bytes.length <= 180000 && bytes.toString("ascii",0,4) === "RIFF" && bytes.toString("ascii",8,12) === "WEBP", `bytes=${bytes.length}`);
+  }
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  check("插圖懶載入 IntersectionObserver", html.includes("IntersectionObserver") && html.includes("/art/${id}.js") && html.includes('loading="lazy"'));
+  check("舊簡單 SVG 插圖已移除", !html.includes("每劇本專屬原創 SVG 插圖"));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

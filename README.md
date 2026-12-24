@@ -106,3 +106,6 @@ Bundle 小（worker 24 KB + 前端 22 KB，gzip 後各約 9 KB），在 connecto
 ## PWA 安裝
 
 本站可安裝為 App（logo 為原創 d20 塔樓徽記）：Android Chrome 按首頁「📲 安裝 App」或選單「安裝應用程式」；iPhone Safari 用分享按鈕 →「加入主畫面」。Service worker 只快取 app shell（首頁、manifest、圖示、離線頁），`/api/` 房間資料與 AI 永不快取；離線開啟會顯示離線頁，同步仍需網路。圖示：`public/icon.svg`、`public/icon-maskable.svg` 為文字檔，192/512/apple-touch PNG 由 Worker 路由（`/icon-192.png`、`/icon-512.png`、`/apple-touch-icon.png`）即時產生，不需提交 binary 檔案。
+
+
+劇本插圖為原創油畫風奇幻插畫，1200×675 WebP，以 base64 模組懶載入（public/art/）。

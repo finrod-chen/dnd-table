@@ -214,7 +214,7 @@ box-shadow:inset 0 0 0 3px rgba(253,243,220,.8),0 3px 9px rgba(90,55,20,.2)}
 .scenario-card .sc-meta{font-size:12.5px;color:var(--muted);margin:3px 0}
 .scenario-card .sc-desc{font-size:13.5px;line-height:1.55;color:var(--ink2)}
 /* scenario art + themes + PWA */
-.scenario-art{display:block;width:100%;height:auto;border:1px solid var(--gold2);margin-bottom:10px;background:var(--parchment3)}
+.scenario-art{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border:2px solid var(--gold2);outline:1px solid var(--deep);outline-offset:3px;margin-bottom:12px;background:linear-gradient(135deg,var(--parchment3),var(--parchment2));box-shadow:0 6px 18px rgba(40,20,5,.35)} .scenario-art.loading{background:linear-gradient(110deg,var(--parchment3) 30%,var(--parchment2) 50%,var(--parchment3) 70%);background-size:200% 100%;animation:artshimmer 1.6s infinite} @keyframes artshimmer{to{background-position:-200% 0}}
 .scenario-card{overflow:hidden}
 .scenario-card .sc-theme{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--goldlight);background:var(--sc-accent,var(--accent));padding:1px 9px;border-radius:999px;margin-bottom:6px}
 .adv-art{margin:4px 0 14px}
@@ -638,20 +638,34 @@ function applyTheme(scenarioId){
   document.body.dataset.scenario=scenarioId;
   const meta=document.getElementById("themeColor");if(meta)meta.setAttribute("content",t.accent);
 }
-// 每劇本專屬原創 SVG 插圖（無外部圖片）
+// 每劇本專屬油畫風插圖：base64 模組懶載入（public/art/<id>.js），首屏不載入
+window.SCENARIO_ART=window.SCENARIO_ART||{};
+const artLoading={};
+function loadScenarioArt(id){
+  if(window.SCENARIO_ART[id])return Promise.resolve(window.SCENARIO_ART[id]);
+  if(artLoading[id])return artLoading[id];
+  artLoading[id]=new Promise(resolve=>{
+    const sc=document.createElement("script");sc.src=`/art/${id}.js`;sc.async=true;
+    sc.onload=()=>resolve(window.SCENARIO_ART[id]||"");
+    sc.onerror=()=>resolve("");
+    document.head.appendChild(sc);
+  });
+  return artLoading[id];
+}
 function scenarioArt(id){
-  const t=SCENARIO_THEMES[id]||SCENARIO_THEMES["mistbell-harbor"];
-  const sky=`<rect width="400" height="180" fill="${t.parchment3}"/><circle cx="330" cy="42" r="24" fill="${t.goldlight}" opacity=".9"/>`;
-  const scenes={
-  "mistbell-harbor":`${sky}<path d="M0 128 Q60 112 120 128 T240 128 T400 128 V180 H0Z" fill="${t.accent}"/><path d="M0 144 Q70 132 140 144 T280 144 T400 144" stroke="${t.goldlight}" stroke-width="3" fill="none" opacity=".7"/><path d="M78 128 L96 40 h18 l8 88Z" fill="${t.deep}"/><rect x="92" y="28" width="26" height="18" fill="${t.gold}"/><path d="M118 37 L300 8 L300 66Z" fill="${t.goldlight}" opacity=".35"/><path d="M238 96 q22-18 44 0 l-6 26 h-32Z" fill="${t.accent2}"/><circle cx="260" cy="86" r="13" fill="none" stroke="${t.gold}" stroke-width="6"/><path d="M40 70 q30-14 60 0 M280 84 q34-14 68 0" stroke="#ffffff" stroke-width="9" fill="none" opacity=".45" stroke-linecap="round"/>`,
-  "sunken-sun-tomb":`${sky}<circle cx="200" cy="58" r="34" fill="${t.accent2}"/><circle cx="200" cy="58" r="46" fill="none" stroke="${t.gold}" stroke-width="4" stroke-dasharray="8 7"/><path d="M60 168 L200 62 L340 168Z" fill="${t.gold2}"/><path d="M200 62 L340 168 H200Z" fill="${t.accent}" opacity=".55"/><path d="M178 168 v-52 q22-18 44 0 v52Z" fill="${t.deep}"/><path d="M0 168 Q100 150 200 168 T400 168 V180 H0Z" fill="${t.parchment}"/><path d="M40 150 q20-12 40 0 M320 146 q22-12 44 0" stroke="${t.accent2}" stroke-width="3" fill="none"/>`,
-  "hollowmere-manor":`<rect width="400" height="180" fill="${t.deep}"/><circle cx="326" cy="44" r="26" fill="${t.goldlight}"/><circle cx="316" cy="38" r="24" fill="${t.deep}" opacity=".55"/><path d="M110 168 V84 l90-44 90 44 v84Z" fill="${t.accent}"/><path d="M92 88 L200 30 L308 88" stroke="${t.gold}" stroke-width="8" fill="none"/><g fill="${t.goldlight}"><rect x="140" y="104" width="22" height="30"/><rect x="189" y="96" width="22" height="38"/><rect x="238" y="104" width="22" height="30"/></g><path d="M0 168 Q200 152 400 168 V180 H0Z" fill="${t.accent2}"/><path d="M52 168 v-58 M52 122 l-18-16 M52 116 l20-20 M348 168 v-64 M348 118 l-20-18 M348 112 l18-22" stroke="${t.deep}" stroke-width="7" stroke-linecap="round"/>`,
-  "skywhale-heist":`${sky}<g fill="#ffffff" opacity=".75"><ellipse cx="70" cy="150" rx="72" ry="22"/><ellipse cx="330" cy="158" rx="84" ry="24"/><ellipse cx="200" cy="166" rx="96" ry="22"/></g><path d="M70 104 Q150 48 262 66 Q340 78 356 104 Q330 132 238 136 Q120 138 70 104Z" fill="${t.accent}"/><path d="M70 104 L28 78 L42 118Z" fill="${t.accent2}"/><circle cx="306" cy="96" r="6" fill="${t.goldlight}"/><path d="M150 66 l18-26 18 26 M212 62 l14-20 14 20" fill="${t.gold}"/><rect x="176" y="34" width="52" height="30" fill="${t.parchment2}" stroke="${t.gold2}"/><path d="M170 34 L202 16 L234 34Z" fill="${t.accent2}"/><circle cx="202" cy="49" r="7" fill="${t.gold}"/>`,
-  "frostfall-north":`<rect width="400" height="180" fill="${t.deep}"/><path d="M0 52 Q110 8 220 42 T400 26" stroke="#7fd4c1" stroke-width="16" fill="none" opacity=".5" stroke-linecap="round"/><path d="M0 76 Q130 34 250 64 T400 52" stroke="#a8c8e8" stroke-width="10" fill="none" opacity=".45" stroke-linecap="round"/><path d="M0 168 L96 76 L168 168Z M120 168 L238 58 L340 168Z" fill="${t.accent}"/><path d="M238 58 l-26 34 h52Z M96 76 l-18 24 h36Z" fill="#ffffff"/><path d="M0 168 Q200 150 400 168 V180 H0Z" fill="#eef4f2"/><rect x="176" y="126" width="52" height="38" fill="${t.deep}"/><path d="M168 128 L202 104 L236 128Z" fill="#ffffff"/><rect x="194" y="140" width="16" height="24" fill="${t.gold}"/><g fill="#ffffff"><circle cx="60" cy="40" r="3"/><circle cx="140" cy="26" r="2.5"/><circle cx="300" cy="88" r="3"/><circle cx="356" cy="120" r="2.5"/></g>`,
-  "verdant-temple":`${sky}<path d="M130 168 V92 h140 v76Z" fill="${t.gold2}"/><path d="M112 94 L200 44 L288 94Z" fill="${t.accent}"/><rect x="182" y="116" width="36" height="52" fill="${t.deep}"/><g stroke="${t.accent2}" stroke-width="7" fill="none" stroke-linecap="round"><path d="M130 168 Q110 110 146 84 M270 168 Q292 108 254 82 M200 44 Q186 84 210 108"/></g><g fill="${t.accent2}"><ellipse cx="118" cy="96" rx="18" ry="9" transform="rotate(-32 118 96)"/><ellipse cx="286" cy="92" rx="18" ry="9" transform="rotate(28 286 92)"/><ellipse cx="206" cy="70" rx="15" ry="8" transform="rotate(-18 206 70)"/></g><g stroke="${t.accent2}" stroke-width="3" opacity=".65"><path d="M52 30 l-8 22 M96 18 l-8 22 M320 24 l-8 22 M360 44 l-8 22"/></g><path d="M0 168 Q200 152 400 168 V180 H0Z" fill="${t.accent}"/>`,
-  "clockwork-city":`${sky}<rect x="176" y="44" width="48" height="124" fill="${t.accent}"/><path d="M168 46 L200 16 L232 46Z" fill="${t.deep}"/><circle cx="200" cy="78" r="24" fill="${t.parchment2}" stroke="${t.gold}" stroke-width="6"/><path d="M200 78 V62 M200 78 l12 8" stroke="${t.deep}" stroke-width="5" stroke-linecap="round"/><g fill="none" stroke="${t.gold2}" stroke-width="9"><circle cx="104" cy="122" r="34"/><circle cx="302" cy="112" r="42"/></g><g stroke="${t.gold2}" stroke-width="8"><path d="M104 80v18M104 146v18M62 122h18M128 122h18M302 60v20M302 144v20M250 112h20M334 112h20"/></g><circle cx="104" cy="122" r="9" fill="${t.accent2}"/><circle cx="302" cy="112" r="11" fill="${t.accent2}"/><path d="M0 168 H400 V180 H0Z" fill="${t.deep}"/>`,
-  "fey-carnival":`<rect width="400" height="180" fill="${t.deep}"/><circle cx="200" cy="96" r="58" fill="none" stroke="${t.gold}" stroke-width="6"/><g stroke="${t.goldlight}" stroke-width="3"><path d="M200 38v116M142 96h116M159 55l82 82M241 55l-82 82"/></g><g fill="${t.accent2}"><circle cx="200" cy="38" r="10"/><circle cx="258" cy="96" r="10"/><circle cx="200" cy="154" r="10"/><circle cx="142" cy="96" r="10"/></g><path d="M200 154 L168 180 M200 154 L232 180" stroke="${t.gold}" stroke-width="7"/><path d="M28 168 L74 104 L120 168Z M280 168 L326 104 L372 168Z" fill="${t.accent}"/><path d="M74 104 v-18 M326 104 v-18" stroke="${t.goldlight}" stroke-width="4"/><path d="M74 86 l24 7-24 7Z M326 86 l24 7-24 7Z" fill="${t.gold}"/><path d="M20 44 Q200 86 380 44" stroke="${t.goldlight}" stroke-width="3" fill="none"/><g fill="${t.gold}"><circle cx="80" cy="58" r="5"/><circle cx="150" cy="68" r="5"/><circle cx="250" cy="68" r="5"/><circle cx="320" cy="58" r="5"/></g>`};
-  return `<svg class="scenario-art" viewBox="0 0 400 180" role="img" aria-label="劇本專屬插圖">${scenes[id]||scenes["mistbell-harbor"]}</svg>`;
+  const cached=window.SCENARIO_ART[id];
+  return `<img class="scenario-art${cached?"":" loading"}" data-art="${id}" alt="劇本專屬油畫插圖" ${cached?`src="${cached}"`:""} loading="lazy" decoding="async">`;
+}
+const artObserver=("IntersectionObserver" in window)?new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(!e.isIntersecting)return;const img=e.target;artObserver.unobserve(img);
+    loadScenarioArt(img.dataset.art).then(src=>{if(src){img.src=src;img.classList.remove("loading");}});});
+},{rootMargin:"240px"}):null;
+function hydrateScenarioArt(root){
+  (root||document).querySelectorAll("img[data-art]").forEach(img=>{
+    if(window.SCENARIO_ART[img.dataset.art]){img.src=window.SCENARIO_ART[img.dataset.art];img.classList.remove("loading");}
+    else if(artObserver)artObserver.observe(img);
+    else loadScenarioArt(img.dataset.art).then(src=>{if(src){img.src=src;img.classList.remove("loading");}});
+  });
 }
 function renderScenarioGrid(){
   $("scenarioGrid").innerHTML=state.scenarios.map(sc=>{const t=themeOf(sc);return `<button type="button" class="scenario-card ${sc.id===state.scenarioId?"selected":""}" data-scenario="${sc.id}" style="--sc-accent:${t.accent}">${scenarioArt(sc.id)}<span class="sc-theme">${esc(t.name)}主題</span><div class="sc-title">《${esc(sc.title)}》</div><div class="sc-meta">${esc(sc.genre)} · ${esc(sc.level)} · ${esc(sc.party)} · ${esc(sc.duration)}</div><div class="sc-desc">${esc(sc.playerHandout)}</div><div class="sc-meta">氛圍：${esc(sc.tone)}</div></button>`}).join("");
@@ -664,6 +678,7 @@ function renderScenarioGrid(){
     if(sc&&(!$("createName").value||state.scenarios.some(x=>x.title===$("createName").value)))$("createName").value=sc.title;
     applyTheme(state.scenarioId);
     renderScenarioGrid();};});
+  hydrateScenarioArt($("scenarioGrid"));
 }
 // 原創 SVG 角色形象圖庫：以種族特徵+職業徽記組合繪製，無外部圖片
 const PORTRAITS=[
@@ -1195,7 +1210,7 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
   // 劇本
   $("advTitle").innerHTML=`<span class="chap">Adventure</span>《${esc(r.adventure.title)}》`;
   $("advMeta").innerHTML=`<span class="seal" aria-hidden="true">✦</span><span class="badge">${esc(r.adventure.genre||"")}</span><span class="badge">${esc(r.adventure.level||"")}</span><span class="badge">${esc(r.adventure.party||"")}</span><span class="badge">${esc(r.adventure.duration||"")}</span><span class="muted">${esc(r.adventure.tone||"")}</span>`;
-  $("advArt").innerHTML=scenarioArt(r.adventure.id);
+  $("advArt").innerHTML=scenarioArt(r.adventure.id);hydrateScenarioArt($("advArt"));
   $("advHandout").textContent=r.adventure.playerHandout;
   const dmNote=x=>x.dm?`<p class="dm-note muted">DM 筆記：${esc(x.dm)}</p>`:"";
   $("advActs").innerHTML=r.adventure.acts.map(a=>`<h3>${esc(a.name)}</h3><p>${esc(a.player)}</p>${dmNote(a)}`).join("");
