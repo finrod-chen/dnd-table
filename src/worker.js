@@ -2,15 +2,19 @@
 // 房間狀態存 Durable Object（每房一個 DO，SQLite-backed storage）。
 // 本地測試 / 無 DO binding 時退回 in-memory（僅供開發，正式部署必須綁 DO）。
 // 環境變數（Cloudflare Worker > Settings > Variables and Secrets / Bindings）：
-//   Secrets: AI_API_KEY, SESSION_SECRET
+//   Secrets: AI_API_KEY, SESSION_SECRET, TTS_API_KEY
 //   Plain vars: AI_PROVIDER (openai-compatible | n8n-webhook), AI_BASE_URL, AI_MODEL,
 //     N8N_AI_WEBHOOK_URL, PUBLIC_BASE_URL, ALLOWED_ORIGINS, MAX_PLAYERS_PER_ROOM,
-//     ROOM_TTL_DAYS, AI_MAX_TOKENS, AI_TEMPERATURE
+//     ROOM_TTL_DAYS, AI_MAX_TOKENS, AI_TEMPERATURE,
+//     TTS_PROVIDER (browser | fish-audio | openai-compatible), TTS_BASE_URL,
+//     TTS_MODEL, TTS_VOICE_ID, TTS_FORMAT
 //   Binding: ROOMS (Durable Object)
 // AI 未設定時 /api/.../ai 回 501 + 設定狀態，不假裝 AI 已接通。金鑰絕不進前端。
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const MAX_AI_PER_HOUR = 30;
+const MAX_TTS_PER_HOUR = 60;
+const MAX_TTS_TEXT = 1000;
 
 function uid() {
   return crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -306,6 +310,8 @@ function ensureRoomShape(room) {
   if (!Array.isArray(room.customMonsters)) room.customMonsters = [];
   if (!Array.isArray(room.encounters)) room.encounters = [];
   if (room.discordUrl === undefined) room.discordUrl = null;
+  if (!Array.isArray(room.ttsCalls)) room.ttsCalls = [];
+  if (!Array.isArray(room.aiCalls)) room.aiCalls = [];
   return room;
 }
 function sanitizeCharacterDepth(c, existing) {
@@ -353,6 +359,7 @@ function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, _forceCode })
     tokens: [],
     adventure: seedAdventure(scenarioId),
     aiCalls: [],
+    ttsCalls: [],
     discordUrl: null,
     map: defaultMap(),
     handouts: [],
@@ -474,6 +481,75 @@ export function aiConfigured(env) {
   return !!(env.AI_API_KEY && env.AI_BASE_URL && env.AI_MODEL);
 }
 
+// ---- AI 語音（TTS）：browser 為前端 speechSynthesis；伺服器 TTS 選配 ----
+// TTS_PROVIDER=browser（預設）：不需金鑰，前端直接用瀏覽器語音。
+// TTS_PROVIDER=fish-audio：POST https://api.fish.audio/v1/tts，Bearer TTS_API_KEY，
+//   model 放在 header（預設 s3-pro-free），reference_id=TTS_VOICE_ID，format=TTS_FORMAT。
+// TTS_PROVIDER=openai-compatible：POST {TTS_BASE_URL}/audio/speech，Bearer TTS_API_KEY，
+//   body {model, input, voice, response_format}。
+// 金鑰只存在 Worker secret，絕不進前端；未設定/失敗時前端退回瀏覽器語音。
+export function ttsProvider(env) {
+  const p = String(env.TTS_PROVIDER || "browser").trim().toLowerCase();
+  return ["browser", "fish-audio", "openai-compatible"].includes(p) ? p : "browser";
+}
+export function ttsConfigured(env) {
+  const p = ttsProvider(env);
+  if (p === "fish-audio") return !!env.TTS_API_KEY;
+  if (p === "openai-compatible") return !!(env.TTS_API_KEY && env.TTS_BASE_URL && env.TTS_MODEL);
+  return false; // browser 不需伺服器設定
+}
+const TTS_FORMATS = { mp3: "audio/mpeg", wav: "audio/wav", opus: "audio/opus", pcm: "audio/pcm", aac: "audio/aac", flac: "audio/flac" };
+export function ttsFormat(env) {
+  const f = String(env.TTS_FORMAT || "mp3").trim().toLowerCase();
+  return TTS_FORMATS[f] ? f : "mp3";
+}
+export function buildTtsRequest(env, text) {
+  const format = ttsFormat(env);
+  if (ttsProvider(env) === "fish-audio") {
+    const body = { text, format };
+    if (env.TTS_VOICE_ID) body.reference_id = String(env.TTS_VOICE_ID);
+    return {
+      url: "https://api.fish.audio/v1/tts",
+      init: {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${env.TTS_API_KEY}`,
+          model: String(env.TTS_MODEL || "s3-pro-free"),
+        },
+        body: JSON.stringify(body),
+      },
+      contentType: TTS_FORMATS[format],
+    };
+  }
+  // openai-compatible
+  return {
+    url: `${String(env.TTS_BASE_URL || "").replace(/\/$/, "")}/audio/speech`,
+    init: {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${env.TTS_API_KEY}` },
+      body: JSON.stringify({
+        model: String(env.TTS_MODEL || ""),
+        input: text,
+        voice: String(env.TTS_VOICE_ID || "alloy"),
+        response_format: format,
+      }),
+    },
+    contentType: TTS_FORMATS[format],
+  };
+}
+async function callTTS(env, text) {
+  const { url, init, contentType } = buildTtsRequest(env, text);
+  const res = await fetch(url, init);
+  if (!res.ok) throw new Error(`TTS 服務回應 ${res.status}`);
+  const buf = await res.arrayBuffer();
+  if (!buf.byteLength) throw new Error("TTS 服務沒有回傳音訊");
+  return new Response(buf, {
+    status: 200,
+    headers: { "content-type": res.headers.get("content-type") || contentType, "cache-control": "no-store" },
+  });
+}
+
 // ---- 房間操作（純邏輯，DO 與本地 in-memory 共用）----
 export async function handleRoomOp(room, op, body, env) {
   // room 為 null 表示房間不存在（create 除外）
@@ -515,6 +591,18 @@ export async function handleRoomOp(room, op, body, env) {
     return { room, status: 200, data: { joined: true, room: publicView(room, player.id) } };
   }
   if (!player) return { room, status: 401, data: { error: "尚未加入房間或身分已失效，請重新加入" } };
+  if (op === "ttsReserve") {
+    // 伺服器 TTS 名額保留：驗證身分後才計入每房每小時上限，實際合成在 route 層
+    if (!ttsConfigured(env)) {
+      return { room, status: 501, data: { error: "伺服器 TTS 尚未設定（TTS_PROVIDER=browser 或缺 TTS_API_KEY 等變數），請改用瀏覽器語音。", ttsConfigured: false, ttsProvider: ttsProvider(env) } };
+    }
+    const hourAgo = Date.now() - 3600_000;
+    room.ttsCalls = room.ttsCalls.filter((t) => t > hourAgo);
+    if (room.ttsCalls.length >= MAX_TTS_PER_HOUR) return { room, status: 429, data: { error: "本房間伺服器語音已達每小時上限，請稍後再試或改用瀏覽器語音" } };
+    room.ttsCalls.push(Date.now());
+    room.updatedAt = now();
+    return { room, status: 200, data: { ok: true, remaining: MAX_TTS_PER_HOUR - room.ttsCalls.length } };
+  }
   const isHost = player.isHost;
   const touch = () => { room.updatedAt = now(); };
 
@@ -946,8 +1034,25 @@ export default {
 
 async function route(request, env, url, path) {
 
-    if (path === "/api/health") return json({ ok: true, aiConfigured: aiConfigured(env), storage: env.ROOMS ? "durable-object" : "memory-dev-only" });
-    if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: env.AI_PROVIDER || "openai-compatible", publicBaseUrl: env.PUBLIC_BASE_URL || null, scenarios: scenarioCatalog(), portraitIds: PORTRAIT_IDS, builtinMaps: BUILTIN_MAPS, spells: SPELLS, monsters: MONSTERS });
+    if (path === "/api/health") return json({ ok: true, aiConfigured: aiConfigured(env), ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), storage: env.ROOMS ? "durable-object" : "memory-dev-only" });
+    if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: env.AI_PROVIDER || "openai-compatible", ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), publicBaseUrl: env.PUBLIC_BASE_URL || null, scenarios: scenarioCatalog(), portraitIds: PORTRAIT_IDS, builtinMaps: BUILTIN_MAPS, spells: SPELLS, monsters: MONSTERS });
+
+    if (path === "/api/tts" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const code = String(body.code || "").trim().toUpperCase();
+      const text = String(body.text || "").trim();
+      if (!/^[A-Z0-9]{6}$/.test(code)) return json({ error: "房間代碼格式不正確" }, 400);
+      if (!text) return json({ error: "沒有要朗讀的文字" }, 400);
+      if (text.length > MAX_TTS_TEXT) return json({ error: `朗讀文字太長（上限 ${MAX_TTS_TEXT} 字），請分段朗讀` }, 400);
+      // 先經房間 DO 驗證玩家身分並保留名額（rate limit），再呼叫 TTS 服務
+      const reserve = await dispatch(env, code, "ttsReserve", { token: body.token || request.headers.get("x-player-token") || "" });
+      if (reserve.status !== 200) return reserve;
+      try {
+        return await callTTS(env, text);
+      } catch (e) {
+        return json({ error: `伺服器語音合成失敗：${e.message}，可改用瀏覽器語音。`, ttsConfigured: ttsConfigured(env) }, 502);
+      }
+    }
 
     if (path === "/api/rooms" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));

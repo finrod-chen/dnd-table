@@ -303,5 +303,86 @@ r = await call(env, "POST", "/api/rooms", { name: "相容測試", hostName: "DM"
 check("新房間含 map/handouts/recaps/discord 預設", !!r.data.room.map && Array.isArray(r.data.room.handouts) && Array.isArray(r.data.room.recaps) && r.data.room.discordUrl === null);
 
 
+
+// ---- AI 語音 TTS ----
+async function callRaw(env, method, path, body, headers = {}) {
+  const res = await worker.fetch(new Request(`http://localhost${path}`, {
+    method, headers: { "content-type": "application/json", ...headers },
+    body: body ? JSON.stringify(body) : undefined,
+  }), env);
+  return { status: res.status, headers: res.headers, buf: await res.arrayBuffer() };
+}
+// config 暴露 TTS 狀態但不洩金鑰
+r = await call(env, "GET", "/api/config");
+check("config TTS 預設 browser 未設定伺服器", r.data.ttsProvider === "browser" && r.data.ttsConfigured === false);
+check("config 不含 TTS 金鑰欄位", !JSON.stringify(r.data).includes("TTS_API_KEY"));
+// 未設定伺服器 TTS → 501 誠實 fallback 狀態
+r = await call(env, "POST", "/api/tts", { code, token: hostToken, text: "霧從港面升起。" });
+check("TTS 未設定回 501 + ttsConfigured false", r.status === 501 && r.data.ttsConfigured === false, JSON.stringify(r.data));
+// 未加入者不能用伺服器 TTS（即使已設定）
+const envFish = { ...env, TTS_PROVIDER: "fish-audio", TTS_API_KEY: "fish-test-key", TTS_MODEL: "s3-pro-free", TTS_VOICE_ID: "voice-abc", TTS_FORMAT: "mp3" };
+r = await call(envFish, "POST", "/api/tts", { code, token: "bogus-token", text: "你好" });
+check("TTS 未授權 token 回 401", r.status === 401, JSON.stringify(r.data));
+r = await call(envFish, "POST", "/api/tts", { code: "ZZZZZZ", token: hostToken, text: "你好" });
+check("TTS 不存在房間 404", r.status === 404);
+r = await call(envFish, "POST", "/api/tts", { code, token: hostToken, text: "" });
+check("TTS 空文字 400", r.status === 400);
+r = await call(envFish, "POST", "/api/tts", { code, token: hostToken, text: "霧".repeat(1001) });
+check("TTS 超過 1000 字 400", r.status === 400);
+r = await call(envFish, "POST", "/api/tts", { code: "bad", token: hostToken, text: "你好" });
+check("TTS 房間代碼格式錯誤 400", r.status === 400);
+// Fish Audio request shaping（mock）
+globalThis.fetch = async (url, opts) => {
+  check("Fish TTS endpoint", String(url) === "https://api.fish.audio/v1/tts", String(url));
+  check("Fish TTS Bearer + model header", opts.headers.authorization === "Bearer fish-test-key" && opts.headers.model === "s3-pro-free");
+  const body = JSON.parse(opts.body);
+  check("Fish TTS body text/reference_id/format", body.text === "霧從港面升起，燈塔的光掃過水面。" && body.reference_id === "voice-abc" && body.format === "mp3", JSON.stringify(body));
+  return new Response(new Uint8Array([0xff, 0xfb, 1, 2, 3]), { headers: { "content-type": "audio/mpeg" } });
+};
+let raw = await callRaw(envFish, "POST", "/api/tts", { code, token: friendToken, text: "霧從港面升起，燈塔的光掃過水面。" });
+check("Fish TTS 回音訊 bytes + content-type", raw.status === 200 && raw.buf.byteLength === 5 && (raw.headers.get("content-type") || "").includes("audio/mpeg"));
+globalThis.fetch = realFetch;
+// Fish 未填 voice/model → 預設 s3-pro-free、無 reference_id
+const envFishDefault = { ...env, TTS_PROVIDER: "fish-audio", TTS_API_KEY: "k2" };
+globalThis.fetch = async (url, opts) => {
+  const body = JSON.parse(opts.body);
+  check("Fish 預設 model s3-pro-free 且無 reference_id", opts.headers.model === "s3-pro-free" && !("reference_id" in body));
+  return new Response(new Uint8Array([1]), { headers: { "content-type": "audio/mpeg" } });
+};
+raw = await callRaw(envFishDefault, "POST", "/api/tts", { code, token: hostToken, text: "鐘聲響起。" });
+check("Fish 預設設定可合成", raw.status === 200);
+globalThis.fetch = realFetch;
+// OpenAI-compatible TTS shaping（mock）
+const envTtsOai = { ...env, TTS_PROVIDER: "openai-compatible", TTS_API_KEY: "tts-oai-key", TTS_BASE_URL: "https://api.example.invalid/v1/", TTS_MODEL: "tts-test", TTS_VOICE_ID: "nova", TTS_FORMAT: "wav" };
+globalThis.fetch = async (url, opts) => {
+  check("OpenAI TTS endpoint 去尾斜線", String(url) === "https://api.example.invalid/v1/audio/speech", String(url));
+  check("OpenAI TTS Bearer", opts.headers.authorization === "Bearer tts-oai-key");
+  const body = JSON.parse(opts.body);
+  check("OpenAI TTS body model/input/voice/format", body.model === "tts-test" && body.input === "雲鯨翻了個身。" && body.voice === "nova" && body.response_format === "wav", JSON.stringify(body));
+  return new Response(new Uint8Array([9, 9]), { headers: { "content-type": "audio/wav" } });
+};
+raw = await callRaw(envTtsOai, "POST", "/api/tts", { code, token: hostToken, text: "雲鯨翻了個身。" });
+check("OpenAI TTS 回音訊", raw.status === 200 && raw.buf.byteLength === 2);
+globalThis.fetch = realFetch;
+// config 反映已設定且不洩金鑰
+r = await call(envFish, "GET", "/api/config");
+check("config TTS fish-audio 已設定且不洩金鑰", r.data.ttsProvider === "fish-audio" && r.data.ttsConfigured === true && !JSON.stringify(r.data).includes("fish-test-key"));
+// TTS 服務失敗 → 502（前端據此退回瀏覽器語音）
+globalThis.fetch = async () => new Response("upstream error", { status: 500 });
+r = await call(envFish, "POST", "/api/tts", { code, token: hostToken, text: "測試失敗路徑" });
+check("TTS 上游失敗回 502", r.status === 502 && /瀏覽器語音/.test(r.data.error || ""), JSON.stringify(r.data));
+globalThis.fetch = realFetch;
+// Rate limit：新房間連打 60 次成功、第 61 次 429
+r = await call(env, "POST", "/api/rooms", { name: "TTS 限流測試", hostName: "DM" });
+const rlCode = r.data.code, rlToken = r.data.token;
+globalThis.fetch = async () => new Response(new Uint8Array([1]), { headers: { "content-type": "audio/mpeg" } });
+let rlOk = 0, rlLast = null;
+for (let i = 0; i < 61; i++) {
+  rlLast = await callRaw(envFish, "POST", "/api/tts", { code: rlCode, token: rlToken, text: "鐘聲" });
+  if (rlLast.status === 200) rlOk++;
+}
+check("TTS 每房每小時上限 60 次", rlOk === 60 && rlLast.status === 429, `ok=${rlOk} last=${rlLast.status}`);
+globalThis.fetch = realFetch;
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

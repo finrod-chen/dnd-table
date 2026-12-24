@@ -32,10 +32,22 @@
 | `ROOM_TTL_DAYS` | Plain var | 選填 | `30` | 房間存活天數，過期回 410 請開新團 |
 | `AI_MAX_TOKENS` | Plain var | 選填 | `800` | AI 回應 token 上限（openai-compatible） |
 | `AI_TEMPERATURE` | Plain var | 選填 | `0.8` | AI 溫度 0–2（openai-compatible） |
+| `TTS_PROVIDER` | Plain var | 選填（預設 `browser`） | `browser`、`fish-audio` 或 `openai-compatible` | AI DM／隊友朗讀來源；`browser` 用玩家瀏覽器語音，不需金鑰 |
+| `TTS_API_KEY` | Secret | TTS_PROVIDER 不是 browser 時必填 | 你的 TTS 金鑰（不要貼到任何公開處） | 伺服器 TTS 金鑰，只存在 Worker 後端，絕不進前端 |
+| `TTS_BASE_URL` | Plain var | TTS_PROVIDER=openai-compatible 時必填 | `https://api.openai.com/v1` | Worker 會 POST `{TTS_BASE_URL}/audio/speech` |
+| `TTS_MODEL` | Plain var | openai-compatible 時必填；fish-audio 選填 | fish-audio：`s3-pro-free`（預設）或 `s3-pro`；openai-compatible 依服務商 | fish-audio 以 `model` header 傳送 |
+| `TTS_VOICE_ID` | Plain var | 選填 | fish-audio 填 voice model 的 reference_id；openai-compatible 填 voice 名稱（預設 `alloy`） | 不填用服務預設聲音 |
+| `TTS_FORMAT` | Plain var | 選填（預設 `mp3`） | `mp3`、`wav`、`opus` | 伺服器 TTS 音訊格式 |
 | `ROOMS` | Binding（Durable Object） | 必填 | class `RoomDO` | 房間狀態儲存；wrangler.toml 已宣告，部署自動建立。Dashboard 手動加：Settings → Bindings → Add → Durable Object，Variable name `ROOMS`、class `RoomDO` |
 | `ASSETS` | Binding（Static Assets） | 必填 | — | 前端靜態檔；wrangler.toml 已宣告，部署自動建立，不需手動加 |
 
 AI 未設定時，站內 AI 按鈕會誠實顯示「AI 尚未設定」，其他功能照常。AI 呼叫每房每小時上限 30 次（防濫用）；公開站建議開房時設定房間密碼。
+
+## AI 語音朗讀（AI DM 能說話）
+
+- **瀏覽器語音（預設，免設定）**：AI DM 與 AI 隊友的訊息旁有「🔊 朗讀」按鈕，用玩家瀏覽器的 speechSynthesis 朗讀，優先挑繁體中文聲音；每位玩家可在「AI 隊友與 DM」卡片開啟「新的 AI 訊息自動朗讀」，並選聲音、語速、音調，設定只存在自己裝置（localStorage）。自動朗讀需玩家親自開啟（瀏覽器 autoplay 政策），不會一進房就亂唸歷史訊息。
+- **伺服器 TTS（選配高品質）**：把 `TTS_PROVIDER` 設為 `fish-audio`（POST `https://api.fish.audio/v1/tts`，Bearer `TTS_API_KEY`，`model` header，`reference_id=TTS_VOICE_ID`）或 `openai-compatible`（POST `{TTS_BASE_URL}/audio/speech`），並填 `TTS_API_KEY` secret。前端會優先用伺服器語音，失敗或未設定時誠實提示並退回瀏覽器語音。
+- `POST /api/tts` 需要房間代碼與玩家 token（未加入者不能用），單次文字上限 1000 字（前端自動分段），每房每小時上限 60 次防濫用。
 
 ## 本地開發與測試
 
@@ -62,6 +74,7 @@ npm install
 npx wrangler login
 npx wrangler secret put AI_API_KEY
 npx wrangler secret put SESSION_SECRET
+npx wrangler secret put TTS_API_KEY   # 只有要用伺服器 TTS 時
 npx wrangler deploy
 ```
 Plain vars 已寫在 wrangler.toml 的 `[vars]`，部署前依需要修改（尤其 `AI_PROVIDER`／`AI_MODEL`／`N8N_AI_WEBHOOK_URL`）。

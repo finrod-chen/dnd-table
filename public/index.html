@@ -109,6 +109,15 @@ scrollbar-color:var(--gold2) transparent}
 .msg.roll{background:linear-gradient(90deg,rgba(201,173,106,.35),transparent);border-left:4px solid var(--gold2)}
 .msg.system{font-style:italic;color:var(--ink2)}
 .msg.ai{background:linear-gradient(90deg,rgba(88,24,13,.12),transparent);border-left:4px solid var(--burgundy)}
+.msg.speaking{background:linear-gradient(90deg,rgba(201,173,106,.5),transparent);outline:2px solid var(--gold2);outline-offset:-2px}
+.speak-btn{margin-left:8px;padding:2px 10px;font-size:12px;vertical-align:middle}
+.voice-controls{border:1px dashed var(--gold2);border-radius:6px;padding:10px 12px;margin:10px 0;background:rgba(255,250,238,.55)}
+.voice-controls label{display:block;margin:8px 0 3px}
+.voice-controls input[type=range]{padding:0}
+.voice-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.voice-row label{margin:0}
+.speaking-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-right:6px;animation:voicePulse 1s infinite}
+@keyframes voicePulse{0%,100%{opacity:.35}50%{opacity:1}}
 /* dice = polyhedral buttons */
 .dice{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .dice button{flex:0 0 auto;width:62px;height:58px;padding:0;font-size:16px;color:var(--goldlight);
@@ -299,6 +308,21 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
       <label>給 AI 的請求</label><textarea id="aiPrompt" maxlength="500" placeholder="例如：我們走進燈塔，請推進劇情。"></textarea>
       <button id="aiDmBtn">🎭 AI DM 推進劇情</button>
       <button id="aiCompanionBtn" class="ghost">🤖 請 AI 隊友行動</button>
+      <div class="voice-controls" id="voiceControls">
+        <h3>🔊 AI 語音朗讀</h3>
+        <p class="muted" id="voiceState">AI DM 與 AI 隊友的訊息旁有「朗讀」按鈕。預設用你的瀏覽器語音，不需設定；站長若設定伺服器 TTS，會自動改用高品質語音，失敗時退回瀏覽器語音。</p>
+        <div class="voice-row">
+          <label><input type="checkbox" id="voiceAuto" style="width:auto"> 新的 AI 訊息自動朗讀</label>
+          <button type="button" class="small ghost" id="voiceStop">⏹ 停止朗讀</button>
+          <span class="muted" id="voiceStatus"></span>
+        </div>
+        <label>瀏覽器聲音（優先繁體中文）</label><select id="voiceSelect"></select>
+        <div class="row">
+          <div><label>語速 <span id="voiceRateVal"></span></label><input type="range" id="voiceRate" min="0.5" max="1.8" step="0.05"></div>
+          <div><label>音調 <span id="voicePitchVal"></span></label><input type="range" id="voicePitch" min="0.5" max="1.8" step="0.05"></div>
+        </div>
+        <p class="muted">設定只存在你這台裝置（localStorage），每位玩家各自決定要不要聽。</p>
+      </div>
     </div>
     <div class="card">
       <h2><span class="chap">Handouts</span>場景圖／Handout</h2>
@@ -410,7 +434,7 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
 
 <script>
 const $=id=>document.getElementById(id);
-const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[]};
+const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false};
 const ABIL=[["str","力量"],["dex","敏捷"],["con","體質"],["int","智力"],["wis","感知"],["cha","魅力"]];
 $("abilityRow").innerHTML=ABIL.map(([k,n])=>`<div><label>${n}</label><input id="ab-${k}" type="number" value="10" min="1" max="30"></div>`).join("");
 $("spellSlotRow").innerHTML=[1,2,3,4,5].map(lv=>`<div><label>${lv} 環法術位上限</label><input id="slot-${lv}" type="number" value="0" min="0" max="20"></div>`).join("");
@@ -499,6 +523,165 @@ function updatePortraitPreview(){
   $("portraitPreview").innerHTML=portraitHTML(state.portraitId||fallback,url||null,"lg");
 }
 
+// ---- AI 語音朗讀：瀏覽器 speechSynthesis（預設）+ 選配伺服器 TTS ----
+const voicePrefs=(()=>{try{return{auto:false,voiceURI:"",rate:1,pitch:1,...JSON.parse(localStorage.getItem("dnd-voice-prefs")||"{}")}}catch(_){return{auto:false,voiceURI:"",rate:1,pitch:1}}})();
+function saveVoicePrefs(){try{localStorage.setItem("dnd-voice-prefs",JSON.stringify(voicePrefs))}catch(_){}}
+let currentAudio=null,currentAudioUrl=null,speakSeq=0;
+function voiceStatus(t){const el=$("voiceStatus");if(el)el.innerHTML=t||""}
+function cleanSpeechText(t){
+  return String(t||"").replace(/```[\s\S]*?```/g," ").replace(/[#>*_`~|]/g," ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g,"$1").replace(/\s+/g," ").trim();
+}
+function chunkSpeechText(t,max=700){
+  const parts=[];let rest=t;
+  while(rest.length>max){
+    let cut=Math.max(rest.lastIndexOf("。",max),rest.lastIndexOf("！",max),rest.lastIndexOf("？",max),rest.lastIndexOf("；",max),rest.lastIndexOf("，",max),rest.lastIndexOf(". ",max));
+    if(cut<max*0.4)cut=max;
+    parts.push(rest.slice(0,cut+1).trim());rest=rest.slice(cut+1).trim();
+  }
+  if(rest)parts.push(rest);
+  return parts.filter(Boolean);
+}
+function pickBrowserVoice(){
+  if(!("speechSynthesis" in window))return null;
+  const voices=speechSynthesis.getVoices();
+  if(!voices.length)return null;
+  return voices.find(v=>v.voiceURI===voicePrefs.voiceURI)
+    ||voices.find(v=>/^zh[-_]TW/i.test(v.lang))
+    ||voices.find(v=>/^zh[-_]HK/i.test(v.lang))
+    ||voices.find(v=>/^zh/i.test(v.lang))
+    ||voices.find(v=>v.default)||voices[0];
+}
+function populateVoices(){
+  const sel=$("voiceSelect");if(!sel)return;
+  if(!("speechSynthesis" in window)){sel.innerHTML='<option value="">此瀏覽器不支援語音合成</option>';sel.disabled=true;return}
+  const voices=speechSynthesis.getVoices().slice().sort((a,b)=>{
+    const rank=v=>/^zh[-_]TW/i.test(v.lang)?0:/^zh/i.test(v.lang)?1:2;
+    return rank(a)-rank(b)||a.name.localeCompare(b.name);
+  });
+  sel.innerHTML=voices.length?voices.map(v=>`<option value="${esc(v.voiceURI)}">${esc(v.name)}（${esc(v.lang)}）</option>`).join(""):'<option value="">載入聲音清單中…</option>';
+  const picked=pickBrowserVoice();
+  if(picked)sel.value=picked.voiceURI;
+}
+function setSpeaking(id){
+  state.speakingId=id;
+  document.querySelectorAll("[data-speak]").forEach(b=>{
+    const on=b.dataset.speak===id;
+    b.textContent=on?"⏹ 停止":"🔊 朗讀";
+    const msg=b.closest(".msg");if(msg)msg.classList.toggle("speaking",on);
+  });
+  voiceStatus(id?'<span class="speaking-dot"></span>朗讀中…':"");
+}
+function stopSpeaking(){
+  speakSeq++;
+  if("speechSynthesis" in window)speechSynthesis.cancel();
+  if(currentAudio){currentAudio.pause();currentAudio.src="";currentAudio=null}
+  if(currentAudioUrl){URL.revokeObjectURL(currentAudioUrl);currentAudioUrl=null}
+  setSpeaking(null);
+}
+function speakBrowser(text,seq){
+  return new Promise((resolve,reject)=>{
+    if(!("speechSynthesis" in window))return reject(new Error("此瀏覽器不支援語音合成"));
+    const chunks=chunkSpeechText(text,220);
+    let i=0;
+    const next=()=>{
+      if(seq!==speakSeq)return resolve();
+      if(i>=chunks.length)return resolve();
+      const u=new SpeechSynthesisUtterance(chunks[i++]);
+      const v=pickBrowserVoice();
+      if(v){u.voice=v;u.lang=v.lang}else u.lang="zh-TW";
+      u.rate=Math.min(1.8,Math.max(0.5,+voicePrefs.rate||1));
+      u.pitch=Math.min(1.8,Math.max(0.5,+voicePrefs.pitch||1));
+      u.onend=next;
+      u.onerror=e=>{if(e.error==="canceled"||e.error==="interrupted")resolve();else reject(new Error("瀏覽器語音播放失敗"))};
+      speechSynthesis.speak(u);
+    };
+    next();
+  });
+}
+async function speakServer(text,seq){
+  const chunks=chunkSpeechText(text,700);
+  for(const chunk of chunks){
+    if(seq!==speakSeq)return;
+    const res=await fetch("/api/tts",{method:"POST",headers:{"content-type":"application/json","x-player-token":state.token||""},
+      body:JSON.stringify({code:state.code,token:state.token,text:chunk})});
+    if(!res.ok){
+      const d=await res.json().catch(()=>({}));
+      throw new Error(d.error||("伺服器語音失敗 "+res.status));
+    }
+    const blob=await res.blob();
+    if(seq!==speakSeq)return;
+    await new Promise((resolve,reject)=>{
+      currentAudioUrl=URL.createObjectURL(blob);
+      currentAudio=new Audio(currentAudioUrl);
+      currentAudio.onended=()=>{URL.revokeObjectURL(currentAudioUrl);currentAudioUrl=null;currentAudio=null;resolve()};
+      currentAudio.onerror=()=>reject(new Error("音訊播放失敗"));
+      currentAudio.play().catch(reject);
+    });
+  }
+}
+async function speakMessage(m){
+  if(!m||m.kind!=="ai")return;
+  if(state.speakingId===m.id){stopSpeaking();return}
+  stopSpeaking();
+  const seq=++speakSeq;
+  const text=cleanSpeechText(m.text);
+  if(!text)return;
+  setSpeaking(m.id);
+  try{
+    if(state.ttsConfigured){
+      try{await speakServer(text,seq)}
+      catch(e){
+        if(seq!==speakSeq)return;
+        voiceStatus("伺服器語音不可用（"+esc(e.message)+"），改用瀏覽器語音。");
+        await speakBrowser(text,seq);
+      }
+    }else{
+      await speakBrowser(text,seq);
+    }
+  }catch(e){
+    if(seq===speakSeq)err("朗讀失敗："+e.message);
+  }finally{
+    if(seq===speakSeq)setSpeaking(null);
+  }
+}
+function maybeAutoSpeak(messages){
+  const ai=(messages||[]).filter(m=>m.kind==="ai");
+  if(!state.aiSeenInitialized){
+    ai.forEach(m=>state.seenAiIds.add(m.id));
+    state.aiSeenInitialized=true;
+    return;
+  }
+  const fresh=ai.filter(m=>!state.seenAiIds.has(m.id));
+  fresh.forEach(m=>state.seenAiIds.add(m.id));
+  // 只在使用者親自開啟自動朗讀後才播（符合瀏覽器 autoplay 政策），且不打斷正在朗讀的訊息
+  if(voicePrefs.auto&&fresh.length&&!state.speakingId)speakMessage(fresh[fresh.length-1]);
+}
+function initVoiceControls(){
+  const auto=$("voiceAuto"),rate=$("voiceRate"),pitch=$("voicePitch");
+  if(!auto)return;
+  auto.checked=!!voicePrefs.auto;
+  rate.value=voicePrefs.rate;pitch.value=voicePrefs.pitch;
+  const syncLabels=()=>{$("voiceRateVal").textContent=(+rate.value).toFixed(2)+"x";$("voicePitchVal").textContent=(+pitch.value).toFixed(2)};
+  syncLabels();populateVoices();
+  if("speechSynthesis" in window)speechSynthesis.onvoiceschanged=populateVoices;
+  auto.onchange=()=>{voicePrefs.auto=auto.checked;saveVoicePrefs();
+    if(auto.checked){voiceStatus("自動朗讀已開啟，新的 AI 訊息會自動唸出。");
+      // 使用者手勢當下喚醒語音引擎，之後自動播放才不會被瀏覽器擋下
+      if("speechSynthesis" in window){const u=new SpeechSynthesisUtterance("");u.volume=0;speechSynthesis.speak(u)}}
+    else{stopSpeaking();voiceStatus("自動朗讀已關閉。")}};
+  $("voiceSelect").onchange=e=>{voicePrefs.voiceURI=e.target.value;saveVoicePrefs()};
+  rate.oninput=()=>{voicePrefs.rate=+rate.value;saveVoicePrefs();syncLabels()};
+  pitch.oninput=()=>{voicePrefs.pitch=+pitch.value;saveVoicePrefs();syncLabels()};
+  $("voiceStop").onclick=stopSpeaking;
+  updateVoiceState();
+}
+function updateVoiceState(){
+  const el=$("voiceState");if(!el)return;
+  el.textContent=state.ttsConfigured
+    ?`伺服器高品質語音已接通（${state.ttsProvider}），朗讀會優先用它，失敗自動退回瀏覽器語音。AI DM 與 AI 隊友訊息旁都有「朗讀」按鈕。`
+    :"目前用你的瀏覽器語音朗讀（不需設定，優先繁體中文聲音）。站長若在 Worker 設定伺服器 TTS，會自動升級為伺服器高品質語音。";
+}
 function err(t){$("err").textContent=t||""}
 async function api(path,opts={}){
   const res=await fetch(path,{method:opts.method||"GET",headers:{"content-type":"application/json",...(state.token?{"x-player-token":state.token}:{})},body:opts.body?JSON.stringify(opts.body):undefined});
@@ -684,8 +867,13 @@ function render(){
   $("copyLink").onclick=()=>navigator.clipboard?.writeText(link).then(()=>err("邀請連結已複製，貼給朋友即可。"));
   if(r.isHost&&$("discordSave"))$("discordSave").onclick=()=>post("settings",{discordUrl:$("discordUrl").value.trim()||null}).catch(()=>{});
   // 紀錄
-  $("log").innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span> ${esc(m.text)}</div></div>`).join("");
+  $("log").innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)} ${state.speakingId===m.id?"speaking":""}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span>${m.kind==="ai"?`<button type="button" class="small ghost speak-btn" data-speak="${esc(m.id)}" aria-label="朗讀這則 AI 訊息">${state.speakingId===m.id?"⏹ 停止":"🔊 朗讀"}</button>`:""} ${esc(m.text)}</div></div>`).join("");
+  $("log").querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>{
+    const m=r.messages.find(x=>x.id===b.dataset.speak);
+    if(m)speakMessage(m);
+  });
   $("log").scrollTop=$("log").scrollHeight;
+  maybeAutoSpeak(r.messages);
   const mine=r.characters.filter(c=>c.ownerId===state.playerId);
   if(mine[0]){state.myCharacterId=mine[0].id;
     if(state.formLoadedFor!==mine[0].id+mine[0].updatedAt){state.formLoadedFor=mine[0].id+mine[0].updatedAt;const c=mine[0];
@@ -779,8 +967,8 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
 
 // 啟動：連結代碼 / 還原 session / AI 設定狀態
 (async()=>{
-  renderScenarioGrid();renderPortraitGrid();
-  try{const cfg=await api("/api/config");state.aiConfigured=cfg.aiConfigured;
+  renderScenarioGrid();renderPortraitGrid();initVoiceControls();
+  try{const cfg=await api("/api/config");state.aiConfigured=cfg.aiConfigured;state.ttsProvider=cfg.ttsProvider||"browser";state.ttsConfigured=!!cfg.ttsConfigured;updateVoiceState();
     if(cfg.scenarios&&cfg.scenarios.length){state.scenarios=cfg.scenarios;renderScenarioGrid();}
     state.monsters=cfg.monsters||[];state.spells=cfg.spells||[];state.builtinMaps=cfg.builtinMaps||[];
     $("spellPicker").innerHTML=state.spells.length?("SRD 法術速選："+state.spells.map(sp=>`<button type="button" class="chip" data-spell="${esc(sp.name)}" title="${esc(sp.level===0?"戲法":sp.level+"環")} ${esc(sp.school)} ${esc(sp.summary)}">${esc(sp.name)}</button>`).join("")):"";

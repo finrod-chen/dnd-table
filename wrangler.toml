@@ -28,7 +28,14 @@ MAX_PLAYERS_PER_ROOM = "12"
 ROOM_TTL_DAYS = "30"
 AI_MAX_TOKENS = "800"
 AI_TEMPERATURE = "0.8"
+# AI 語音：browser = 瀏覽器語音（預設，不需金鑰）；fish-audio / openai-compatible = 伺服器 TTS
+TTS_PROVIDER = "browser"
+TTS_BASE_URL = ""
+TTS_MODEL = ""
+TTS_VOICE_ID = ""
+TTS_FORMAT = "mp3"
 
 # Secrets（不要寫在這裡，用指令或 Dashboard 新增）：
 #   wrangler secret put AI_API_KEY
 #   wrangler secret put SESSION_SECRET
+#   wrangler secret put TTS_API_KEY   # 只有 TTS_PROVIDER 不是 browser 時需要
