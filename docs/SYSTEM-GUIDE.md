@@ -86,7 +86,7 @@
 
 ### AI 顯示未設定或沒回覆
 
-請站長檢查 Worker 後台 `AI_PROVIDER`、`AI_API_KEY`／`AI_BASE_URL`／`AI_MODEL`，或 n8n webhook 是否有回應；改完要重新部署。真人 DM 不受影響。
+請站長檢查 Worker 後台 `AI_PROVIDER`、`AI_API_KEY`／`AI_BASE_URL`／`AI_MODEL`，或 n8n webhook 是否有回應；Dashboard 改完會自動生效，不需重新部署；變數不要寫進 wrangler.toml。真人 DM 不受影響。
 
 ### 語音沒聲音
 

@@ -18,13 +18,17 @@
 
 位置：Cloudflare Dashboard → Workers & Pages → 選你的 Worker → Settings → **Variables and Secrets**（secret 與 plain var 都在這裡新增，secret 選 Encrypt）／ **Bindings**（ROOMS binding；用 wrangler.toml 部署時會自動建立，不需手動加）。
 
+> **重要：plain vars 只在 Dashboard 設定，不要寫進 wrangler.toml 的 `[vars]`。** wrangler 部署預設會用 wrangler.toml 的 `[vars]` 覆寫 Dashboard 設定（曾把 MartLLM 的 `AI_BASE_URL`／`AI_MODEL` 蓋回 OpenAI 預設，導致 AI API 401）。本專案 wrangler.toml 已移除 `[vars]` 並設定 `keep_vars = true`，Dashboard 變數會在每次 Git 自動部署後保留。未設定的選填變數由程式預設值接手（`AI_PROVIDER=openai-compatible`、`TTS_PROVIDER=browser`、`MAX_PLAYERS_PER_ROOM=12`、`ROOM_TTL_DAYS=30`、`AI_MAX_TOKENS=800`、`AI_TEMPERATURE=0.8`、`TTS_FORMAT=mp3`）。
+>
+> **MartLLM 範例**：`AI_PROVIDER=openai-compatible`、`AI_BASE_URL=https://api.martllm.com/v1`、`AI_MODEL=deepseek/deepseek-v4-flash`（模型要填完整 id，不能只填 `deepseek`），`AI_API_KEY` 用 MartLLM 的 `mart_` 開頭金鑰（secret，Encrypt）。
+
 | 名稱 | 類型 | 必填 | 範例值格式 | 說明 |
 |---|---|---|---|---|
-| `AI_API_KEY` | Secret | AI_PROVIDER=openai-compatible 時必填 | `sk-...`（你的金鑰，不要貼到任何公開處） | OpenAI-compatible API 金鑰，只存在 Worker 後端 |
+| `AI_API_KEY` | Secret | AI_PROVIDER=openai-compatible 時必填 | MartLLM 為 `mart_...`（你的金鑰，不要貼到任何公開處） | OpenAI-compatible API 金鑰，只存在 Worker 後端 |
 | `SESSION_SECRET` | Secret | 必填 | 一串隨機字串，例如用密碼管理器產生 32 字元 | 玩家 token 雜湊與 n8n webhook 驗證（X-AI-Secret header）用；改了會讓所有人需重新加入房間 |
-| `AI_PROVIDER` | Plain var | 必填 | `openai-compatible` 或 `n8n-webhook` | AI 來源切換 |
-| `AI_BASE_URL` | Plain var | openai-compatible 時必填 | `https://api.openai.com/v1` | OpenAI-compatible base URL（MartLLM 等相容服務填其 base） |
-| `AI_MODEL` | Plain var | openai-compatible 時必填 | `gpt-4o-mini` | 模型名稱，依服務商而定 |
+| `AI_PROVIDER` | Plain var | 選填（預設 `openai-compatible`） | `openai-compatible` 或 `n8n-webhook` | AI 來源切換 |
+| `AI_BASE_URL` | Plain var | openai-compatible 時必填 | `https://api.martllm.com/v1` | OpenAI-compatible base URL（MartLLM 填此值；OpenAI 官方填 `https://api.openai.com/v1`） |
+| `AI_MODEL` | Plain var | openai-compatible 時必填 | `deepseek/deepseek-v4-flash` | 模型完整 id，依服務商而定（MartLLM 要帶廠商前綴） |
 | `N8N_AI_WEBHOOK_URL` | Plain var | AI_PROVIDER=n8n-webhook 時必填，否則留空 | `https://n8n.finrod.xyz/webhook/xxxx` | Worker 會 POST `{mode, prompt, context}` 並帶 `X-AI-Secret: SESSION_SECRET`，n8n 回 `{text}` |
 | `PUBLIC_BASE_URL` | Plain var | 選填（部署後填） | `https://dnd-table.<你的子網域>.workers.dev` | 站台最終網址 |
 | `ALLOWED_ORIGINS` | Plain var | 選填 | 留空（同源，建議）；跨源時填 `https://example.com,https://foo.com` | 不建議填 `*` |
@@ -77,7 +81,7 @@ npx wrangler secret put SESSION_SECRET
 npx wrangler secret put TTS_API_KEY   # 只有要用伺服器 TTS 時
 npx wrangler deploy
 ```
-Plain vars 已寫在 wrangler.toml 的 `[vars]`，部署前依需要修改（尤其 `AI_PROVIDER`／`AI_MODEL`／`N8N_AI_WEBHOOK_URL`）。
+Plain vars 一律在 Dashboard 設定（wrangler.toml 故意不放 `[vars]`，並以 `keep_vars = true` 保留 Dashboard 設定）；不要把變數寫回 wrangler.toml，否則部署會覆寫 Dashboard 的 AI/TTS 設定。
 
 ### 路線 C：由 Muse 經 Cloudflare connector API 部署
 Bundle 小（worker 24 KB + 前端 22 KB，gzip 後各約 9 KB），在 connector 128 KB 參數上限內，可直接上傳，不需切塊。但 Durable Object migration、static assets、secrets 設定各需獨立 API 呼叫，每次可能跳 approval；secrets 仍建議 Finrod 自己在 Dashboard 填，不要經聊天傳遞。

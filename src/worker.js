@@ -10,6 +10,10 @@
 //     TTS_MODEL, TTS_VOICE_ID, TTS_FORMAT
 //   Binding: ROOMS (Durable Object)
 // AI 未設定時 /api/.../ai 回 501 + 設定狀態，不假裝 AI 已接通。金鑰絕不進前端。
+// 注意：plain vars 只在 Dashboard 設定，wrangler.toml 不放 [vars] 且 keep_vars=true，
+// 否則部署會覆寫 Dashboard 設定。未設定變數時以下預設生效：
+// AI_PROVIDER=openai-compatible、TTS_PROVIDER=browser、TTS_FORMAT=mp3、
+// MAX_PLAYERS_PER_ROOM=12、ROOM_TTL_DAYS=30、AI_MAX_TOKENS=800、AI_TEMPERATURE=0.8。
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const MAX_AI_PER_HOUR = 30;
@@ -681,8 +685,11 @@ function rollDice({ sides, count, modifier, advantage }) {
   return { sides, count, modifier, advantage: note || null, dice, kept, total };
 }
 
+export function aiProvider(env) {
+  return String(env.AI_PROVIDER || "openai-compatible").trim().toLowerCase() === "n8n-webhook" ? "n8n-webhook" : "openai-compatible";
+}
 async function callAI(env, { mode, prompt, context }) {
-  if (env.AI_PROVIDER === "n8n-webhook" && env.N8N_AI_WEBHOOK_URL) {
+  if (aiProvider(env) === "n8n-webhook" && env.N8N_AI_WEBHOOK_URL) {
     const headers = { "content-type": "application/json" };
     if (env.SESSION_SECRET) headers["x-ai-secret"] = env.SESSION_SECRET;
     const res = await fetch(env.N8N_AI_WEBHOOK_URL, {
@@ -706,7 +713,7 @@ async function callAI(env, { mode, prompt, context }) {
           { role: "system", content: context },
           { role: "user", content: prompt },
         ],
-        temperature: Math.min(2, Math.max(0, parseFloat(env.AI_TEMPERATURE) || 0.8)),
+        temperature: Math.min(2, Math.max(0, Number.isFinite(parseFloat(env.AI_TEMPERATURE)) ? parseFloat(env.AI_TEMPERATURE) : 0.8)),
         max_tokens: clampInt(env.AI_MAX_TOKENS, 64, 8000, 800),
       }),
     });
@@ -719,7 +726,7 @@ async function callAI(env, { mode, prompt, context }) {
   return null;
 }
 export function aiConfigured(env) {
-  if (env.AI_PROVIDER === "n8n-webhook") return !!env.N8N_AI_WEBHOOK_URL;
+  if (aiProvider(env) === "n8n-webhook") return !!env.N8N_AI_WEBHOOK_URL;
   return !!(env.AI_API_KEY && env.AI_BASE_URL && env.AI_MODEL);
 }
 
@@ -1329,7 +1336,7 @@ async function route(request, env, url, path) {
     if (path === "/icon-192.png" || path === "/apple-touch-icon.png") return new Response(await iconPng(192), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
     if (path === "/icon-512.png") return new Response(await iconPng(512), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
     if (path === "/api/health") return json({ ok: true, aiConfigured: aiConfigured(env), ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), storage: env.ROOMS ? "durable-object" : "memory-dev-only" });
-    if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: env.AI_PROVIDER || "openai-compatible", ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), publicBaseUrl: env.PUBLIC_BASE_URL || null, scenarios: scenarioCatalog(), portraitIds: PORTRAIT_IDS, builtinMaps: BUILTIN_MAPS, spells: SPELLS, monsters: MONSTERS, characterPresets: CLASS_PRESETS });
+    if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: aiProvider(env), ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), publicBaseUrl: env.PUBLIC_BASE_URL || null, scenarios: scenarioCatalog(), portraitIds: PORTRAIT_IDS, builtinMaps: BUILTIN_MAPS, spells: SPELLS, monsters: MONSTERS, characterPresets: CLASS_PRESETS });
 
     if (path === "/api/tts" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));

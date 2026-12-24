@@ -607,5 +607,24 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("怪物先攻與棋子帶專屬肖像", dep.status===200&&dep.data.room.combat.entries.some(e=>e.portraitId==="monster-owlbear")&&dep.data.room.tokens.some(t=>t.portraitId==="monster-owlbear"),JSON.stringify(dep.data.room?.tokens));
 }
 
+// ---- wrangler.toml 不覆寫 Dashboard 變數 ----
+{
+  const fs = await import("node:fs");
+  const toml = fs.readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  const active = toml.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n");
+  check("wrangler keep_vars=true", /^keep_vars\s*=\s*true/m.test(active));
+  check("wrangler 無 [vars] 區塊", !/^\[vars\]/m.test(active));
+  for (const k of ["AI_PROVIDER","AI_BASE_URL","AI_MODEL","N8N_AI_WEBHOOK_URL","PUBLIC_BASE_URL","ALLOWED_ORIGINS","MAX_PLAYERS_PER_ROOM","ROOM_TTL_DAYS","AI_MAX_TOKENS","AI_TEMPERATURE","TTS_PROVIDER","TTS_BASE_URL","TTS_MODEL","TTS_VOICE_ID","TTS_FORMAT"]) {
+    check(`wrangler 無 ${k} 覆寫`, !new RegExp(`^${k}\\s*=`, "m").test(active));
+  }
+  check("wrangler 無 OpenAI 預設殘留", !active.includes("api.openai.com") && !active.includes("gpt-4o-mini"));
+  const cfg = await call({}, "GET", "/api/config");
+  check("無變數時預設 openai-compatible+browser", cfg.data.aiProvider === "openai-compatible" && cfg.data.ttsProvider === "browser" && cfg.data.aiConfigured === false && cfg.data.publicBaseUrl === null, JSON.stringify({a:cfg.data.aiProvider,t:cfg.data.ttsProvider}));
+  const cfg2 = await call({ AI_API_KEY: "mart_test", AI_BASE_URL: "https://api.martllm.com/v1", AI_MODEL: "deepseek/deepseek-v4-flash" }, "GET", "/api/config");
+  check("MartLLM 設定 aiConfigured", cfg2.data.aiConfigured === true && cfg2.data.aiProvider === "openai-compatible");
+  const readme = fs.readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  check("README MartLLM 範例與 keep_vars 警告", readme.includes("https://api.martllm.com/v1") && readme.includes("deepseek/deepseek-v4-flash") && readme.includes("keep_vars"));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -606,7 +606,7 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
       </ol></div>
 
     <div class="card" id="guide-faq"><h2><span class="chap">FAQ</span>常見問題</h2>
-      <h3>AI 顯示未設定或沒回覆</h3><p>請站長檢查 Worker 後台 <code>AI_PROVIDER</code>、<code>AI_API_KEY</code>／<code>AI_BASE_URL</code>／<code>AI_MODEL</code>，或 n8n webhook 是否有回應；改完要重新部署。真人 DM 不受影響。</p>
+      <h3>AI 顯示未設定或沒回覆</h3><p>請站長檢查 Worker 後台 <code>AI_PROVIDER</code>、<code>AI_API_KEY</code>／<code>AI_BASE_URL</code>／<code>AI_MODEL</code>，或 n8n webhook 是否有回應；Dashboard 改完會自動生效，不需重新部署；變數不要寫進 wrangler.toml。真人 DM 不受影響。</p>
       <h3>語音沒聲音</h3><p>先手動按一次「♪ 朗讀」（瀏覽器需要使用者操作才允許播放），確認裝置音量與聲音選擇；自動朗讀只唸開啟後的新 AI 訊息，不唸歷史紀錄。</p>
       <h3>朋友進不來</h3><p>確認代碼 6 碼、密碼正確、房間未關閉、未達人數上限；連結直接貼給朋友最穩。</p>
       <h3>Fog 限制</h3><p>Fog 是桌面揭露工具：未揭露區的他人棋子會被伺服器過濾，但地圖圖片是外連網址，直接開啟圖片連結可能看全圖。怕劇透就用內建底圖或裁切過的地圖。</p>

@@ -2,6 +2,12 @@ name = "dnd-table"
 main = "src/worker.js"
 compatibility_date = "2025-01-01"
 
+# 重要：所有 plain vars（AI_*、TTS_* 等）一律在 Cloudflare Dashboard 設定，
+# 不要寫回這裡的 [vars]。wrangler deploy 預設會用 wrangler.toml 的 [vars]
+# 覆寫 Dashboard 的設定（曾把 MartLLM 的 AI_BASE_URL/AI_MODEL 蓋回 OpenAI 預設，
+# 導致 AI API 401）。keep_vars = true 讓 Dashboard 變數在每次部署後保留。
+keep_vars = true
+
 # 前端靜態資產（public/index.html），與 Worker 同一個部署（同源，不需要 CORS）
 [assets]
 directory = "./public"
@@ -16,25 +22,12 @@ class_name = "RoomDO"
 tag = "v1"
 new_sqlite_classes = ["RoomDO"]
 
-# Plain vars（也可在 Dashboard > Worker > Settings > Variables and Secrets 新增/修改）
-[vars]
-AI_PROVIDER = "openai-compatible"
-AI_BASE_URL = "https://api.openai.com/v1"
-AI_MODEL = "gpt-4o-mini"
-N8N_AI_WEBHOOK_URL = ""
-PUBLIC_BASE_URL = ""
-ALLOWED_ORIGINS = ""
-MAX_PLAYERS_PER_ROOM = "12"
-ROOM_TTL_DAYS = "30"
-AI_MAX_TOKENS = "800"
-AI_TEMPERATURE = "0.8"
-# AI 語音：browser = 瀏覽器語音（預設，不需金鑰）；fish-audio / openai-compatible = 伺服器 TTS
-TTS_PROVIDER = "browser"
-TTS_BASE_URL = ""
-TTS_MODEL = ""
-TTS_VOICE_ID = ""
-TTS_FORMAT = "mp3"
-
+# Plain vars：全部在 Dashboard > Worker > Settings > Variables and Secrets 新增，
+# 不要加 [vars] 區塊。未設定時程式有預設值（AI_PROVIDER=openai-compatible、
+# TTS_PROVIDER=browser、MAX_PLAYERS_PER_ROOM=12、ROOM_TTL_DAYS=30、
+# AI_MAX_TOKENS=800、AI_TEMPERATURE=0.8、TTS_FORMAT=mp3）。
+# MartLLM 範例：AI_BASE_URL=https://api.martllm.com/v1
+#               AI_MODEL=deepseek/deepseek-v4-flash
 # Secrets（不要寫在這裡，用指令或 Dashboard 新增）：
 #   wrangler secret put AI_API_KEY
 #   wrangler secret put SESSION_SECRET
