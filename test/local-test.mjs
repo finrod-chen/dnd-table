@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v4", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v4"));
+check("service worker served v5", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v5"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -569,6 +569,42 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("底部 tab 精簡", html3.includes("nav.tabs button{padding:5px 2px 6px"));
   check("建角範本 UI 與進階收合", html3.includes('id="presetGrid"') && html3.includes('id="presetSummary"') && html3.includes('id="presetCreate"') && html3.includes("一鍵建立並開始") && html3.includes('<details class="advanced" id="advancedChar">') && html3.includes("自訂進階設定（熟悉後再改動）"));
   check("狀態欄 safe-area 保留", html3.includes("env(safe-area-inset-top") && html3.includes("viewport-fit=cover"));
+}
+
+// ---- 油畫肖像 / 怪物肖像 / 戰棋地圖 / 設計一致性 ----
+{
+  const fs = await import("node:fs");
+  const chars=["human-fighter","elf-ranger","dwarf-cleric","halfling-rogue","tiefling-warlock","dragonborn-paladin","gnome-wizard","halforc-barbarian","human-bard","elf-druid","dwarf-fighter","human-monk","halfelf-sorcerer","tiefling-rogue","dragonborn-sorcerer","gnome-cleric","halfling-bard","human-cleric","ai-companion","ai-dm"];
+  for(const id of chars){
+    const js=fs.readFileSync(new URL(`../public/portraits/${id}.js`,import.meta.url),"utf8");
+    const m=js.match(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/); const bytes=m?Buffer.from(m[1],"base64"):Buffer.alloc(0);
+    check(`角色肖像模組 ${id}`, js.includes(`PORTRAIT_ART["${id}"]`)&&bytes.length>20000&&bytes.length<=80000&&bytes.toString("ascii",0,4)==="RIFF"&&bytes.toString("ascii",8,12)==="WEBP",`bytes=${bytes.length}`);
+  }
+  const mons=["goblin","orc","skeleton","zombie","wolf","giant-rat","bandit","cultist","guard","acolyte","bugbear","hobgoblin","ogre","troll","owlbear","mimic","gelatinous-cube","green-dragon-wyrmling","vampire-spawn","dire-wolf","ghoul","gargoyle","npc-innkeeper","npc-priest","npc-captain","npc-merchant"];
+  for(const id of mons){
+    const js=fs.readFileSync(new URL(`../public/portraits/monsters/${id}.js`,import.meta.url),"utf8");
+    const m=js.match(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/); const bytes=m?Buffer.from(m[1],"base64"):Buffer.alloc(0);
+    check(`怪物肖像模組 ${id}`, js.includes(`PORTRAIT_ART["monster-${id}"]`)&&bytes.length>15000&&bytes.length<=62000&&bytes.toString("ascii",0,4)==="RIFF",`bytes=${bytes.length}`);
+  }
+  const maps=["parchment-grid","harbor-docks","tomb-chamber","manor-hall","skywhale-deck","forest-clearing"];
+  for(const id of maps){
+    const js=fs.readFileSync(new URL(`../public/maps/${id}.js`,import.meta.url),"utf8");
+    const m=js.match(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/); const bytes=m?Buffer.from(m[1],"base64"):Buffer.alloc(0);
+    check(`戰棋地圖模組 ${id}`, js.includes(`MAP_ART["${id}"]`)&&bytes.length>80000&&bytes.length<=185000&&bytes.toString("ascii",0,4)==="RIFF",`bytes=${bytes.length}`);
+  }
+  const html=fs.readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  check("肖像懶載入 IntersectionObserver+MutationObserver", html.includes("loadPortraitArt")&&html.includes("/portraits/${id}.js")&&html.includes("/portraits/monsters/${id.slice(8)}.js")&&html.includes("MutationObserver")&&html.includes("portraitObserver"));
+  check("舊 SVG 肖像已移除", !html.includes("portraitSVG")&&!html.includes("原創 SVG 角色形象"));
+  check("怪物庫顯示肖像", html.includes('"monster-"+x.id'));
+  check("地圖油畫底圖懶載入", html.includes("loadMapArt")&&html.includes("/maps/${id}.js")&&html.includes("MAP_ART"));
+  check("emoji 圖示已換蝕刻符號", !/[\u{1F300}-\u{1FAFF}]/u.test(html));
+  const cfg=await call(env,"GET","/api/config");
+  check("config 肖像含怪物", cfg.data.portraitIds.includes("monster-goblin")&&cfg.data.portraitIds.includes("monster-npc-merchant")&&cfg.data.portraitIds.length===46,`n=${cfg.data.portraitIds.length}`);
+  // 怪物上圖帶專屬肖像
+  const mr=await call(env,"POST","/api/rooms",{name:"怪物肖像測試",hostName:"DM",scenarioId:"mistbell-harbor"});
+  const mc=mr.data.code;
+  const dep=await call(env,"POST",`/api/rooms/${mc}/encounters`,{token:mr.data.token,action:"addMonster",monsterId:"owlbear",count:1});
+  check("怪物先攻與棋子帶專屬肖像", dep.status===200&&dep.data.room.combat.entries.some(e=>e.portraitId==="monster-owlbear")&&dep.data.room.tokens.some(t=>t.portraitId==="monster-owlbear"),JSON.stringify(dep.data.room?.tokens));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

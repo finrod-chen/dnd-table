@@ -315,7 +315,7 @@ export const MANIFEST = {
   ],
 };
 export const SERVICE_WORKER = `
-const CACHE = "dicetower-shell-v4";
+const CACHE = "dicetower-shell-v5";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/icon-maskable.svg", "/offline.html"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -384,12 +384,13 @@ export async function iconPng(size) {
   for (const p of parts) { out.set(p, off); off += p.length; }
   return out;
 }
-// ---- 角色形象（內建原創 SVG 圖庫 ID；前端以 SVG 繪製，無外部圖片）----
+// ---- 角色形象（內建原創油畫風肖像 ID；前端懶載入 base64 模組）----
 export const PORTRAIT_IDS = [
   "human-fighter","elf-ranger","dwarf-cleric","halfling-rogue","tiefling-warlock","dragonborn-paladin",
   "gnome-wizard","halforc-barbarian","human-bard","elf-druid","dwarf-fighter","human-monk",
   "halfelf-sorcerer","tiefling-rogue","dragonborn-sorcerer","gnome-cleric","halfling-bard","human-cleric",
   "ai-dm","ai-companion",
+  ...["goblin","orc","skeleton","zombie","wolf","giant-rat","bandit","cultist","guard","acolyte","bugbear","hobgoblin","ogre","troll","owlbear","mimic","gelatinous-cube","green-dragon-wyrmling","vampire-spawn","dire-wolf","ghoul","gargoyle","npc-innkeeper","npc-priest","npc-captain","npc-merchant"].map((id) => "monster-" + id),
 ];
 const CLASS_PORTRAIT = { "戰士":"human-fighter","法師":"gnome-wizard","牧師":"human-cleric","盜賊":"halfling-rogue","遊俠":"elf-ranger","聖騎士":"dragonborn-paladin","野蠻人":"halforc-barbarian","吟遊詩人":"human-bard","德魯伊":"elf-druid","武僧":"human-monk","術士":"halfelf-sorcerer","邪術師":"tiefling-warlock" };
 const ANCESTRY_PORTRAIT = { "精靈":"elf-ranger","矮人":"dwarf-fighter","半身人":"halfling-rogue","侏儒":"gnome-wizard","半精靈":"halfelf-sorcerer","半獸人":"halforc-barbarian","提夫林":"tiefling-warlock","龍裔":"dragonborn-paladin","人類":"human-fighter" };
@@ -846,7 +847,7 @@ export async function handleRoomOp(room, op, body, env) {
       if (room.status !== "closed") {
         room.status = "closed";
         room.closedAt = now();
-        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "🔒 房主已關閉房間。本房間成為唯讀封存：可查看紀錄、角色與提要，但不能發言、擲骰、移動棋子或使用 AI。房主可重新開啟。" });
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "⚿ 房主已關閉房間。本房間成為唯讀封存：可查看紀錄、角色與提要，但不能發言、擲骰、移動棋子或使用 AI。房主可重新開啟。" });
         room.updatedAt = now();
       }
       return { room, status: 200, data: { room: publicView(room, player.id) } };
@@ -855,7 +856,7 @@ export async function handleRoomOp(room, op, body, env) {
       if (room.status === "closed") {
         room.status = "open";
         room.closedAt = null;
-        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "🔓 房主已重新開啟房間，可以繼續冒險了。" });
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "⚿ 房主已重新開啟房間，可以繼續冒險了。" });
         room.updatedAt = now();
       }
       return { room, status: 200, data: { room: publicView(room, player.id) } };
@@ -936,7 +937,7 @@ export async function handleRoomOp(room, op, body, env) {
       room.rolls.push(rec);
       room.messages.push({
         id: uid(), at: now(), author: rec.author, kind: "roll",
-        text: `🎲 ${rec.label ? rec.label + "：" : ""}d${r.sides}${r.advantage ? "（" + r.advantage + "）" : ""} 擲出 [${r.dice.join(", ")}]${r.modifier ? (r.modifier > 0 ? " +" : " ") + r.modifier : ""} = ${r.total}`,
+        text: `✦ ${rec.label ? rec.label + "：" : ""}d${r.sides}${r.advantage ? "（" + r.advantage + "）" : ""} 擲出 [${r.dice.join(", ")}]${r.modifier ? (r.modifier > 0 ? " +" : " ") + r.modifier : ""} = ${r.total}`,
         characterId: rec.characterId, portraitId: rec.portraitId, portraitUrl: rec.portraitUrl,
       });
       touch();
@@ -958,7 +959,7 @@ export async function handleRoomOp(room, op, body, env) {
           };
         }).sort((a, b) => b.initiative - a.initiative);
         room.combat = { active: true, round: 1, turnIndex: 0, entries };
-        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `⚔️ 戰鬥開始！先攻順序：${entries.map((e) => e.name).join(" → ")}` });
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `⚔ 戰鬥開始！先攻順序：${entries.map((e) => e.name).join(" → ")}` });
       } else if (action === "next") {
         if (!room.combat.active || !room.combat.entries.length) return { room, status: 400, data: { error: "尚未開始戰鬥" } };
         room.combat.turnIndex += 1;
@@ -1012,7 +1013,7 @@ export async function handleRoomOp(room, op, body, env) {
         const sc = SCENARIOS.find((x) => x.id === body.scenarioId);
         if (!sc) return { room, status: 400, data: { error: "未知的劇本" } };
         room.adventure = seedAdventure(sc.id);
-        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `📜 劇本切換為《${sc.title}》（${sc.genre}，${sc.level}，${sc.duration}）。` });
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `❧ 劇本切換為《${sc.title}》（${sc.genre}，${sc.level}，${sc.duration}）。` });
       }
       if (body.aiCompanion !== undefined) {
         if (body.aiCompanion) {
@@ -1050,7 +1051,7 @@ export async function handleRoomOp(room, op, body, env) {
         return { room, status: 502, data: { error: `AI 呼叫失敗：${e.message}` } };
       }
       room.aiCalls.push(Date.now());
-      const author = mode === "dm" ? "🎭 AI DM" : `🤖 ${room.aiCompanion.name}`;
+      const author = mode === "dm" ? "❦ AI DM" : `☾ ${room.aiCompanion.name}`;
       room.messages.push({ id: uid(), at: now(), author, kind: "ai", text, portraitId: mode === "dm" ? "ai-dm" : (room.aiCompanion.portraitId || "ai-companion"), portraitUrl: mode === "dm" ? null : (room.aiCompanion.portraitUrl || null) });
       touch();
       return { room, status: 200, data: { text, room: publicView(room, player.id) } };
@@ -1073,7 +1074,7 @@ export async function handleRoomOp(room, op, body, env) {
         if (body.rows !== undefined) m.rows = clampInt(body.rows, 4, 30, 8);
         if (body.fogEnabled !== undefined) m.fogEnabled = !!body.fogEnabled;
         m.revealed = (m.revealed || []).filter((k) => { const [x, y] = k.split(",").map(Number); return x < m.cols && y < m.rows; });
-        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `🗺️ DM 更新了戰棋地圖（${m.cols}×${m.rows}${m.fogEnabled ? "，fog 開啟" : ""}）。` });
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `✦ DM 更新了戰棋地圖（${m.cols}×${m.rows}${m.fogEnabled ? "，fog 開啟" : ""}）。` });
       } else if (["reveal", "hide"].includes(body.action)) {
         const cells = (Array.isArray(body.cells) ? body.cells : []).slice(0, 900);
         const set = new Set(m.revealed || []);
@@ -1099,12 +1100,12 @@ export async function handleRoomOp(room, op, body, env) {
         if (!checked.url && !clampStr(body.caption, 500).trim()) return { room, status: 400, data: { error: "Handout 需要圖片網址或說明文字" } };
         const h = { id: uid(), at: now(), title: clampStr(body.title || "場景", 80), caption: clampStr(body.caption, 1000), imageUrl: checked.url, revealed: !!body.revealed };
         room.handouts.push(h);
-        if (h.revealed) room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `🖼️ DM 展示了 handout：《${h.title}》${h.caption ? " — " + h.caption : ""}` });
+        if (h.revealed) room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `❧ DM 展示了 handout：《${h.title}》${h.caption ? " — " + h.caption : ""}` });
       } else if (body.action === "reveal") {
         const h = room.handouts.find((x) => x.id === body.handoutId);
         if (!h) return { room, status: 404, data: { error: "找不到 handout" } };
         h.revealed = true;
-        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `🖼️ DM 展示了 handout：《${h.title}》${h.caption ? " — " + h.caption : ""}` });
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `❧ DM 展示了 handout：《${h.title}》${h.caption ? " — " + h.caption : ""}` });
       } else if (body.action === "hide") {
         const h = room.handouts.find((x) => x.id === body.handoutId);
         if (!h) return { room, status: 404, data: { error: "找不到 handout" } };
@@ -1128,7 +1129,7 @@ export async function handleRoomOp(room, op, body, env) {
           threads: clampStr(body.threads ?? room.storyMemory.threads, 2000),
           npcNotes: clampStr(body.npcNotes ?? room.storyMemory.npcNotes, 2000),
         };
-        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "📖 DM 更新了 session 提要與劇情記憶。" });
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "❧ DM 更新了 session 提要與劇情記憶。" });
       } else if (body.action === "generate") {
         if (!aiConfigured(env)) return { room, status: 501, data: { error: "AI 尚未設定，無法自動產生提要；仍可手動撰寫 recap。", aiConfigured: false } };
         const hourAgo = Date.now() - 3600_000;
@@ -1143,7 +1144,7 @@ export async function handleRoomOp(room, op, body, env) {
         const recap = { id: uid(), at: now(), title: clampStr(body.title || `第 ${room.recaps.length + 1} 場提要`, 80), text, source: "ai" };
         room.recaps.push(recap);
         room.storyMemory.summary = text.slice(0, 2000);
-        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `📖 AI 產生了 session 提要：《${recap.title}》（DM 可編輯）。` });
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `❧ AI 產生了 session 提要：《${recap.title}》（DM 可編輯）。` });
         touch();
         return { room, status: 200, data: { recap, room: publicView(room, player.id) } };
       } else if (body.action === "delete") {
@@ -1165,42 +1166,42 @@ export async function handleRoomOp(room, op, body, env) {
         for (let i = 0; i < spend; i++) { const r = 1 + Math.floor(Math.random() * ch.hitDice.die); rolls.push(r); healed += Math.max(0, r + conMod); }
         ch.hitDice.used += spend;
         ch.hp = Math.min(ch.maxHp, ch.hp + healed);
-        say(`🌙 ${ch.name} 短休：花費 ${spend} 生命骰 [${rolls.join(", ")}]，回復 ${healed} HP（${ch.hp}/${ch.maxHp}）。`);
+        say(`☾ ${ch.name} 短休：花費 ${spend} 生命骰 [${rolls.join(", ")}]，回復 ${healed} HP（${ch.hp}/${ch.maxHp}）。`);
       } else if (act === "longRest") {
         ch.hp = ch.maxHp; ch.tempHp = 0;
         ch.hitDice.used = Math.max(0, ch.hitDice.used - Math.max(1, Math.floor(ch.hitDice.total / 2)));
         for (const lv of Object.keys(ch.spellSlots)) ch.spellSlots[lv].used = 0;
         ch.deathSaves = { success: 0, failure: 0 };
-        say(`☀️ ${ch.name} 長休：HP 全滿、法術位回復、生命骰回復一半。`);
+        say(`☀ ${ch.name} 長休：HP 全滿、法術位回復、生命骰回復一半。`);
       } else if (act === "deathSave") {
         if (body.result === "success") ch.deathSaves.success = Math.min(3, ch.deathSaves.success + 1);
         else if (body.result === "failure") ch.deathSaves.failure = Math.min(3, ch.deathSaves.failure + 1);
         else if (body.result === "reset") ch.deathSaves = { success: 0, failure: 0 };
         else {
           const roll = 1 + Math.floor(Math.random() * 20);
-          if (roll === 20) { ch.hp = 1; ch.deathSaves = { success: 0, failure: 0 }; say(`💀 ${ch.name} 死亡豁免擲出 20，回復 1 HP 站起來了！`); }
-          else if (roll === 1) { ch.deathSaves.failure = Math.min(3, ch.deathSaves.failure + 2); say(`💀 ${ch.name} 死亡豁免擲出 1，失敗兩次（成功 ${ch.deathSaves.success}/3、失敗 ${ch.deathSaves.failure}/3）。`); }
-          else if (roll >= 10) { ch.deathSaves.success = Math.min(3, ch.deathSaves.success + 1); say(`💀 ${ch.name} 死亡豁免 ${roll} 成功（成功 ${ch.deathSaves.success}/3、失敗 ${ch.deathSaves.failure}/3）。`); }
-          else { ch.deathSaves.failure = Math.min(3, ch.deathSaves.failure + 1); say(`💀 ${ch.name} 死亡豁免 ${roll} 失敗（成功 ${ch.deathSaves.success}/3、失敗 ${ch.deathSaves.failure}/3）。`); }
+          if (roll === 20) { ch.hp = 1; ch.deathSaves = { success: 0, failure: 0 }; say(`† ${ch.name} 死亡豁免擲出 20，回復 1 HP 站起來了！`); }
+          else if (roll === 1) { ch.deathSaves.failure = Math.min(3, ch.deathSaves.failure + 2); say(`† ${ch.name} 死亡豁免擲出 1，失敗兩次（成功 ${ch.deathSaves.success}/3、失敗 ${ch.deathSaves.failure}/3）。`); }
+          else if (roll >= 10) { ch.deathSaves.success = Math.min(3, ch.deathSaves.success + 1); say(`† ${ch.name} 死亡豁免 ${roll} 成功（成功 ${ch.deathSaves.success}/3、失敗 ${ch.deathSaves.failure}/3）。`); }
+          else { ch.deathSaves.failure = Math.min(3, ch.deathSaves.failure + 1); say(`† ${ch.name} 死亡豁免 ${roll} 失敗（成功 ${ch.deathSaves.success}/3、失敗 ${ch.deathSaves.failure}/3）。`); }
           touch();
           return { room, status: 200, data: { character: ch, room: publicView(room, player.id) } };
         }
-        say(`💀 ${ch.name} 死亡豁免：成功 ${ch.deathSaves.success}/3、失敗 ${ch.deathSaves.failure}/3。`);
+        say(`† ${ch.name} 死亡豁免：成功 ${ch.deathSaves.success}/3、失敗 ${ch.deathSaves.failure}/3。`);
       } else if (act === "xp") {
         ch.xp = Math.max(0, ch.xp + clampInt(body.amount, -999999, 999999, 0));
         const newLevel = levelForXp(ch.xp);
-        if (newLevel > ch.level) { ch.level = newLevel; ch.hitDice.total = Math.max(ch.hitDice.total, newLevel); say(`⭐ ${ch.name} 獲得經驗，升級到 ${newLevel} 級！（XP ${ch.xp}）`); }
-        else say(`⭐ ${ch.name} XP 變為 ${ch.xp}（${ch.level} 級）。`);
+        if (newLevel > ch.level) { ch.level = newLevel; ch.hitDice.total = Math.max(ch.hitDice.total, newLevel); say(`★ ${ch.name} 獲得經驗，升級到 ${newLevel} 級！（XP ${ch.xp}）`); }
+        else say(`★ ${ch.name} XP 變為 ${ch.xp}（${ch.level} 級）。`);
       } else if (act === "levelUp") {
         ch.level = Math.min(20, ch.level + 1);
         ch.hitDice.total = Math.max(ch.hitDice.total, ch.level);
-        say(`⭐ ${ch.name} 升級到 ${ch.level} 級！`);
+        say(`★ ${ch.name} 升級到 ${ch.level} 級！`);
       } else if (act === "spellSlot") {
         const lv = clampInt(body.level, 1, 9, 1);
         const slot = ch.spellSlots[lv];
         if (body.use) { if (slot.used >= slot.max) return { room, status: 400, data: { error: `${lv} 環法術位已用完` } }; slot.used += 1; }
         else slot.used = Math.max(0, slot.used - 1);
-        say(`✨ ${ch.name} ${lv} 環法術位：${slot.max - slot.used}/${slot.max} 可用。`);
+        say(`✦ ${ch.name} ${lv} 環法術位：${slot.max - slot.used}/${slot.max} 可用。`);
       } else if (act === "inventory") {
         if (body.add?.name) ch.equipmentItems.push({ name: clampStr(body.add.name, 60), qty: clampInt(body.add.qty, 1, 999, 1), notes: clampStr(body.add.notes, 120) });
         if (body.removeIndex !== undefined) ch.equipmentItems.splice(clampInt(body.removeIndex, 0, 999, -1), 1);
@@ -1218,11 +1219,11 @@ export async function handleRoomOp(room, op, body, env) {
         const added = [];
         for (let i = 0; i < count; i++) {
           const suffix = count > 1 ? ` ${i + 1}` : "";
-          const entry = { id: uid(), name: monster.name + suffix, initiative: 1 + Math.floor(Math.random() * 20), hp: monster.hp, maxHp: monster.hp, ac: monster.ac, conditions: "", isNpc: true, characterId: null, portraitId: "ai-dm", portraitUrl: null, monsterId: monster.id, cr: monster.cr };
+          const entry = { id: uid(), name: monster.name + suffix, initiative: 1 + Math.floor(Math.random() * 20), hp: monster.hp, maxHp: monster.hp, ac: monster.ac, conditions: "", isNpc: true, characterId: null, portraitId: MONSTERS.some((m) => m.id === monster.id) ? "monster-" + monster.id : "ai-dm", portraitUrl: null, monsterId: monster.id, cr: monster.cr };
           if (!room.combat.active) room.combat = { active: true, round: 1, turnIndex: 0, entries: [] };
           room.combat.entries.push(entry);
           const gx = (room.tokens.length * 2) % room.map.cols, gy = Math.floor(room.tokens.length * 2 / room.map.cols) % room.map.rows;
-          if (room.tokens.length < 60) room.tokens.push({ id: uid(), label: (monster.name + suffix).slice(0, 20), x: gx, y: gy, color: "#822000", ownerId: player.id, characterId: null, portraitId: "ai-dm", portraitUrl: null, monsterId: monster.id });
+          if (room.tokens.length < 60) room.tokens.push({ id: uid(), label: (monster.name + suffix).slice(0, 20), x: gx, y: gy, color: "#822000", ownerId: player.id, characterId: null, portraitId: MONSTERS.some((m) => m.id === monster.id) ? "monster-" + monster.id : "ai-dm", portraitUrl: null, monsterId: monster.id });
           added.push(entry.name);
         }
         room.combat.entries.sort((a, b) => b.initiative - a.initiative);
@@ -1232,7 +1233,7 @@ export async function handleRoomOp(room, op, body, env) {
         const monster = findMonster(body.monsterId);
         if (!monster) return { room, status: 404, data: { error: "找不到這個怪物/NPC" } };
         const added = deploy(monster, clampInt(body.count, 1, 20, 1));
-        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `👹 ${added.join("、")} 加入戰場（CR ${monster.cr}，AC ${monster.ac}，HP ${monster.hp}）。` });
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `† ${added.join("、")} 加入戰場（CR ${monster.cr}，AC ${monster.ac}，HP ${monster.hp}）。` });
       } else if (body.action === "saveEncounter") {
         const items = (Array.isArray(body.items) ? body.items : []).slice(0, 20).map((it) => ({ monsterId: String(it.monsterId || ""), count: clampInt(it.count, 1, 20, 1) })).filter((it) => findMonster(it.monsterId));
         if (!items.length) return { room, status: 400, data: { error: "Encounter 至少需要一種怪物" } };
@@ -1243,7 +1244,7 @@ export async function handleRoomOp(room, op, body, env) {
         if (!enc) return { room, status: 404, data: { error: "找不到這個 encounter" } };
         const names = [];
         for (const it of enc.items) { const m = findMonster(it.monsterId); if (m) names.push(...deploy(m, it.count)); }
-        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `⚔️ 遭遇《${enc.name}》展開：${names.join("、")}。` });
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `⚔ 遭遇《${enc.name}》展開：${names.join("、")}。` });
       } else if (body.action === "deleteEncounter") {
         room.encounters = room.encounters.filter((x) => x.id !== body.encounterId);
       } else if (body.action === "customMonster") {

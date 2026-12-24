@@ -226,7 +226,8 @@ main,header,nav.tabs,.card,.scenario-card{transition:background-color .4s,border
 /* portraits */
 .portrait{display:inline-block;vertical-align:middle;border-radius:50%;overflow:hidden;flex:0 0 auto;
 border:2px solid var(--gold2);box-shadow:0 0 0 2px rgba(253,243,220,.9),0 2px 6px rgba(90,55,20,.35);background:#e9d7ae}
-.portrait svg,.portrait img{display:block;width:100%;height:100%;object-fit:cover}
+.portrait img{display:block;width:100%;height:100%;object-fit:cover;background:radial-gradient(circle at 50% 38%,#f7ead0,#e6cf9e 62%,#c9ad6a)}
+.portrait img.loading{animation:artshimmer 1.2s ease-in-out infinite alternate}
 .portrait.sm{width:30px;height:30px}.portrait.md{width:52px;height:52px}.portrait.lg{width:104px;height:104px;border-width:3px}
 .msg{display:flex;gap:10px;align-items:flex-start}.msg .msg-body{flex:1;min-width:0}
 .portrait-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:10px;margin-top:8px}
@@ -238,7 +239,7 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
 .sb-head{display:flex;gap:14px;align-items:center}
 .cell{position:relative}
 .cell .token-face{position:absolute;inset:6%;border-radius:50%;overflow:hidden;border:1.5px solid var(--gold2);opacity:.96}
-.cell .token-face svg,.cell .token-face img{width:100%;height:100%;object-fit:cover;display:block}
+.cell .token-face img{width:100%;height:100%;object-fit:cover;display:block;background:radial-gradient(circle at 50% 38%,#f7ead0,#d9bd82)}
 .cell .token-label{position:relative;z-index:1;background:rgba(253,243,220,.88);padding:0 3px;border-radius:2px}
 .adv-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
 .dm-note{background:linear-gradient(90deg,rgba(88,24,13,.10),transparent);border-left:4px solid var(--burgundy);padding:6px 10px}
@@ -319,7 +320,7 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
 </header>
 <main>
   <div id="err" class="err" role="alert"></div>
-  <p style="text-align:center" id="guideEntryWrap"><button type="button" class="ghost" id="guideOpenEntry">📖 系統說明：整輪遊戲操作流程</button><button type="button" class="ghost hidden" id="installBtn">📲 安裝 App</button></p><p class="muted" id="installHint" style="text-align:center"></p>
+  <p style="text-align:center" id="guideEntryWrap"><button type="button" class="ghost" id="guideOpenEntry">❧ 系統說明：整輪遊戲操作流程</button><button type="button" class="ghost hidden" id="installBtn">✦ 安裝 App</button></p><p class="muted" id="installHint" style="text-align:center"></p>
 
   <!-- 入口 -->
   <section id="entry">
@@ -340,8 +341,8 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
       <label>房間密碼（可留空，建議設定）</label><input id="createPassword" type="password" maxlength="100">
       <label>誰當 DM？</label>
       <div class="row">
-        <button type="button" class="ghost" id="dmHuman">🧑 我當 DM</button>
-        <button type="button" class="ghost" id="dmAi">🎭 AI 當 DM</button>
+        <button type="button" class="ghost" id="dmHuman">⚜ 我當 DM</button>
+        <button type="button" class="ghost" id="dmAi">❦ AI 當 DM</button>
       </div>
       <button id="createBtn">建立房間</button>
     </div>
@@ -372,14 +373,14 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
       <div id="aiState" class="muted">檢查 AI 設定中…</div>
       <div id="aiHostTools"></div>
       <label>給 AI 的請求</label><textarea id="aiPrompt" maxlength="500" placeholder="例如：我們走進燈塔，請推進劇情。"></textarea>
-      <button id="aiDmBtn">🎭 AI DM 推進劇情</button>
-      <button id="aiCompanionBtn" class="ghost">🤖 請 AI 隊友行動</button>
+      <button id="aiDmBtn">❦ AI DM 推進劇情</button>
+      <button id="aiCompanionBtn" class="ghost">☾ 請 AI 隊友行動</button>
       <div class="voice-controls" id="voiceControls">
-        <h3>🔊 AI 語音朗讀</h3>
+        <h3>♪ AI 語音朗讀</h3>
         <p class="muted" id="voiceState">AI DM 與 AI 隊友的訊息旁有「朗讀」按鈕。預設用你的瀏覽器語音，不需設定；站長若設定伺服器 TTS，會自動改用高品質語音，失敗時退回瀏覽器語音。</p>
         <div class="voice-row">
           <label><input type="checkbox" id="voiceAuto" style="width:auto"> 新的 AI 訊息自動朗讀</label>
-          <button type="button" class="small ghost" id="voiceStop">⏹ 停止朗讀</button>
+          <button type="button" class="small ghost" id="voiceStop">■ 停止朗讀</button>
           <span class="muted" id="voiceStatus"></span>
         </div>
         <label>瀏覽器聲音（優先繁體中文）</label><select id="voiceSelect"></select>
@@ -497,7 +498,7 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
     <div class="card">
       <h2><span class="chap">Appendix · Rules</span>規則速查（SRD 5.1 相容）</h2>
       <div class="rules-cols"><div class="rule"><h3>基本檢定</h3><p>擲 d20 + 能力修正值（+ 熟練加值，若熟練）≥ DC 即成功。能力修正值 =（能力值 − 10）÷ 2，無條件捨去。熟練加值：1–4 級 +2，5–8 級 +3，9–12 級 +4，13–16 級 +5，17–20 級 +6。</p></div><div class="rule"><h3>優勢與劣勢</h3><p>擲兩顆 d20 取高（優勢）或取低（劣勢）；同時有兩者時互相抵銷。</p></div><div class="rule"><h3>戰鬥回合</h3><p>先攻決定順序。每回合可移動至多速度距離、執行一個動作，另可能有附贈動作與反應。攻擊檢定 d20 + 攻擊加值 ≥ 目標 AC 即命中，再擲傷害骰。</p></div><div class="rule"><h3>死亡豁免</h3><p>HP 降至 0 時倒地，每回合擲 d20：10 以上成功一次，低於 10 失敗一次；成功 3 次穩定，失敗 3 次死亡。擲出 20 回復 1 HP，擲出 1 算失敗兩次。</p></div><div class="rule"><h3>休息</h3><p>短休至少 1 小時，可花費生命骰回復 HP。長休至少 8 小時，回復全部 HP 與一半生命骰。</p></div><div class="rule"><h3>常見狀態</h3><p>倒地（攻擊者近戰有優勢、遠程有劣勢；自身攻擊有劣勢）、中毒（攻擊與能力檢定有劣勢）、束縛（速度 0、攻擊有劣勢、被攻擊有優勢、敏捷豁免有劣勢）、昏迷（無法行動、被近距離命中自動重擊）。</p>
-      <p class="muted">本頁規則摘要依 System Reference Document 5.1（SRD 5.1）撰寫，SRD 5.1 以 Creative Commons Attribution 4.0 International（CC-BY 4.0）授權釋出。本站劇本皆為原創內容，角色形象為原創 SVG 繪製。</p></div></div>
+      <p class="muted">本頁規則摘要依 System Reference Document 5.1（SRD 5.1）撰寫，SRD 5.1 以 Creative Commons Attribution 4.0 International（CC-BY 4.0）授權釋出。本站劇本皆為原創內容，角色形象為原創油畫風肖像。</p></div></div>
       </div>
   </section>
 
@@ -524,9 +525,9 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
       <ol>
         <li>在首頁「開新團」選劇本：目前有八本劇本：《霧汐港與沉鐘》《沉日王陵與九道影門》《空湖莊園的第十三位客人》《雲鯨背上的午夜拍賣會》《霜落北境與不熄的爐火》《翠蔓神殿與會說話的雨》《齒輪城與停擺的一分鐘》《妖精嘉年華與遺失的笑聲》，每本有專屬插圖與主題配色，卡片有等級、人數與時長建議；滑過或點選卡片可預覽配色，進房後全團同步該劇本主題。</li>
         <li>填團名、你的顯示名稱，建議設房間密碼。</li>
-        <li>選誰當 DM：「🧑 我當 DM」由你主持；「🎭 AI 當 DM」由 AI 敘事裁定，你仍是房主，可隨時在桌面關閉 AI DM 接管。</li>
+        <li>選誰當 DM：「⚜ 我當 DM」由你主持；「❦ AI 當 DM」由 AI 敘事裁定，你仍是房主，可隨時在桌面關閉 AI DM 接管。</li>
         <li>按「建立房間」，取得 6 碼房間代碼。右上角「☰ 房間選單」按「複製邀請連結」貼給朋友；連結已帶房間代碼。</li>
-        <li>語音用 Discord：房主在「☰ 房間選單」貼 Discord 邀請連結並按「儲存語音連結」，全團會看到「🎧 Discord」按鈕。</li>
+        <li>語音用 Discord：房主在「☰ 房間選單」貼 Discord 邀請連結並按「儲存語音連結」，全團會看到「♪ Discord」按鈕。</li>
         <li>站長設定提醒：AI 需要站長在 Worker 後台設定 <code>AI_PROVIDER</code> 與 <code>AI_API_KEY</code>，或 <code>N8N_AI_WEBHOOK_URL</code>；沒設定時真人 DM 流程照常，AI 按鈕會誠實顯示未設定。</li>
       </ol></div>
 
@@ -535,7 +536,7 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
         <li>開啟邀請連結，或在首頁「加入房間」輸入 6 碼房間代碼。</li>
         <li>填顯示名稱；房間有密碼就填密碼。免帳號、免安裝。</li>
         <li>按「加入房間」進桌面。之後用同一裝置重開連結，通常會保留 session。</li>
-        <li>若顯示房間已關閉：那是唯讀封存，新玩家不能加入，請房主按「🔓 重新開啟房間」。</li>
+        <li>若顯示房間已關閉：那是唯讀封存，新玩家不能加入，請房主按「⚿ 重新開啟房間」。</li>
       </ol></div>
 
     <div class="card" id="guide-character"><h2><span class="chap">Step 3</span>建角</h2>
@@ -551,7 +552,7 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
         <li>DM 先切到「劇本」分頁確認玩家手冊；DM 筆記只有房主看得到，玩家只看得到公開內容。</li>
         <li>需要場景圖時，DM 在桌面「場景圖／Handout」填標題、https 圖片網址與說明，按「展示給全團」；先藏著就按「存為草稿」，之後再展示。</li>
         <li>需要地圖時，DM 在「戰棋地圖」選內建底圖或貼 https 地圖圖片、調網格，按「套用地圖設定」；開 fog 後用「揭露模式」點格揭露。</li>
-        <li>真人 DM 在冒險紀錄寫開場；AI DM 則在「給 AI 的請求」寫開場需求，按「🎭 AI DM 推進劇情」。</li>
+        <li>真人 DM 在冒險紀錄寫開場；AI DM 則在「給 AI 的請求」寫開場需求，按「❦ AI DM 推進劇情」。</li>
         <li>續團時先看「上回提要與劇情記憶」，AI DM 會自動帶入提要、未解線索與 NPC 筆記。</li>
       </ol></div>
 
@@ -573,47 +574,47 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
         <li>移動棋子：在戰棋地圖點自己的棋子選取，再點目標格；玩家只能移自己的，DM 可移全部。沒有棋子先填名稱與顏色，按「新增棋子到左上角」。</li>
         <li>攻擊：宣告目標，擲 d20 加攻擊修正；總值 ≥ 目標 AC 命中，再擲傷害骰並公開記錄。</li>
         <li>扣血與狀態：DM 在戰鬥區套用 HP 變更與狀態；玩家角色 HP 同步看角色卡。</li>
-        <li>HP 降至 0：倒地並在角色區按「💀 死亡豁免擲骰」。10 以上成功、未滿 10 失敗；成功 3 次穩定、失敗 3 次死亡；擲 20 回復 1 HP，擲 1 算失敗兩次。</li>
+        <li>HP 降至 0：倒地並在角色區按「† 死亡豁免擲骰」。10 以上成功、未滿 10 失敗；成功 3 次穩定、失敗 3 次死亡；擲 20 回復 1 HP，擲 1 算失敗兩次。</li>
         <li>每位參戰者行動完，DM 按「下一回合」推進。</li>
         <li>戰鬥結束按「結束戰鬥」；DM 宣告 XP 與戰利品，玩家回角色卡更新 XP、貨幣與裝備並儲存。</li>
       </ol></div>
 
     <div class="card" id="guide-rest"><h2><span class="chap">Step 7</span>休息與升級</h2>
       <ul>
-        <li>短休：角色區按「🌙 短休（花 1 生命骰）」，花生命骰回復 HP。</li>
-        <li>長休：按「☀️ 長休」，回復全部 HP 與法術位，並回復一半生命骰。</li>
+        <li>短休：角色區按「☾ 短休（花 1 生命骰）」，花生命骰回復 HP。</li>
+        <li>長休：按「☀ 長休」，回復全部 HP 與法術位，並回復一半生命骰。</li>
         <li>施法後用「使用法術位」記錄消耗；需要回復時用「回復法術位」或長休。</li>
-        <li>XP 達門檻後按「⭐ 升級」，再檢查最大 HP、生命骰、法術位與新法術並儲存角色。</li>
+        <li>XP 達門檻後按「★ 升級」，再檢查最大 HP、生命骰、法術位與新法術並儲存角色。</li>
       </ul></div>
 
     <div class="card" id="guide-ai"><h2><span class="chap">Step 8</span>AI DM／AI 隊友操作</h2>
       <ol>
         <li>桌面「AI 隊友與 DM」先看 AI 狀態；未設定時請站長完成 Worker 變數，真人 DM 仍可跑。</li>
-        <li>在「給 AI 的請求」寫清楚場景與需求。推進劇情按「🎭 AI DM 推進劇情」；要隊友表態或行動按「🤖 請 AI 隊友行動」。</li>
+        <li>在「給 AI 的請求」寫清楚場景與需求。推進劇情按「❦ AI DM 推進劇情」；要隊友表態或行動按「☾ 請 AI 隊友行動」。</li>
         <li>AI 回覆會進冒險紀錄，檢定擲骰公開。AI 說錯規則或劇情時，真人 DM 可直接更正；房主可關閉 AI DM 接管，之後再開啟。</li>
-        <li>語音：AI 訊息旁按「🔊 朗讀」，再按變停止。想自動聽，在 AI 語音朗讀區開「新的 AI 訊息自動朗讀」，可選聲音、語速與音調；設定只存在你的裝置。</li>
+        <li>語音：AI 訊息旁按「♪ 朗讀」，再按變停止。想自動聽，在 AI 語音朗讀區開「新的 AI 訊息自動朗讀」，可選聲音、語速與音調；設定只存在你的裝置。</li>
         <li>限制：AI 每房有每小時次數上限；回覆品質取決於站長設定的模型。重要裁定仍以 DM 為準。</li>
       </ol></div>
 
     <div class="card" id="guide-end"><h2><span class="chap">Step 9</span>Session 結束</h2>
       <ol>
-        <li>DM 在「上回提要與劇情記憶」按「🤖 AI 產生本場提要」，或手動寫提要、未解線索、NPC 筆記，再按「儲存提要與記憶」。下一場 AI DM 會自動記得。</li>
-        <li>需要備份時在「☰ 房間選單」按「⬇ 匯出房間 JSON」。房主版含 DM 筆記，玩家版不含。</li>
-        <li>暫停或完團：房主在房間選單按「🔒 關閉房間」變唯讀封存；成員可看紀錄，不能發言、擲骰或用 AI，新玩家不能加入。</li>
-        <li>要續團在房間選單按「🔓 重新開啟房間」。</li>
-        <li>永久刪除在房間選單按「🗑 永久刪除房間」，輸入房間代碼確認；刪除後資料移除、代碼失效，先匯出備份。</li>
+        <li>DM 在「上回提要與劇情記憶」按「☾ AI 產生本場提要」，或手動寫提要、未解線索、NPC 筆記，再按「儲存提要與記憶」。下一場 AI DM 會自動記得。</li>
+        <li>需要備份時在「☰ 房間選單」按「↓ 匯出房間 JSON」。房主版含 DM 筆記，玩家版不含。</li>
+        <li>暫停或完團：房主在房間選單按「⚿ 關閉房間」變唯讀封存；成員可看紀錄，不能發言、擲骰或用 AI，新玩家不能加入。</li>
+        <li>要續團在房間選單按「⚿ 重新開啟房間」。</li>
+        <li>永久刪除在房間選單按「✕ 永久刪除房間」，輸入房間代碼確認；刪除後資料移除、代碼失效，先匯出備份。</li>
       </ol></div>
 
     <div class="card" id="guide-faq"><h2><span class="chap">FAQ</span>常見問題</h2>
       <h3>AI 顯示未設定或沒回覆</h3><p>請站長檢查 Worker 後台 <code>AI_PROVIDER</code>、<code>AI_API_KEY</code>／<code>AI_BASE_URL</code>／<code>AI_MODEL</code>，或 n8n webhook 是否有回應；改完要重新部署。真人 DM 不受影響。</p>
-      <h3>語音沒聲音</h3><p>先手動按一次「🔊 朗讀」（瀏覽器需要使用者操作才允許播放），確認裝置音量與聲音選擇；自動朗讀只唸開啟後的新 AI 訊息，不唸歷史紀錄。</p>
+      <h3>語音沒聲音</h3><p>先手動按一次「♪ 朗讀」（瀏覽器需要使用者操作才允許播放），確認裝置音量與聲音選擇；自動朗讀只唸開啟後的新 AI 訊息，不唸歷史紀錄。</p>
       <h3>朋友進不來</h3><p>確認代碼 6 碼、密碼正確、房間未關閉、未達人數上限；連結直接貼給朋友最穩。</p>
       <h3>Fog 限制</h3><p>Fog 是桌面揭露工具：未揭露區的他人棋子會被伺服器過濾，但地圖圖片是外連網址，直接開啟圖片連結可能看全圖。怕劇透就用內建底圖或裁切過的地圖。</p>
       <h3>權限差異</h3><p>見下方權限表。簡單記：房主管房間、劇本、地圖、handout、戰鬥與 AI 開關；玩家管自己的角色、發言、擲骰與棋子。</p>
     </div>
 
     <div class="card" id="guide-pwa"><h2><span class="chap">PWA</span>安裝 App（PWA）</h2>
-      <p>本站可安裝為 App：首頁按「📲 安裝 App」（瀏覽器支援時出現）。Android Chrome：按安裝按鈕或選單「安裝應用程式」；iPhone Safari：分享按鈕 →「加入主畫面」。安裝後有骰塔 logo 圖示、全螢幕開啟；離線時會顯示離線頁，房間同步與 AI 仍需網路，房間資料不會被快取。</p></div>
+      <p>本站可安裝為 App：首頁按「✦ 安裝 App」（瀏覽器支援時出現）。Android Chrome：按安裝按鈕或選單「安裝應用程式」；iPhone Safari：分享按鈕 →「加入主畫面」。安裝後有骰塔 logo 圖示、全螢幕開啟；離線時會顯示離線頁，房間同步與 AI 仍需網路，房間資料不會被快取。</p></div>
     <div class="card" id="guide-roles"><h2><span class="chap">Reference</span>權限表與快速清單</h2>
       <table><thead><tr><th>操作</th><th>房主／DM</th><th>玩家</th></tr></thead><tbody>
         <tr><td>建立／關閉／重開／刪除房間、Discord 連結</td><td>可以</td><td>不可以</td></tr>
@@ -645,7 +646,7 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
   <button data-tab="combat"><span class="ic">⚔</span>戰鬥</button>
   <button data-tab="adventure"><span class="ic">✦</span>劇本</button>
   <button data-tab="rules"><span class="ic">❦</span>規則</button>
-  <button data-tab="guide"><span class="ic">📖</span>說明</button>
+  <button data-tab="guide"><span class="ic">❧</span>說明</button>
 </nav>
 
 <script>
@@ -728,66 +729,62 @@ function renderScenarioGrid(){
     renderScenarioGrid();};});
   hydrateScenarioArt($("scenarioGrid"));
 }
-// 原創 SVG 角色形象圖庫：以種族特徵+職業徽記組合繪製，無外部圖片
+// 原創油畫風角色肖像圖庫：base64 模組懶載入（public/portraits/<id>.js），首屏不載入
 const PORTRAITS=[
-["human-fighter","人類戰士","#e8b48c","#4a2c17","#7a2410","#c9ad6a","none","sword"],
-["elf-ranger","精靈遊俠","#f0c8a0","#d8c58a","#2f4a2a","#a8c686","ears","bow"],
-["dwarf-cleric","矮人牧師","#d99a68","#8a8a8a","#58180d","#e8d29a","beard","sun"],
-["halfling-rogue","半身人盜賊","#eebd94","#6b3a1e","#3a3a4a","#c9ad6a","hood","dagger"],
-["tiefling-warlock","提夫林邪術師","#b85c4a","#2b0c05","#3a1030","#e86a8a","horns","flame"],
-["dragonborn-paladin","龍裔聖騎士","#c98a3a","#7a4a12","#8c6a1a","#f3d9a4","snout","shield"],
-["gnome-wizard","侏儒法師","#f0c8a0","#e8e0d0","#2a3a6b","#9ab8e8","hat","staff"],
-["halforc-barbarian","半獸人野蠻人","#7a9a5a","#1d1d1d","#5a2a12","#d88a4a","tusks","axe"],
-["human-bard","人類吟遊詩人","#e8b48c","#8c2a10","#6b2a5a","#e8a8c8","feather","lute"],
-["elf-druid","精靈德魯伊","#eecfae","#5a7a3a","#2f4a2a","#c8e8a8","ears","leaf"],
-["dwarf-fighter","矮人戰士","#d99a68","#a85a2a","#4a4a52","#c9ad6a","beard","hammer"],
-["human-monk","人類武僧","#d8a878","#241a12","#a85a1a","#f3d9a4","none","fist"],
-["halfelf-sorcerer","半精靈術士","#eecfae","#3a2a5a","#2a1a4a","#b89ae8","ears","star"],
-["tiefling-rogue","提夫林盜賊","#c46a52","#1d0c14","#241a2a","#e86a8a","horns","dagger"],
-["dragonborn-sorcerer","龍裔術士","#b84a3a","#5a1a12","#6b1a12","#f0a84a","snout","flame"],
-["gnome-cleric","侏儒牧師","#f0c8a0","#c8b898","#7a5a1a","#f3d9a4","hat","sun"],
-["halfling-bard","半身人吟遊詩人","#eebd94","#a85a2a","#2a5a4a","#a8e8c8","feather","lute"],
-["human-cleric","人類牧師","#e8b48c","#5a3a22","#e8e0cc","#c9ad6a","hood","sun"],
-["ai-companion","AI 隊友","#eecfae","#2a3a4a","#2a4a5a","#a8d8e8","ears","moon"],
-["ai-dm","AI DM","#d8c8a8","#241a12","#58180d","#e8d29a","hood","d20"]];
+["human-fighter","人類戰士"],["elf-ranger","精靈遊俠"],["dwarf-cleric","矮人牧師"],["halfling-rogue","半身人盜賊"],
+["tiefling-warlock","提夫林邪術師"],["dragonborn-paladin","龍裔聖騎士"],["gnome-wizard","侏儒法師"],["halforc-barbarian","半獸人野蠻人"],
+["human-bard","人類吟遊詩人"],["elf-druid","精靈德魯伊"],["dwarf-fighter","矮人戰士"],["human-monk","人類武僧"],
+["halfelf-sorcerer","半精靈術士"],["tiefling-rogue","提夫林盜賊"],["dragonborn-sorcerer","龍裔術士"],["gnome-cleric","侏儒牧師"],
+["halfling-bard","半身人吟遊詩人"],["human-cleric","人類牧師"],["ai-companion","AI 隊友"],["ai-dm","AI DM"]];
 const PORTRAIT_MAP=Object.fromEntries(PORTRAITS.map(p=>[p[0],p]));
 const CLASS_PORTRAIT={"戰士":"human-fighter","法師":"gnome-wizard","牧師":"human-cleric","盜賊":"halfling-rogue","遊俠":"elf-ranger","聖騎士":"dragonborn-paladin","野蠻人":"halforc-barbarian","吟遊詩人":"human-bard","德魯伊":"elf-druid","武僧":"human-monk","術士":"halfelf-sorcerer","邪術師":"tiefling-warlock"};
-function emblem(kind,c){const g={
-sword:`<path d="M50 78 L50 58 M42 66h16 M50 78l-4 8h8z" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
-bow:`<path d="M38 56 Q58 72 38 90 M38 56 L38 90 M38 73h18 M52 68l6 5-6 5" stroke="${c}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`,
-sun:`<circle cx="50" cy="72" r="8" fill="${c}"/><path d="M50 56v6M50 82v6M34 72h6M60 72h6M39 61l4 4M61 61l-4 4M39 83l4-4M61 83l-4-4" stroke="${c}" stroke-width="3.5" stroke-linecap="round"/>`,
-dagger:`<path d="M42 90 L60 60 M54 62l8 8M60 60l4-6" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
-flame:`<path d="M50 56 Q64 72 56 84 Q50 90 44 84 Q36 72 50 56" fill="${c}"/>`,
-shield:`<path d="M50 56 L66 62 V76 Q66 88 50 94 Q34 88 34 76 V62 Z" fill="none" stroke="${c}" stroke-width="4"/><path d="M50 62v24M40 70h20" stroke="${c}" stroke-width="3"/>`,
-staff:`<path d="M50 92 V62" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="56" r="7" fill="${c}"/>`,
-axe:`<path d="M44 92 L58 58 M58 58 Q72 62 68 76 Q60 72 54 74" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
-lute:`<circle cx="46" cy="80" r="12" fill="none" stroke="${c}" stroke-width="4"/><path d="M54 70 L68 54" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`,
-leaf:`<path d="M50 92 Q34 76 40 58 Q58 58 62 74 Q60 90 50 92 M50 92 Q50 74 58 62" fill="${c}" opacity=".9"/>`,
-fist:`<circle cx="50" cy="74" r="13" fill="none" stroke="${c}" stroke-width="4"/><path d="M42 68h16M42 76h16" stroke="${c}" stroke-width="3"/>`,
-star:`<path d="M50 56 L55 68 L68 68 L58 76 L62 90 L50 81 L38 90 L42 76 L32 68 L45 68 Z" fill="${c}"/>`,
-moon:`<path d="M62 56 Q44 66 50 82 Q54 92 66 92 Q50 96 40 84 Q32 68 44 58 Q54 50 62 56" fill="${c}"/>`,
-hammer:`<path d="M46 92 L56 66 M40 58h24v12H40z" stroke="${c}" stroke-width="4" fill="none"/>`,
-d20:`<polygon points="50,54 68,64 68,84 50,94 32,84 32,64" fill="none" stroke="${c}" stroke-width="3.5"/><polygon points="50,64 60,82 40,82" fill="none" stroke="${c}" stroke-width="2.5"/>`};
-return g[kind]||g.star}
-function portraitSVG(id){
-  const p=PORTRAIT_MAP[id]||PORTRAIT_MAP["human-fighter"];
-  const[,label,skin,hair,cloth,accent,feature,emb]=p;
-  let feat="";
-  if(feature==="ears")feat=`<path d="M30 42 L14 30 L28 54Z M70 42 L86 30 L72 54Z" fill="${skin}"/>`;
-  if(feature==="horns")feat=`<path d="M34 28 Q24 8 38 4 Q36 18 42 26Z M66 28 Q76 8 62 4 Q64 18 58 26Z" fill="#e8dcc0"/>`;
-  if(feature==="beard")feat=`<path d="M32 52 Q50 96 68 52 Q64 78 50 82 Q36 78 32 52" fill="${hair}"/>`;
-  if(feature==="hood")feat=`<path d="M50 8 Q82 16 80 52 L68 52 Q70 24 50 20 Q30 24 32 52 L20 52 Q18 16 50 8" fill="${cloth}"/>`;
-  if(feature==="hat")feat=`<path d="M50 2 L68 34 L32 34Z" fill="${cloth}"/><ellipse cx="50" cy="36" rx="30" ry="6" fill="${cloth}"/>`;
-  if(feature==="feather")feat=`<path d="M66 24 Q86 8 88 22 Q76 34 64 32Z" fill="${accent}"/>`;
-  if(feature==="snout")feat=`<ellipse cx="50" cy="56" rx="15" ry="10" fill="${skin}"/><circle cx="44" cy="54" r="2" fill="#241a12"/><circle cx="56" cy="54" r="2" fill="#241a12"/><path d="M34 26 L28 10 L42 20Z M66 26 L72 10 L58 20Z" fill="${accent}"/>`;
-  if(feature==="tusks")feat=`<path d="M40 62 L42 52 L46 62Z M60 62 L58 52 L54 62Z" fill="#fdf6e3"/>`;
-  return `<svg viewBox="0 0 100 100" role="img" aria-label="${label}"><rect width="100" height="100" fill="#efe0bd"/><path d="M8 100 V34 Q8 6 50 6 Q92 6 92 34 V100Z" fill="${cloth}" opacity=".28"/><circle cx="50" cy="44" r="34" fill="${accent}" opacity=".22"/>${feat}<path d="M18 100 Q24 72 50 70 Q76 72 82 100Z" fill="${cloth}"/><path d="M38 72 L50 86 L62 72 L56 70 L50 78 L44 70Z" fill="${accent}"/><ellipse cx="50" cy="44" rx="19" ry="23" fill="${skin}"/><path d="M31 40 Q32 18 50 17 Q68 18 69 40 Q62 26 50 27 Q38 26 31 40" fill="${hair}"/><circle cx="43" cy="45" r="2.4" fill="#241a12"/><circle cx="57" cy="45" r="2.4" fill="#241a12"/><path d="M44 58 Q50 62 56 58" stroke="#7a3a2a" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="37" cy="53" r="3.4" fill="#d88a6a" opacity=".55"/><circle cx="63" cy="53" r="3.4" fill="#d88a6a" opacity=".55"/>${emblem(emb,accent)}</svg>`;
+window.PORTRAIT_ART=window.PORTRAIT_ART||{};
+const portraitLoading={};
+function loadPortraitArt(id){
+  if(window.PORTRAIT_ART[id])return Promise.resolve(window.PORTRAIT_ART[id]);
+  if(portraitLoading[id])return portraitLoading[id];
+  portraitLoading[id]=new Promise(resolve=>{
+    const sc=document.createElement("script");sc.src=id.startsWith("monster-")?`/portraits/monsters/${id.slice(8)}.js`:`/portraits/${id}.js`;sc.async=true;
+    sc.onload=()=>resolve(window.PORTRAIT_ART[id]||"");
+    sc.onerror=()=>resolve("");
+    document.head.appendChild(sc);
+  });
+  return portraitLoading[id];
 }
+window.MAP_ART=window.MAP_ART||{};const mapArtLoading={};
+function loadMapArt(id){if(window.MAP_ART[id])return Promise.resolve(window.MAP_ART[id]);
+  if(mapArtLoading[id])return mapArtLoading[id];
+  mapArtLoading[id]=new Promise(resolve=>{const sc=document.createElement("script");sc.src=`/maps/${id}.js`;sc.async=true;
+    sc.onload=()=>resolve(window.MAP_ART[id]||"");sc.onerror=()=>resolve("");document.head.appendChild(sc);});
+  return mapArtLoading[id];}
+const MONSTER_PORTRAIT_IDS=["goblin","orc","skeleton","zombie","wolf","giant-rat","bandit","cultist","guard","acolyte","bugbear","hobgoblin","ogre","troll","owlbear","mimic","gelatinous-cube","green-dragon-wyrmling","vampire-spawn","dire-wolf","ghoul","gargoyle","npc-innkeeper","npc-priest","npc-captain","npc-merchant"];
+function portraitImg(id){
+  const isMonster=typeof id==="string"&&id.startsWith("monster-")&&MONSTER_PORTRAIT_IDS.includes(id.slice(8));
+  const pid=isMonster?id:(PORTRAIT_MAP[id]?id:"human-fighter");
+  const label=isMonster?((state.monsters.find(m=>m.id===pid.slice(8))||{}).name||"怪物"):PORTRAIT_MAP[pid][1];
+  const cached=window.PORTRAIT_ART[pid];
+  return `<img data-portrait-art="${pid}" class="${cached?"":"loading"}" alt="${label}油畫風肖像" ${cached?`src="${cached}"`:""} loading="lazy" decoding="async">`;
+}
+const portraitObserver=("IntersectionObserver" in window)?new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(!e.isIntersecting)return;const img=e.target;portraitObserver.unobserve(img);
+    loadPortraitArt(img.dataset.portraitArt).then(src=>{if(src){img.src=src;img.classList.remove("loading");}});});
+},{rootMargin:"240px"}):null;
+function hydratePortraits(root){
+  (root||document).querySelectorAll("img[data-portrait-art]").forEach(img=>{
+    if(window.PORTRAIT_ART[img.dataset.portraitArt]){img.src=window.PORTRAIT_ART[img.dataset.portraitArt];img.classList.remove("loading");}
+    else if(portraitObserver)portraitObserver.observe(img);
+    else loadPortraitArt(img.dataset.portraitArt).then(src=>{if(src){img.src=src;img.classList.remove("loading");}});
+  });
+}
+new MutationObserver(muts=>{for(const m of muts)for(const n of m.addedNodes){if(n.nodeType!==1)continue;
+  if(n.matches&&n.matches("img[data-portrait-art]"))hydratePortraits(n.parentNode||document);
+  else if(n.querySelector&&n.querySelector("img[data-portrait-art]"))hydratePortraits(n);}})
+  .observe(document.body,{childList:true,subtree:true});
 function portraitHTML(portraitId,portraitUrl,size="md"){
-  if(portraitUrl)return `<span class="portrait ${size}"><img src="${esc(portraitUrl)}" alt="角色形象" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML=window.__fallbackPortrait||''"></span>`;
-  return `<span class="portrait ${size}">${portraitSVG(portraitId||"human-fighter")}</span>`;
+  if(portraitUrl)return `<span class="portrait ${size}"><img src="${esc(portraitUrl)}" alt="角色形象" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=window.__fallbackPortrait||''"></span>`;
+  return `<span class="portrait ${size}">${portraitImg(portraitId||"human-fighter")}</span>`;
 }
-window.__fallbackPortrait=portraitSVG("human-fighter");
+window.__fallbackPortrait=portraitImg("human-fighter");
 function renderPortraitGrid(){
   $("portraitGrid").innerHTML=PORTRAITS.filter(p=>!p[0].startsWith("ai-")).map(p=>`<button type="button" class="portrait-option ${state.portraitId===p[0]?"selected":""}" data-portrait="${p[0]}">${portraitHTML(p[0],null,"md")}<span>${p[1]}</span></button>`).join("");
   $("portraitGrid").querySelectorAll("[data-portrait]").forEach(b=>b.onclick=()=>{state.portraitId=b.dataset.portrait;$("chPortraitUrl").value="";renderPortraitGrid();updatePortraitPreview();});
@@ -843,7 +840,7 @@ function setSpeaking(id){
   state.speakingId=id;
   document.querySelectorAll("[data-speak]").forEach(b=>{
     const on=b.dataset.speak===id;
-    b.textContent=on?"⏹ 停止":"🔊 朗讀";
+    b.textContent=on?"■ 停止":"♪ 朗讀";
     const msg=b.closest(".msg");if(msg)msg.classList.toggle("speaking",on);
   });
   voiceStatus(id?'<span class="speaking-dot"></span>朗讀中…':"");
@@ -1069,10 +1066,10 @@ $("presetCreate").onclick=async()=>{
 };
 $("chClass").onchange=()=>{updatePortraitPreview();if(state.presets.some(p=>p.className===$("chClass").value)){state.selectedPresetClass=$("chClass").value;renderPresetGrid()}};$("chPortraitUrl").oninput=updatePortraitPreview;
 $("tokenAdd").onclick=()=>post("tokens",{action:"add",tokenData:{label:$("tokenLabel").value||undefined,color:$("tokenColor").value,x:0,y:0,characterId:state.myCharacterId||undefined}}).catch(()=>{});
-$("aiDmBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="🎭 AI DM 思考中…";
-  try{await post("ai",{mode:"dm",prompt:$("aiPrompt").value})}catch(_){}e.target.disabled=false;e.target.textContent="🎭 AI DM 推進劇情"};
-$("aiCompanionBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="🤖 AI 隊友思考中…";
-  try{await post("ai",{mode:"companion",prompt:$("aiPrompt").value})}catch(_){}e.target.disabled=false;e.target.textContent="🤖 請 AI 隊友行動"};
+$("aiDmBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="❦ AI DM 思考中…";
+  try{await post("ai",{mode:"dm",prompt:$("aiPrompt").value})}catch(_){}e.target.disabled=false;e.target.textContent="❦ AI DM 推進劇情"};
+$("aiCompanionBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="☾ AI 隊友思考中…";
+  try{await post("ai",{mode:"companion",prompt:$("aiPrompt").value})}catch(_){}e.target.disabled=false;e.target.textContent="☾ 請 AI 隊友行動"};
 
 function switchTab(t){
   document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
@@ -1110,14 +1107,14 @@ function renderTop5(r){
   if(r.isHost){
     const last=recaps.at(-1);
     $("recapHost").innerHTML=`<h3>DM 提要工具</h3>
-      <button class="small" id="recapGen">🤖 AI 產生本場提要</button>
+      <button class="small" id="recapGen">☾ AI 產生本場提要</button>
       <label>提要標題</label><input id="recapTitle" maxlength="80" value="${esc(last?last.title:"")}">
       <label>提要內容（可編輯 AI 結果）</label><textarea id="recapText" maxlength="4000">${esc(last?last.text:"")}</textarea>
       <label>劇情記憶（注入 AI context）</label><textarea id="memSummary" maxlength="2000">${esc(mem.summary||"")}</textarea>
       <label>未解線索</label><textarea id="memThreads" maxlength="2000">${esc(mem.threads||"")}</textarea>
       <label>NPC 筆記</label><textarea id="memNpc" maxlength="2000">${esc(mem.npcNotes||"")}</textarea>
       <button class="small ghost" id="recapSave">儲存提要與記憶</button>`;
-    $("recapGen").onclick=async e=>{e.target.disabled=true;e.target.textContent="AI 整理中…";try{await post("recap",{action:"generate"})}catch(_){}e.target.disabled=false;e.target.textContent="🤖 AI 產生本場提要"};
+    $("recapGen").onclick=async e=>{e.target.disabled=true;e.target.textContent="AI 整理中…";try{await post("recap",{action:"generate"})}catch(_){}e.target.disabled=false;e.target.textContent="☾ AI 產生本場提要"};
     $("recapSave").onclick=()=>post("recap",{action:"save",recapId:last?.id,title:$("recapTitle").value,text:$("recapText").value,summary:$("memSummary").value,threads:$("memThreads").value,npcNotes:$("memNpc").value}).catch(()=>{});
   } else $("recapHost").innerHTML="";
   // Map tools
@@ -1130,7 +1127,7 @@ function renderTop5(r){
       <div><label>列數</label><input id="mapRows" type="number" value="${m.rows}" min="4" max="30"></div>
       <div><label>Fog of war</label><select id="mapFog"><option value="off" ${!m.fogEnabled?"selected":""}>關閉</option><option value="on" ${m.fogEnabled?"selected":""}>開啟</option></select></div></div>
       <button class="small" id="mapApply">套用地圖設定</button>
-      <button class="small ghost" id="fogBrushBtn">${state.fogBrush?"🖌️ 揭露模式：開（點格切換）":"🖌️ 揭露模式：關"}</button>
+      <button class="small ghost" id="fogBrushBtn">${state.fogBrush?"✦ 揭露模式：開（點格切換）":"✦ 揭露模式：關"}</button>
       <button class="small ghost" id="fogAll">全部揭露</button><button class="small ghost" id="fogNone">全部遮蔽</button>`;
     $("mapApply").onclick=()=>post("map",{action:"set",builtin:$("mapBuiltin").value,imageUrl:$("mapUrl").value.trim()||null,cols:+$("mapCols").value,rows:+$("mapRows").value,fogEnabled:$("mapFog").value==="on"}).catch(()=>{});
     $("fogBrushBtn").onclick=()=>{state.fogBrush=!state.fogBrush;render()};
@@ -1145,8 +1142,8 @@ function renderTop5(r){
     $("charActions").innerHTML=`<h3>${esc(mc.name)} 快速操作</h3>
       <p class="muted">XP ${mc.xp||0} · 生命骰 d${mc.hitDice?.die||8} 剩 ${(mc.hitDice?.total||1)-(mc.hitDice?.used||0)}/${mc.hitDice?.total||1} · 死亡豁免 成功 ${mc.deathSaves?.success||0}/3 失敗 ${mc.deathSaves?.failure||0}/3</p>
       <div>${slotPips(mc)||'<span class="muted">無法術位（在上方設定上限後儲存）</span>'}</div>
-      <div class="row"><button class="small ghost" id="actShortRest">🌙 短休（花 1 生命骰）</button><button class="small ghost" id="actLongRest">☀️ 長休</button>
-      <button class="small ghost" id="actDeathSave">💀 死亡豁免擲骰</button><button class="small ghost" id="actLevelUp">⭐ 升級</button></div>
+      <div class="row"><button class="small ghost" id="actShortRest">☾ 短休（花 1 生命骰）</button><button class="small ghost" id="actLongRest">☀ 長休</button>
+      <button class="small ghost" id="actDeathSave">† 死亡豁免擲骰</button><button class="small ghost" id="actLevelUp">★ 升級</button></div>
       <div class="row"><div><label>使用法術位環階</label><input id="actSlotLv" type="number" value="1" min="1" max="9"></div>
       <button class="small ghost" id="actSlotUse">使用法術位</button><button class="small ghost" id="actSlotRestore">回復法術位</button></div>`;
     const act=body=>post("character-actions",{characterId:mc.id,...body}).then(()=>{state.formLoadedFor=null}).catch(()=>{});
@@ -1179,7 +1176,7 @@ function renderTop5(r){
   const drawMonsters=()=>{
     const q=($("monSearch").value||"").trim(), cr=$("monCr").value, ty=$("monType").value;
     const list=allMonsters.filter(x=>(!q||x.name.includes(q))&&(cr===""||String(x.cr)===cr)&&(!ty||x.type===ty));
-    $("monsterGrid").innerHTML=list.map(x=>`<div class="statblock"><div class="sb-name">${esc(x.name)}</div><div class="sb-sub">${esc(x.type)} · CR ${x.cr}</div>
+    $("monsterGrid").innerHTML=list.map(x=>`<div class="statblock"><div class="sb-head">${portraitHTML(MONSTER_PORTRAIT_IDS.includes(x.id)?"monster-"+x.id:"ai-dm",null,"md")}<div><div class="sb-name">${esc(x.name)}</div><div class="sb-sub">${esc(x.type)} · CR ${x.cr}</div></div></div>
       <p class="sb-line"><b>AC</b> ${x.ac}　<b>HP</b> ${x.hp}　<b>速度</b> ${x.speed} 呎</p>
       <p class="sb-line">${esc(x.attacks||"")}</p>${x.traits&&x.traits!=="—"?`<p class="sb-line muted">${esc(x.traits)}</p>`:""}
       ${r.isHost?`<div class="row"><input type="number" value="1" min="1" max="20" id="cnt-${esc(x.id)}" style="max-width:70px">
@@ -1213,22 +1210,22 @@ function render(){
   const discordSel=discordFocused?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null;
   $("roomBar").innerHTML=`
     <div class="room-slim">
-      <span class="badge">房間 ${esc(r.code)}</span>${closed?'<span class="badge closed">🔒 已關閉</span>':""}${r.aiDm?'<span class="badge">🎭 AI DM</span>':""}<span class="badge">${r.players.length} 人</span>
+      <span class="badge">房間 ${esc(r.code)}</span>${closed?'<span class="badge closed">⚿ 已關閉</span>':""}${r.aiDm?'<span class="badge">❦ AI DM</span>':""}<span class="badge">${r.players.length} 人</span>
       <span class="spacer"></span>
-      ${r.discordUrl?`<a href="${esc(r.discordUrl)}" target="_blank" rel="noopener"><button type="button" class="small ghost">🎧 Discord</button></a>`:""}
+      ${r.discordUrl?`<a href="${esc(r.discordUrl)}" target="_blank" rel="noopener"><button type="button" class="small ghost">♪ Discord</button></a>`:""}
       <button type="button" class="small ghost" id="roomMenuBtn" aria-expanded="${state.roomMenuOpen}" aria-controls="roomMenu">☰ 房間選單</button>
     </div>
-    ${closed?'<div class="closed-banner">🔒 已關閉・唯讀封存：可查看紀錄，不能發言、擲骰或使用 AI。'+(r.isHost?"可在房間選單重新開啟或刪除。":"請房主重新開啟。")+"</div>":""}
+    ${closed?'<div class="closed-banner">⚿ 已關閉・唯讀封存：可查看紀錄，不能發言、擲骰或使用 AI。'+(r.isHost?"可在房間選單重新開啟或刪除。":"請房主重新開啟。")+"</div>":""}
     <div id="roomMenu" class="room-menu ${state.roomMenuOpen?"":"hidden"}" role="dialog" aria-label="房間選單">
       <h3>房間選單</h3>
       <label>邀請連結</label>
       <input class="invite-link" readonly value="${esc(link)}" aria-label="邀請連結">
       <div class="menu-grid">
         <button type="button" class="small ghost" id="copyLink">複製邀請連結</button>
-        <button type="button" class="small ghost" id="menuGuide">📖 系統說明</button>
-        <button type="button" class="small ghost" id="exportRoom">⬇ 匯出房間 JSON</button>
-        ${r.discordUrl?`<a href="${esc(r.discordUrl)}" target="_blank" rel="noopener"><button type="button" class="small">🎧 加入 Discord 語音</button></a>`:'<button type="button" class="small ghost" disabled>🎧 尚未設定 Discord</button>'}
-        ${r.isHost?(closed?'<button type="button" class="small" id="reopenRoom">🔓 重新開啟房間</button>':'<button type="button" class="small ghost" id="closeRoom">🔒 關閉房間</button>')+'<button type="button" class="small ghost" id="deleteRoom">🗑 永久刪除房間</button>':""}
+        <button type="button" class="small ghost" id="menuGuide">❧ 系統說明</button>
+        <button type="button" class="small ghost" id="exportRoom">↓ 匯出房間 JSON</button>
+        ${r.discordUrl?`<a href="${esc(r.discordUrl)}" target="_blank" rel="noopener"><button type="button" class="small">♪ 加入 Discord 語音</button></a>`:'<button type="button" class="small ghost" disabled>♪ 尚未設定 Discord</button>'}
+        ${r.isHost?(closed?'<button type="button" class="small" id="reopenRoom">⚿ 重新開啟房間</button>':'<button type="button" class="small ghost" id="closeRoom">⚿ 關閉房間</button>')+'<button type="button" class="small ghost" id="deleteRoom">✕ 永久刪除房間</button>':""}
       </div>
       ${r.isHost?`<label>Discord 語音邀請連結（房主設定）</label><input id="discordUrl" maxlength="500" placeholder="https://discord.gg/…" value="${esc(discordVal)}" ${closed?"disabled":""}><button type="button" class="small ghost" id="discordSave" ${closed?"disabled":""}>儲存語音連結</button>`:""}
       <p class="muted">房間代碼 ${esc(r.code)} · ${r.players.length} 人${r.aiDm?" · AI DM 開啟中":""}</p>
@@ -1250,7 +1247,7 @@ function render(){
   if(r.isHost&&$("discordSave"))$("discordSave").onclick=()=>post("settings",{discordUrl:$("discordUrl").value.trim()||null}).then(()=>{state.discordDraft=null}).catch(()=>{});
   if(discordFocused&&$("discordUrl")){$("discordUrl").focus();try{$("discordUrl").setSelectionRange(discordSel[0],discordSel[1])}catch(_){}}
   // 紀錄
-  $("log").innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)} ${state.speakingId===m.id?"speaking":""}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span>${m.kind==="ai"?`<button type="button" class="small ghost speak-btn" data-speak="${esc(m.id)}" aria-label="朗讀這則 AI 訊息">${state.speakingId===m.id?"⏹ 停止":"🔊 朗讀"}</button>`:""} ${esc(m.text)}</div></div>`).join("");
+  $("log").innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)} ${state.speakingId===m.id?"speaking":""}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span>${m.kind==="ai"?`<button type="button" class="small ghost speak-btn" data-speak="${esc(m.id)}" aria-label="朗讀這則 AI 訊息">${state.speakingId===m.id?"■ 停止":"♪ 朗讀"}</button>`:""} ${esc(m.text)}</div></div>`).join("");
   $("log").querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>{
     const m=r.messages.find(x=>x.id===b.dataset.speak);
     if(m)speakMessage(m);
@@ -1300,13 +1297,16 @@ function render(){
   const revealed=new Set(map.revealed||[]);
   const bg=$("mapBg");
   bg.className="map-bg builtin-"+(map.builtin||"parchment-grid");
-  bg.style.backgroundImage=map.imageUrl?`url("${map.imageUrl.replace(/"/g,"")}")`:"";
+  if(map.imageUrl){bg.style.backgroundImage=`url("${map.imageUrl.replace(/"/g,"")}")`;}
+  else{const mid=map.builtin||"parchment-grid";const cached=(window.MAP_ART||{})[mid];
+    bg.style.backgroundImage=cached?`url("${cached}")`:"";
+    if(!cached)loadMapArt(mid).then(src=>{if(src&&!(state.room&&state.room.map&&state.room.map.imageUrl)&&((state.room&&state.room.map&&state.room.map.builtin)||"parchment-grid")===mid)bg.style.backgroundImage=`url("${src}")`;});}
   $("grid").style.gridTemplateColumns=`repeat(${map.cols},1fr)`;
   let cells="";
   for(let y=0;y<map.rows;y++)for(let x=0;x<map.cols;x++){
     const fogged=map.fogEnabled&&!revealed.has(x+","+y);
     const toks=r.tokens.filter(t=>t.x===x&&t.y===y);
-    cells+=`<div class="cell ${fogged?"fog":""} ${toks.some(t=>t.id===state.selectedToken)?"sel":""}" data-x="${x}" data-y="${y}" title="${fogged?"迷霧":""}">${fogged&&!r.isHost?"☁":toks.map(t=>`<span class="token-face" data-token="${t.id}">${t.portraitUrl?`<img src="${esc(t.portraitUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:portraitSVG(t.portraitId||"human-fighter")}</span><span class="token-label" data-token="${t.id}" style="color:${esc(t.color)};font-weight:700">${esc(t.label)}</span>`).join(" ")}</div>`;
+    cells+=`<div class="cell ${fogged?"fog":""} ${toks.some(t=>t.id===state.selectedToken)?"sel":""}" data-x="${x}" data-y="${y}" title="${fogged?"迷霧":""}">${fogged&&!r.isHost?"☁":toks.map(t=>`<span class="token-face" data-token="${t.id}">${t.portraitUrl?`<img src="${esc(t.portraitUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:portraitImg(t.portraitId||"human-fighter")}</span><span class="token-label" data-token="${t.id}" style="color:${esc(t.color)};font-weight:700">${esc(t.label)}</span>`).join(" ")}</div>`;
   }
   $("grid").innerHTML=cells;
   $("grid").querySelectorAll(".cell").forEach(cell=>cell.onclick=()=>{
@@ -1324,7 +1324,7 @@ ${(c.equipmentItems||[]).length?`<p class="sb-line"><b>物品</b> ${c.equipmentI
 ${slotPips(c)?`<p class="sb-line"><b>法術位</b> ${slotPips(c)}</p>`:""}
 ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsPrepared.map(esc).join("、")}</p>`:(c.spellsKnown||[]).length?`<p class="sb-line"><b>已知法術</b> ${c.spellsKnown.map(esc).join("、")}</p>`:""}
 <p class="sb-line muted">XP ${c.xp||0} · ${c.currency?.gp||0} gp ${c.currency?.sp||0} sp ${c.currency?.cp||0} cp${c.tempHp?` · 臨時 HP ${c.tempHp}`:""}${(c.deathSaves?.success||c.deathSaves?.failure)?` · 死亡豁免 ✓${c.deathSaves.success} ✗${c.deathSaves.failure}`:""}</p></div>`).join(""):'<p class="muted">尚無角色，在下方建立你的角色。</p>';
-  if(r.aiCompanion)$("party").innerHTML+=`<div class="statblock"><div class="sb-head">${portraitHTML(r.aiCompanion.portraitId||"ai-companion",r.aiCompanion.portraitUrl,"md")}<div><div class="sb-name">🤖 ${esc(r.aiCompanion.name)}</div><div class="sb-sub">AI 隊友 · ${esc(r.aiCompanion.className)} · ${esc(r.aiCompanion.personality||"")}</div></div></div></div>`;
+  if(r.aiCompanion)$("party").innerHTML+=`<div class="statblock"><div class="sb-head">${portraitHTML(r.aiCompanion.portraitId||"ai-companion",r.aiCompanion.portraitUrl,"md")}<div><div class="sb-name">☾ ${esc(r.aiCompanion.name)}</div><div class="sb-sub">AI 隊友 · ${esc(r.aiCompanion.className)} · ${esc(r.aiCompanion.personality||"")}</div></div></div></div>`;
   // 戰鬥
   const cb=r.combat;
   $("combatView").innerHTML=cb.active
@@ -1385,7 +1385,7 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
   const code=(params.get("room")||"").toUpperCase();
   if(code){$("joinCode").value=code;
     try{const d=await api("/api/rooms/"+code);
-      if(d.closed){$("joinInfo").innerHTML=`<span class="badge closed">🔒 已關閉・唯讀封存</span> 房間「${esc(d.name)}」已關閉，無法加入新玩家。已加入的成員仍可查看紀錄；請房主重新開啟後再加入。`;$("joinBtn").disabled=true;}
+      if(d.closed){$("joinInfo").innerHTML=`<span class="badge closed">⚿ 已關閉・唯讀封存</span> 房間「${esc(d.name)}」已關閉，無法加入新玩家。已加入的成員仍可查看紀錄；請房主重新開啟後再加入。`;$("joinBtn").disabled=true;}
       else $("joinInfo").textContent=d.name?`房間「${d.name}」目前 ${d.playerCount} 人${d.hasPassword?"，需要密碼":""}。輸入顯示名稱即可加入。`:"找不到這個房間，請確認代碼。";
     }catch(e){$("joinInfo").textContent="找不到這個房間，請確認代碼。"}}
   try{const s=JSON.parse(localStorage.getItem("dnd-session")||"null");
@@ -1412,7 +1412,7 @@ applyTheme(state.scenarioId);
 $("guideOpenEntry").onclick=()=>{
   const g=$("tab-guide"),open=g.classList.contains("hidden");
   g.classList.toggle("hidden",!open);
-  $("guideOpenEntry").textContent=open?"📖 收起系統說明":"📖 系統說明：整輪遊戲操作流程";
+  $("guideOpenEntry").textContent=open?"❧ 收起系統說明":"❧ 系統說明：整輪遊戲操作流程";
   if(open)g.scrollIntoView({behavior:"smooth"});
 };
 </script>
