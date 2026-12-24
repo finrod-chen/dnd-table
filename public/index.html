@@ -178,6 +178,9 @@ border-top:1px solid var(--gold);border-bottom:1px solid var(--gold);padding:7px
 float:left;padding:4px 10px 0 0;color:var(--burgundy);text-shadow:1px 1px 0 var(--gold)}
 .ornament{text-align:center;color:var(--gold2);letter-spacing:1.2em;margin:18px 0 4px;font-size:14px;user-select:none}
 .hidden{display:none!important}
+.badge.closed{background:linear-gradient(180deg,#5a1710,#3d0f09);color:#f3d9a4;border-color:#a33}
+.closed-banner{border:2px solid var(--red);background:linear-gradient(180deg,#f7e3c2,#efd9ae);border-radius:6px;padding:10px 14px;margin:10px 0;font-weight:700;color:var(--burgundy)}
+button:disabled,input:disabled,textarea:disabled,select:disabled{opacity:.45;cursor:not-allowed}
 ::selection{background:var(--gold);color:var(--burgundy)}
 @media(max-width:520px){main{margin-top:0;border-left:none;border-right:none;padding:20px 14px 104px}
 .card{padding:16px 13px}.abilities{grid-template-columns:repeat(3,1fr)}
@@ -696,9 +699,21 @@ function enterRoom(data){
   history.replaceState(null,"","?room="+state.code);
   render();
 }
+function exitToEntry(message){
+  state.code=null;state.token=null;state.playerId=null;state.room=null;state.myCharacterId=null;state.formLoadedFor=null;
+  try{localStorage.removeItem("dnd-session")}catch(_){}
+  history.replaceState(null,"",location.pathname);
+  $("tabs").classList.add("hidden");
+  ["table","characters","combat","adventure","rules"].forEach(x=>$("tab-"+x).classList.add("hidden"));
+  $("entry").classList.remove("hidden");
+  document.querySelectorAll("main button, main input, main textarea, main select").forEach(el=>{el.disabled=false});
+  $("roomBar").textContent="貼連結給朋友就能加入，不需要帳號。";
+  if(message)err(message);
+}
 async function refresh(){
   if(!state.code||!state.token)return;
-  try{const d=await api("/api/rooms/"+state.code);if(d.joined){state.room=d.room;render()}}catch(e){/* 輪詢失敗靜默，下次再試 */}
+  try{const d=await api("/api/rooms/"+state.code);if(d.joined){state.room=d.room;render()}}
+  catch(e){if(/找不到這個房間/.test(e.message))exitToEntry("這個房間已被房主永久刪除，資料已移除。");/* 其他輪詢失敗靜默，下次再試 */}
 }
 setInterval(refresh,3000);
 
@@ -860,11 +875,24 @@ function render(){
   $("entry").classList.add("hidden");$("tabs").classList.remove("hidden");
   if($("tab-table").classList.contains("hidden")&&![...document.querySelectorAll("main section")].some(s=>s.id.startsWith("tab-")&&!s.classList.contains("hidden")))$("tab-table").classList.remove("hidden");
   const link=location.origin+location.pathname+"?room="+r.code;
-  $("roomBar").innerHTML=`<span class="badge">房間 ${esc(r.code)}</span>${r.aiDm?'<span class="badge">🎭 AI DM 開啟中</span>':""}<span class="badge">${r.players.length} 人</span>
-    <button class="small ghost" id="copyLink">複製邀請連結</button> <span class="muted">${esc(link)}</span>`;
+  const closed=r.closed||r.status==="closed";
+  $("roomBar").innerHTML=`<span class="badge">房間 ${esc(r.code)}</span>${closed?'<span class="badge closed">🔒 已關閉・唯讀封存</span>':""}${r.aiDm?'<span class="badge">🎭 AI DM 開啟中</span>':""}<span class="badge">${r.players.length} 人</span>
+    <button class="small ghost" id="copyLink">複製邀請連結</button> <span class="muted">${esc(link)}</span>
+    <button class="small ghost" id="exportRoom">⬇ 匯出房間 JSON</button>${r.isHost?(closed?'<button class="small" id="reopenRoom">🔓 重新開啟房間</button>':'<button class="small ghost" id="closeRoom">🔒 關閉房間</button>')+'<button class="small ghost" id="deleteRoom">🗑 永久刪除房間</button>':""}
+    ${closed?'<div class="closed-banner">🔒 本房間已關閉，成為唯讀封存：可查看冒險紀錄、角色與提要，但不能發言、擲骰、移動棋子或使用 AI。'+(r.isHost?"你可以重新開啟，或匯出 JSON 後永久刪除。":"請房主重新開啟後再繼續。")+"</div>":""}`;
   if(r.discordUrl)$("roomBar").innerHTML+=` <a href="${esc(r.discordUrl)}" target="_blank" rel="noopener"><button class="small">🎧 加入 Discord 語音</button></a>`;
   if(r.isHost)$("roomBar").innerHTML+=` <span class="row" style="display:inline-flex;gap:6px;vertical-align:middle"><input id="discordUrl" maxlength="500" placeholder="Discord 語音邀請連結" value="${esc(r.discordUrl||"")}" style="max-width:260px"><button class="small ghost" id="discordSave">儲存語音連結</button></span>`;
   $("copyLink").onclick=()=>navigator.clipboard?.writeText(link).then(()=>err("邀請連結已複製，貼給朋友即可。"));
+  $("exportRoom").onclick=async()=>{try{const d=await post("lifecycle",{action:"export"});
+    const blob=new Blob([JSON.stringify(d.export,null,2)],{type:"application/json"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`dicetower-room-${r.code}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    err("房間 JSON 已匯出（"+(r.isHost?"含 DM 筆記":"玩家版，不含 DM 筆記")+"）。");}catch(_){}};
+  if(r.isHost&&$("closeRoom"))$("closeRoom").onclick=()=>{if(confirm("關閉房間？關閉後成為唯讀封存：成員可查看紀錄，但不能發言、擲骰、移動棋子或使用 AI，新玩家也無法加入。你之後可以重新開啟。建議先匯出 JSON 備份。"))post("lifecycle",{action:"close"}).catch(()=>{})};
+  if(r.isHost&&$("reopenRoom"))$("reopenRoom").onclick=()=>{if(confirm("重新開啟房間？成員將可繼續發言、擲骰與使用 AI，新玩家也能再加入。"))post("lifecycle",{action:"reopen"}).catch(()=>{})};
+  if(r.isHost&&$("deleteRoom"))$("deleteRoom").onclick=async()=>{
+    const typed=prompt(`永久刪除房間 ${r.code}？所有紀錄、角色與棋子都會從伺服器移除，無法復原。建議先匯出 JSON。\n請輸入房間代碼 ${r.code} 確認刪除：`);
+    if(typed===null)return;
+    try{await post("lifecycle",{action:"delete",confirmCode:typed.trim().toUpperCase()});exitToEntry(`房間 ${r.code} 已永久刪除。`);}catch(_){}};
   if(r.isHost&&$("discordSave"))$("discordSave").onclick=()=>post("settings",{discordUrl:$("discordUrl").value.trim()||null}).catch(()=>{});
   // 紀錄
   $("log").innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)} ${state.speakingId===m.id?"speaking":""}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span>${m.kind==="ai"?`<button type="button" class="small ghost speak-btn" data-speak="${esc(m.id)}" aria-label="朗讀這則 AI 訊息">${state.speakingId===m.id?"⏹ 停止":"🔊 朗讀"}</button>`:""} ${esc(m.text)}</div></div>`).join("");
@@ -914,6 +942,7 @@ function render(){
   }
   $("grid").innerHTML=cells;
   $("grid").querySelectorAll(".cell").forEach(cell=>cell.onclick=()=>{
+    if(closed){err("房間已關閉（唯讀封存），不能移動棋子。");return}
     const cx=+cell.dataset.x, cy=+cell.dataset.y;
     if(r.isHost&&state.fogBrush){const isRev=revealed.has(cx+","+cy);post("map",{action:isRev?"hide":"reveal",cells:[{x:cx,y:cy}]}).catch(()=>{});return}
     const tokEl=cell.querySelector("[data-token]");
@@ -963,6 +992,15 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
   $("advSwitch").innerHTML=r.isHost?`<div class="divider"><span>✦</span></div><label>DM 切換劇本</label><div class="row"><select id="scenarioSwitch">${state.scenarios.map(sc=>`<option value="${sc.id}" ${sc.id===r.adventure.id?"selected":""}>《${esc(sc.title)}》· ${esc(sc.genre)}</option>`).join("")}</select><button class="small ghost" id="scenarioSwitchBtn">切換劇本</button></div><p class="muted">切換會立即同步給全團，DM 筆記仍只有房主看得到。</p>`:"";
   if(r.isHost)$("scenarioSwitchBtn").onclick=()=>post("settings",{scenarioId:$("scenarioSwitch").value}).catch(()=>{});
   renderTop5(r);
+  if(!closed)document.querySelectorAll("main section[id^='tab-'] button, main section[id^='tab-'] input, main section[id^='tab-'] textarea, main section[id^='tab-'] select").forEach(el=>{el.disabled=false});
+  // 關閉後唯讀：停用所有變更操作，保留分頁、朗讀、handout 放大、匯出與房主生命週期按鈕
+  if(closed){
+    const keep=new Set(["copyLink","exportRoom","reopenRoom","deleteRoom","voiceAuto","voiceStop","voiceSelect","voiceRate","voicePitch"]);
+    document.querySelectorAll("main section[id^='tab-'] button, main section[id^='tab-'] input, main section[id^='tab-'] textarea, main section[id^='tab-'] select").forEach(el=>{
+      if(keep.has(el.id)||el.hasAttribute("data-speak")||el.hasAttribute("data-handout-open"))return;
+      el.disabled=true;
+    });
+  }
 }
 
 // 啟動：連結代碼 / 還原 session / AI 設定狀態
@@ -977,7 +1015,8 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
   const code=(params.get("room")||"").toUpperCase();
   if(code){$("joinCode").value=code;
     try{const d=await api("/api/rooms/"+code);
-      $("joinInfo").textContent=d.name?`房間「${d.name}」目前 ${d.playerCount} 人${d.hasPassword?"，需要密碼":""}。輸入顯示名稱即可加入。`:"找不到這個房間，請確認代碼。";
+      if(d.closed){$("joinInfo").innerHTML=`<span class="badge closed">🔒 已關閉・唯讀封存</span> 房間「${esc(d.name)}」已關閉，無法加入新玩家。已加入的成員仍可查看紀錄；請房主重新開啟後再加入。`;$("joinBtn").disabled=true;}
+      else $("joinInfo").textContent=d.name?`房間「${d.name}」目前 ${d.playerCount} 人${d.hasPassword?"，需要密碼":""}。輸入顯示名稱即可加入。`:"找不到這個房間，請確認代碼。";
     }catch(e){$("joinInfo").textContent="找不到這個房間，請確認代碼。"}}
   try{const s=JSON.parse(localStorage.getItem("dnd-session")||"null");
     if(s&&s.code&&s.token&&(!code||code===s.code)){state.code=s.code;state.token=s.token;state.playerId=s.playerId;await refresh()}}catch(_){}

@@ -384,5 +384,84 @@ for (let i = 0; i < 61; i++) {
 check("TTS 每房每小時上限 60 次", rlOk === 60 && rlLast.status === 429, `ok=${rlOk} last=${rlLast.status}`);
 globalThis.fetch = realFetch;
 
+
+// ---- 房間關閉 / 唯讀封存 / 重開 / 匯出 / 永久刪除 ----
+r = await call(env, "POST", "/api/rooms", { name: "封存測試團", hostName: "DM", password: "pw123" });
+const lcCode = r.data.code, lcHost = r.data.token;
+check("新房間 status open", r.data.room.status === "open" && r.data.room.closed === false);
+r = await call(env, "POST", `/api/rooms/${lcCode}/join`, { displayName: "阿嵐", password: "pw123" });
+const lcFriend = r.data.token;
+check("朋友加入封存測試房", r.status === 200);
+// 匯出：玩家版不含 DM 筆記，房主版含
+r = await call(env, "POST", `/api/rooms/${lcCode}/lifecycle`, { token: lcFriend, action: "export" });
+check("玩家可匯出 JSON", r.status === 200 && r.data.export.format === "dicetower-room-export-v1" && r.data.export.room.code === lcCode);
+check("玩家匯出不含 DM 筆記", !JSON.stringify(r.data.export).includes('"dm":'));
+r = await call(env, "POST", `/api/rooms/${lcCode}/lifecycle`, { token: lcHost, action: "export" });
+check("房主匯出含 DM 筆記", JSON.stringify(r.data.export).includes('"dm":'));
+// 權限：玩家不能關閉/重開/刪除
+r = await call(env, "POST", `/api/rooms/${lcCode}/lifecycle`, { token: lcFriend, action: "close" });
+check("玩家關閉房間被拒 403", r.status === 403);
+r = await call(env, "POST", `/api/rooms/${lcCode}/lifecycle`, { token: "bogus", action: "close" });
+check("未加入者關閉房間 401", r.status === 401);
+// 房主關閉
+r = await call(env, "POST", `/api/rooms/${lcCode}/lifecycle`, { token: lcHost, action: "close" });
+check("房主關閉房間", r.status === 200 && r.data.room.closed === true && r.data.room.status === "closed" && !!r.data.room.closedAt);
+check("關閉寫入系統訊息", r.data.room.messages.at(-1).text.includes("唯讀封存"));
+// 成員仍可查看
+r = await call(env, "GET", `/api/rooms/${lcCode}`, null, { "x-player-token": lcFriend });
+check("成員關閉後仍可查看", r.status === 200 && r.data.joined === true && r.data.room.closed === true);
+// 未加入者看到已關閉狀態
+r = await call(env, "GET", `/api/rooms/${lcCode}`);
+check("訪客 view 顯示已關閉", r.data.closed === true && r.data.status === "closed" && r.data.joined === false);
+// 新玩家加入被拒（即使密碼正確）
+r = await call(env, "POST", `/api/rooms/${lcCode}/join`, { displayName: "新人", password: "pw123" });
+check("關閉後加入被拒 403 + 明確訊息", r.status === 403 && r.data.closed === true && /已關閉/.test(r.data.error));
+// 唯讀：所有變更操作 423
+for (const [sub, body, label] of [
+  ["messages", { text: "還有人嗎" }, "發言"],
+  ["roll", { sides: 20 }, "擲骰"],
+  ["tokens", { action: "add", tokenData: { label: "X", x: 0, y: 0 } }, "棋子"],
+  ["characters", { character: { name: "新角" } }, "建角"],
+  ["ai", { mode: "dm", prompt: "推進" }, "AI"],
+  ["settings", { aiDm: true }, "設定"],
+  ["combat", { action: "next" }, "戰鬥"],
+  ["map", { action: "revealAll" }, "地圖"],
+  ["handouts", { action: "create", title: "x" }, "handout"],
+  ["recap", { action: "save", text: "x" }, "recap"],
+  ["encounters", { action: "addMonster", monsterId: "goblin" }, "encounter"],
+]) {
+  r = await call(env, "POST", `/api/rooms/${lcCode}/${sub}`, { token: lcHost, ...body });
+  check(`關閉後${label}被拒 423`, r.status === 423 && r.data.closed === true, `${sub} status=${r.status}`);
+}
+r = await call(envFish, "POST", "/api/tts", { code: lcCode, token: lcHost, text: "鐘聲" });
+check("關閉後伺服器 TTS 被拒 423", r.status === 423);
+// 關閉後仍可匯出
+r = await call(env, "POST", `/api/rooms/${lcCode}/lifecycle`, { token: lcHost, action: "export" });
+check("關閉後仍可匯出", r.status === 200 && r.data.export.room.closed === true);
+// 重開：玩家被拒、房主可
+r = await call(env, "POST", `/api/rooms/${lcCode}/lifecycle`, { token: lcFriend, action: "reopen" });
+check("玩家重開被拒 403", r.status === 403);
+r = await call(env, "POST", `/api/rooms/${lcCode}/lifecycle`, { token: lcHost, action: "reopen" });
+check("房主重新開啟", r.status === 200 && r.data.room.closed === false && r.data.room.closedAt === null);
+r = await call(env, "POST", `/api/rooms/${lcCode}/messages`, { token: lcFriend, text: "我們回來了" });
+check("重開後可發言", r.status === 200);
+r = await call(env, "POST", `/api/rooms/${lcCode}/join`, { displayName: "新人", password: "pw123" });
+check("重開後新人可加入", r.status === 200);
+// 刪除：玩家被拒、代碼錯誤被拒、正確代碼刪除後 404
+r = await call(env, "POST", `/api/rooms/${lcCode}/lifecycle`, { token: lcFriend, action: "delete", confirmCode: lcCode });
+check("玩家刪除被拒 403", r.status === 403);
+r = await call(env, "POST", `/api/rooms/${lcCode}/lifecycle`, { token: lcHost, action: "delete", confirmCode: "WRONG1" });
+check("刪除代碼錯誤 400", r.status === 400);
+r = await call(env, "GET", `/api/rooms/${lcCode}`, null, { "x-player-token": lcHost });
+check("刪除失敗房間仍在", r.status === 200 && r.data.joined === true);
+r = await call(env, "POST", `/api/rooms/${lcCode}/lifecycle`, { token: lcHost, action: "delete", confirmCode: lcCode.toLowerCase() });
+check("房主輸入代碼永久刪除", r.status === 200 && r.data.deleted === true);
+r = await call(env, "GET", `/api/rooms/${lcCode}`, null, { "x-player-token": lcHost });
+check("刪除後 view 404", r.status === 404);
+r = await call(env, "POST", `/api/rooms/${lcCode}/join`, { displayName: "新人", password: "pw123" });
+check("刪除後加入 404", r.status === 404);
+r = await call(env, "POST", `/api/rooms/${lcCode}/lifecycle`, { token: lcHost, action: "export" });
+check("刪除後匯出 404", r.status === 404);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

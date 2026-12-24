@@ -312,6 +312,8 @@ function ensureRoomShape(room) {
   if (room.discordUrl === undefined) room.discordUrl = null;
   if (!Array.isArray(room.ttsCalls)) room.ttsCalls = [];
   if (!Array.isArray(room.aiCalls)) room.aiCalls = [];
+  if (room.status !== "closed") room.status = "open";
+  if (room.closedAt === undefined) room.closedAt = null;
   return room;
 }
 function sanitizeCharacterDepth(c, existing) {
@@ -347,6 +349,8 @@ function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, _forceCode })
     name: clampStr(name || "未命名冒險", 60),
     createdAt: now(),
     updatedAt: now(),
+    status: "open",
+    closedAt: null,
     passwordHash: passwordHash || null,
     aiDm: !!aiDm,
     aiCompanion: null,
@@ -380,6 +384,9 @@ function publicView(room, viewerId) {
     name: room.name,
     createdAt: room.createdAt,
     updatedAt: room.updatedAt,
+    status: room.status,
+    closed: room.status === "closed",
+    closedAt: room.closedAt || null,
     hasPassword: !!room.passwordHash,
     aiDm: room.aiDm,
     aiCompanion: room.aiCompanion ? { portraitId: "ai-companion", portraitUrl: null, ...room.aiCompanion } : null,
@@ -566,7 +573,11 @@ export async function handleRoomOp(room, op, body, env) {
     return { room, status: 410, data: { error: "這個房間已過期（ROOM_TTL_DAYS），請開新團" } };
   }
 
+  ensureRoomShape(room);
   if (op === "join") {
+    if (room.status === "closed") {
+      return { room, status: 403, data: { error: "這個房間已關閉（唯讀封存），無法加入新玩家。已加入的成員仍可查看紀錄；請房主重新開啟後再加入。", closed: true, status: "closed" } };
+    }
     if (room.passwordHash) {
       const hash = await sha256(clampStr(body.password, 100));
       if (hash !== room.passwordHash) return { room, status: 403, data: { error: "房間密碼不正確" } };
@@ -581,16 +592,51 @@ export async function handleRoomOp(room, op, body, env) {
     return { room, status: 200, data: { code: room.code, playerId: player.id, token: rawToken, room: publicView(room, player.id) } };
   }
 
-  ensureRoomShape(room);
   const player = await findPlayer(room, env, body.token);
   if (op === "view") {
     // 未加入者只能看到基本資訊（房名、是否需要密碼），看不到內容
     if (!player) {
-      return { room, status: 200, data: { code: room.code, name: room.name, hasPassword: !!room.passwordHash, joined: false, playerCount: room.players.length } };
+      return { room, status: 200, data: { code: room.code, name: room.name, hasPassword: !!room.passwordHash, joined: false, playerCount: room.players.length, status: room.status, closed: room.status === "closed", closedAt: room.closedAt || null } };
     }
     return { room, status: 200, data: { joined: true, room: publicView(room, player.id) } };
   }
   if (!player) return { room, status: 401, data: { error: "尚未加入房間或身分已失效，請重新加入" } };
+  if (op === "lifecycle") {
+    const action = body.action;
+    if (action === "export") {
+      // 任何成員可匯出自己看得到的版本（DM 筆記僅房主版含）；關閉後仍可匯出
+      return { room, status: 200, data: { export: { format: "dicetower-room-export-v1", exportedAt: now(), exportedBy: player.displayName, room: publicView(room, player.id) } } };
+    }
+    if (!player.isHost) return { room, status: 403, data: { error: "只有房主（DM）可以關閉、重新開啟或刪除房間" } };
+    if (action === "close") {
+      if (room.status !== "closed") {
+        room.status = "closed";
+        room.closedAt = now();
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "🔒 房主已關閉房間。本房間成為唯讀封存：可查看紀錄、角色與提要，但不能發言、擲骰、移動棋子或使用 AI。房主可重新開啟。" });
+        room.updatedAt = now();
+      }
+      return { room, status: 200, data: { room: publicView(room, player.id) } };
+    }
+    if (action === "reopen") {
+      if (room.status === "closed") {
+        room.status = "open";
+        room.closedAt = null;
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "🔓 房主已重新開啟房間，可以繼續冒險了。" });
+        room.updatedAt = now();
+      }
+      return { room, status: 200, data: { room: publicView(room, player.id) } };
+    }
+    if (action === "delete") {
+      if (String(body.confirmCode || "").trim().toUpperCase() !== room.code) {
+        return { room, status: 400, data: { error: `永久刪除前請輸入正確的房間代碼 ${room.code} 確認` } };
+      }
+      return { room: null, deleted: true, status: 200, data: { deleted: true, code: room.code } };
+    }
+    return { room, status: 400, data: { error: "未知的房間生命週期操作" } };
+  }
+  if (room.status === "closed") {
+    return { room, status: 423, data: { error: "房間已關閉（唯讀封存），不能再發言、擲骰、移動棋子或使用 AI。房主可重新開啟房間。", closed: true, status: "closed" } };
+  }
   if (op === "ttsReserve") {
     // 伺服器 TTS 名額保留：驗證身分後才計入每房每小時上限，實際合成在 route 層
     if (!ttsConfigured(env)) {
@@ -986,7 +1032,8 @@ export class RoomDO {
     let room = (await this.state.storage.get("room")) || null;
     if (op === "create" && room) return json({ error: "代碼碰撞，請重試" }, 409);
     const result = await handleRoomOp(room, op, body || {}, this.env);
-    if (result.room) await this.state.storage.put("room", result.room);
+    if (result.deleted) await this.state.storage.deleteAll();
+    else if (result.room) await this.state.storage.put("room", result.room);
     return json(result.data, result.status);
   }
 }
@@ -997,7 +1044,8 @@ async function memoryOp(code, op, body, env) {
   const room = code ? memoryRooms.get(code) || null : null;
   if (op === "create" && code && memoryRooms.has(code)) return json({ error: "代碼碰撞，請重試" }, 409);
   const result = await handleRoomOp(room, op, body || {}, env);
-  if (result.room) memoryRooms.set(result.room.code, result.room);
+  if (result.deleted) memoryRooms.delete(code);
+  else if (result.room) memoryRooms.set(result.room.code, result.room);
   return json(result.data, result.status);
 }
 
@@ -1072,7 +1120,7 @@ async function route(request, env, url, path) {
       return json({ error: "建立房間失敗，請重試" }, 500);
     }
 
-    const m = path.match(/^\/api\/rooms\/([A-Z0-9]{6})(?:\/(join|characters|messages|roll|combat|tokens|settings|ai|map|handouts|recap|character-actions|encounters))?$/);
+    const m = path.match(/^\/api\/rooms\/([A-Z0-9]{6})(?:\/(join|characters|messages|roll|combat|tokens|settings|ai|map|handouts|recap|character-actions|encounters|lifecycle))?$/);
     if (m) {
       const code = m[1];
       const sub = m[2];
@@ -1082,7 +1130,7 @@ async function route(request, env, url, path) {
       }
       if (request.method === "POST") {
         const body = await request.json().catch(() => ({}));
-        const opMap = { join: "join", characters: "character", messages: "message", roll: "roll", combat: "combat", tokens: "token", settings: "settings", ai: "ai", map: "map", handouts: "handout", recap: "recap", "character-actions": "characterAction", encounters: "encounter" };
+        const opMap = { join: "join", characters: "character", messages: "message", roll: "roll", combat: "combat", tokens: "token", settings: "settings", ai: "ai", map: "map", handouts: "handout", recap: "recap", "character-actions": "characterAction", encounters: "encounter", lifecycle: "lifecycle" };
         return dispatch(env, code, opMap[sub], body);
       }
     }
