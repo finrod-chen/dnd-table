@@ -1,0 +1,37 @@
+{
+  "name": "骰塔編年史｜Chronicle of the Dice Tower",
+  "short_name": "骰塔編年史",
+  "description": "貼連結給朋友就能加入的線上桌上角色扮演：建角、擲骰、戰鬥追蹤、AI 隊友與 AI DM。",
+  "lang": "zh-Hant",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#2b0c05",
+  "theme_color": "#58180d",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

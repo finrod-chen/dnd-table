@@ -111,13 +111,17 @@ check("不存在房間 404", r.status === 404);
 
 // ---- 劇本目錄與 DM 筆記隱私（四個劇本）----
 r = await call(env, "GET", "/api/config");
-check("config 提供 4 個劇本與形象清單", r.data.scenarios.length === 4 && r.data.portraitIds.length >= 18, JSON.stringify(r.data.scenarios?.map(x=>x.id)));
+check("config 提供 8 個劇本與形象清單", r.data.scenarios.length === 8 && r.data.portraitIds.length >= 18, JSON.stringify(r.data.scenarios?.map(x=>x.id)));
 check("config 劇本不含 DM 筆記", !JSON.stringify(r.data.scenarios).includes("DM-ONLY"));
 const scenarioSecrets = {
   "mistbell-harbor": "DM-ONLY-MISTBELL",
   "sunken-sun-tomb": "DM-ONLY-SUNKEN-SUN",
   "hollowmere-manor": "DM-ONLY-HOLLOWMERE",
   "skywhale-heist": "DM-ONLY-SKYWHALE",
+  "frostfall-north": "DM-ONLY-FROSTFALL",
+  "verdant-temple": "DM-ONLY-VERDANT",
+  "clockwork-city": "DM-ONLY-CLOCKWORK",
+  "fey-carnival": "DM-ONLY-FEYCARNIVAL",
 };
 for (const [scenarioId, secret] of Object.entries(scenarioSecrets)) {
   let cr = await call(env, "POST", "/api/rooms", { name: "劇本測試", hostName: "DM", scenarioId });
@@ -462,6 +466,51 @@ r = await call(env, "POST", `/api/rooms/${lcCode}/join`, { displayName: "新人"
 check("刪除後加入 404", r.status === 404);
 r = await call(env, "POST", `/api/rooms/${lcCode}/lifecycle`, { token: lcHost, action: "export" });
 check("刪除後匯出 404", r.status === 404);
+
+// ---- 劇本主題配色同步 + PWA ----
+r = await call(env, "GET", "/api/config");
+check("8 劇本皆有主題配色", r.data.scenarios.length === 8 && r.data.scenarios.every(s => s.theme && s.theme.accent && s.theme.parchment && s.theme.name));
+check("8 劇本主題互不相同", new Set(r.data.scenarios.map(s => s.theme.accent)).size === 8);
+r = await call(env, "POST", "/api/rooms", { name: "主題測試", hostName: "DM", scenarioId: "fey-carnival" });
+check("開團帶入劇本主題", r.data.room.adventure.theme.name === "妖精嘉年華" && r.data.room.adventure.theme.accent === "#7a2a5e");
+const themeCode = r.data.code, themeHost = r.data.token;
+r = await call(env, "POST", `/api/rooms/${themeCode}/join`, { displayName: "玩家" });
+check("玩家同步看到主題", r.data.room.adventure.theme.accent === "#7a2a5e");
+const themeFriend = r.data.token;
+r = await call(env, "POST", `/api/rooms/${themeCode}/settings`, { token: themeHost, scenarioId: "frostfall-north" });
+check("切換劇本同步換主題", r.data.room.adventure.theme.name === "霜落冰藍");
+r = await call(env, "GET", `/api/rooms/${themeCode}`, null, { "x-player-token": themeFriend });
+check("玩家輪詢同步新主題", r.data.room.adventure.theme.accent === "#1d4e6b");
+
+// PWA routes（直接呼叫 worker.fetch 檢查 headers/body）
+async function rawGet(path) {
+  const res = await worker.fetch(new Request(`http://localhost${path}`), env);
+  return { status: res.status, type: res.headers.get("content-type") || "", text: await res.text() };
+}
+let p = await rawGet("/manifest.webmanifest");
+const manifest = JSON.parse(p.text);
+check("manifest served + standalone", p.status === 200 && manifest.display === "standalone" && manifest.short_name === "骰塔編年史");
+check("manifest icons any+maskable+png", manifest.icons.some(i => i.purpose === "maskable") && manifest.icons.some(i => i.type === "image/png" && i.sizes === "512x512"));
+p = await rawGet("/sw.js");
+check("service worker served", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell"));
+check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
+check("SW 離線 fallback", p.text.includes("/offline.html"));
+p = await rawGet("/offline.html");
+check("offline 頁 served", p.status === 200 && p.text.includes("目前離線"));
+p = await rawGet("/icon.svg");
+check("logo SVG served", p.status === 200 && p.type.includes("image/svg+xml") && p.text.includes(">20<"));
+p = await rawGet("/icon-maskable.svg");
+check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
+{
+  const res = await worker.fetch(new Request("http://localhost/icon-192.png"), env);
+  const buf = new Uint8Array(await res.arrayBuffer());
+  check("PNG icon 192 由 Worker 產生", res.status === 200 && res.headers.get("content-type") === "image/png" && buf[0] === 137 && buf[1] === 80 && buf.length > 500, `len=${buf.length}`);
+  const res512 = await worker.fetch(new Request("http://localhost/icon-512.png"), env);
+  const buf512 = new Uint8Array(await res512.arrayBuffer());
+  check("PNG icon 512 由 Worker 產生", res512.status === 200 && buf512[0] === 137 && buf512.length > buf.length);
+  const resApple = await worker.fetch(new Request("http://localhost/apple-touch-icon.png"), env);
+  check("apple-touch-icon PNG", resApple.status === 200 && resApple.headers.get("content-type") === "image/png");
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

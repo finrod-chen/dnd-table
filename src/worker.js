@@ -43,6 +43,17 @@ function clampInt(v, lo, hi, dflt) {
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
 }
 
+export const SCENARIO_THEMES = {
+  "mistbell-harbor": { name:"霧港青灰", accent:"#1f4a4d", accent2:"#2e6b6e", deep:"#10292c", parchment:"#eef0dc", parchment2:"#f7f6e6", parchment3:"#dde3c8", gold:"#b8a86a", gold2:"#8f7f4a", goldlight:"#e6ddae", ink:"#1c2422" },
+  "sunken-sun-tomb": { name:"沉日沙金", accent:"#8a4b12", accent2:"#b06a1e", deep:"#3d2008", parchment:"#f7ead0", parchment2:"#fdf3dc", parchment3:"#eed3a3", gold:"#c9ad6a", gold2:"#a8894a", goldlight:"#f0d9a0", ink:"#2a1c0e" },
+  "hollowmere-manor": { name:"空湖紫灰", accent:"#4a2c4d", accent2:"#6b4066", deep:"#241226", parchment:"#f1e8dc", parchment2:"#faf2e4", parchment3:"#e2d2c4", gold:"#b09a72", gold2:"#8a7656", goldlight:"#e4d4b4", ink:"#241a24" },
+  "skywhale-heist": { name:"雲鯨靛藍", accent:"#2c3a6b", accent2:"#42569c", deep:"#141c3a", parchment:"#eef0e2", parchment2:"#f8f6e8", parchment3:"#d9dec4", gold:"#c9ad6a", gold2:"#a8894a", goldlight:"#f0e2ae", ink:"#1a2033" },
+  "frostfall-north": { name:"霜落冰藍", accent:"#1d4e6b", accent2:"#2e749c", deep:"#0d2a3d", parchment:"#edf2ea", parchment2:"#f7faf2", parchment3:"#d3e0d8", gold:"#a8b8a0", gold2:"#7d8f76", goldlight:"#dfead8", ink:"#16242c" },
+  "verdant-temple": { name:"翠蔓叢林", accent:"#2c5a2a", accent2:"#3f7d3a", deep:"#142e12", parchment:"#f2eed6", parchment2:"#faf6e2", parchment3:"#e0dcb4", gold:"#c2a85e", gold2:"#9c8646", goldlight:"#ecdfa8", ink:"#1e2a18" },
+  "clockwork-city": { name:"齒輪銅鏽", accent:"#6b3a1d", accent2:"#96522a", deep:"#2e1a0d", parchment:"#f5ead8", parchment2:"#fcf3e2", parchment3:"#e8d3b4", gold:"#c98a4a", gold2:"#a06a34", goldlight:"#f0d2a0", ink:"#2a1e12" },
+  "fey-carnival": { name:"妖精嘉年華", accent:"#7a2a5e", accent2:"#a03a7d", deep:"#38122c", parchment:"#f7ecdc", parchment2:"#fdf4e6", parchment3:"#ecd8c8", gold:"#d4a85e", gold2:"#b08644", goldlight:"#f4dfae", ink:"#2c1826" },
+};
+export function themeForScenario(id){ return SCENARIO_THEMES[id] || SCENARIO_THEMES["mistbell-harbor"]; }
 // ---- 原創劇本目錄（SRD 相容；player 為玩家可見，dm 僅房主可見）----
 export const SCENARIOS = [
   {
@@ -159,18 +170,220 @@ export const SCENARIOS = [
       { player: "雲鯨的夢話裡反覆出現一座沉鐘的聲音。", dm: "與《霧汐港與沉鐘》跨劇本彩蛋：雲鯨曾在霧汐港上空睡過。" },
     ],
   },
+  {
+    id: "frostfall-north", title: "霜落北境與不熄的爐火", genre: "極地生存／護送", tone: "寒冷、堅韌、人情暖意",
+    level: "2–4 級", party: "3–5 人", duration: "2–4 小時",
+    playerHandout: "北境的冬天提前一個月降臨，雪原驛站的爐火是方圓百里唯一的暖。昨夜爐火無故熄滅，驛站主人說：爐心裡沉睡著一位『借火的客人』，每十年要收一次利息。今年的利息，是一段關於溫暖的記憶。你們護送的商隊被暴風雪困在驛站，必須在爐火徹底冷卻前，決定拿什麼來付。",
+    acts: [
+      { name: "第一幕・熄滅的爐", player: "檢查驛站、安撫商隊，在暴風雪中找尋燃料與線索。", dm: "DM-ONLY-FROSTFALL：爐心客人是百年前凍死在門外的旅人殘響，它只想要有人記得它的名字。線索：驛站牆上刻著歷任主人的名字，最早一個被刮掉；商隊貨物中有南方香料，燃燒可暫時續火。生存檢定：體質豁免 DC 12 抵禦寒冷，失敗累積疲勞敘事。" },
+      { name: "第二幕・雪原的客人", player: "暴風雪中有人敲門，門外站著與你們長得一模一樣的人。", dm: "敲門者是爐火熄滅後寒氣凝成的『冷影』，複製開門者的外貌與聲音，但說不出溫暖的記憶。社交/洞悉 DC 13 分辨；戰鬥時冷影 AC 13、HP 22、寒觸 +4（1d6+2 寒冷），靠近爐火殘燼時攻擊劣勢。" },
+      { name: "第三幕・利息", player: "爐心傳來聲音，開價：一段溫暖的記憶，換一冬的火。", dm: "抉擇：自願獻出一段記憶（角色忘記一段往事，爐火重燃且更旺，驛站主人贈謝禮）、找回旅人真名（調查驛站舊帳本 DC 14，喊名後客人安息，爐火成為普通火焰需人力維護）、或強行點火（奧秘 DC 15，成功續火一夜但客人記仇，續集鉤子）。獎勵：每人 450 XP、北境商隊通行證、保暖斗篷。" },
+    ],
+    npcs: [
+      { name: "驛站主人瑪格", player: "六十歲的北境女人，說話簡短，煮的湯能讓人忘記寒冷。", dm: "她知道真名寫在舊帳本裡，但祖訓禁止她自己翻；玩家提出她才會拿出來。" },
+      { name: "商隊領隊阿徹", player: "急著趕路的年輕商人，貨物是南方的香料與布匹。", dm: "他願意獻出記憶換火，但他要獻的是亡母的臉——玩家可勸阻或代付。" },
+      { name: "借火的客人", player: "爐心裡的聲音，禮貌、疲憊，像很久沒人跟它說話。", dm: "真名：伊凡・雪松。百年前凍死在驛站門外，爐火收留了它。" },
+    ],
+    locations: [
+      { name: "雪原驛站", player: "石木建築，爐火熄滅後室內比室外還冷。", dm: "牆上刻名、舊帳本、香料貨物都在此。" },
+      { name: "暴風雪雪原", player: "能見度不到十呎，風聲像有人在喊名字。", dm: "外出每小時體質豁免 DC 12；雪下埋著百年前旅人的行囊（線索）。" },
+      { name: "爐心", player: "爐膛深處有一點不肯熄滅的藍色火星。", dm: "對火星說話可與客人談判；它聽得懂真誠，謊言會讓火星變小。" },
+    ],
+    encounters: [
+      { name: "冷影敲門", player: "門外的人和你長得一模一樣，只是笑容慢了半拍。", dm: "冷影 AC 13、HP 22、寒觸 +4（1d6+2 寒冷）；說出溫暖記憶可使其退散。" },
+      { name: "暴風雪", player: "風雪吞沒道路，連聲音都被凍住。", dm: "體質豁免 DC 12，失敗疲勞敘事；生火/香料可給予優勢。" },
+    ],
+    hooks: [
+      { player: "驛站牆上最早的主人名字被刮掉了，刮痕還很新。", dm: "是瑪格年輕時刮的，她怕客人被喊名後離開，驛站就沒火了。" },
+      { player: "商隊貨物清單上有一項：『給北境的春天』，箱子是空的。", dm: "箱子裡裝的是南方的種子與一封信，續集《北境的春天》鉤子。" },
+    ],
+  },
+  {
+    id: "verdant-temple", title: "翠蔓神殿與會說話的雨", genre: "叢林神殿探索", tone: "潮濕、神秘、自然的幽默",
+    level: "3–5 級", party: "3–6 人", duration: "3–4 小時",
+    playerHandout: "叢林深處的雨會說話——至少嚮導是這麼說的。雨聲裡混著人聲，說的是失蹤探險隊的名字。翠蔓神殿的大門被藤蔓封了三百年，昨夜藤蔓自己讓開了一條路，門口放著一雙還濕著的靴子。你們受雇進去把探險隊帶出來，嚮導只送到門口，並提醒：神殿裡不要回答雨的問題。",
+    acts: [
+      { name: "第一幕・雨的問題", player: "穿越叢林抵達神殿，雨聲不斷提問。", dm: "DM-ONLY-VERDANT：雨是神殿守護靈的聲音，回答問題者（感知豁免 DC 13 失敗）會被雨記住名字，之後幻聽加重。探險隊靴子是隊長的，腳印往內不往外。叢林遭遇：2 隻藤蔓獵手（原創，AC 12、HP 16、藤鞭 +4，1d6+2 並束縛 DC 12 掙脫）。" },
+      { name: "第二幕・倒生花園", player: "神殿內是倒著生長的花園，花開在天花板，雨從地面往上落。", dm: "重力局部顛倒：移動需敏捷 DC 12，失敗漂浮一輪。探險隊被困在花苞裡沉睡，夢見自己還在探險；喚醒需說出他們的名字或敲響神殿銅鈴（鈴在花園中央，由藤蔓巨像守護，AC 14、HP 40、重擊 +5，1d10+3）。" },
+      { name: "第三幕・雨的答案", player: "守護靈現身，開價：回答它一個問題，換所有人離開。", dm: "問題是『你們為什麼來』——誠實回答（DM 判斷）即放行並贈禮；說謊或拒絕則藤蔓封門，需戰鬥或奧秘 DC 15 解封。探險隊醒來後不記得被困，只記得做了一個很長的雨天的夢。獎勵：每人 600 XP、雨聲貝殼（聽雨聲的魔法小物）、探險隊地圖。" },
+    ],
+    npcs: [
+      { name: "嚮導帕魯", player: "叢林嚮導，雨衣是用大葉子縫的，堅決不進神殿。", dm: "他年輕時回答過雨的問題，至今雨天會聽見自己的名字；他知道銅鈴的位置。" },
+      { name: "探險隊長賽琳", player: "沉睡在花苞裡，表情安詳，手裡還握著測繪筆。", dm: "她的夢境可被進入（奧秘 DC 13），夢裡她已找到神殿寶藏——那是守護靈給的安慰。" },
+      { name: "雨之守護靈", player: "聲音如雨，形態是水與藤蔓編成的人形。", dm: "它不惡意，只是寂寞三百年，想知道外面的人為什麼而來。" },
+    ],
+    locations: [
+      { name: "藤蔓大門", player: "藤蔓讓開的路，門口一雙濕靴子。", dm: "靴子裡有一張紙條：『不要回答雨』，是隊長留的。" },
+      { name: "倒生花園", player: "花開在天花板，雨往上落。", dm: "重力顛倒區、沉睡花苞、銅鈴與藤蔓巨像在此。" },
+      { name: "雨聲大廳", player: "大廳中央的水池倒映著不屬於這裡的天空。", dm: "守護靈在此現身談判；水池可看見探險隊的夢。" },
+    ],
+    encounters: [
+      { name: "藤蔓獵手", player: "藤蔓忽然活了過來，纏向腳踝。", dm: "2 隻藤蔓獵手 AC 12、HP 16、藤鞭 +4（1d6+2，束縛 DC 12 掙脫）；火焰傷害加倍。" },
+      { name: "藤蔓巨像", player: "花園中央的巨像睜開眼睛，守護銅鈴。", dm: "AC 14、HP 40、重擊 +5（1d10+3）；只攻擊靠近銅鈴者，退開即停手。" },
+    ],
+    hooks: [
+      { player: "雨聲裡偶爾混著鐘聲，嚮導說那不是叢林的聲音。", dm: "跨劇本彩蛋：雨記得霧汐港的沉鐘，守護靈與沉鐘同源。" },
+      { player: "探險隊地圖上標著神殿下方還有第二層。", dm: "續集《雨下之城》鉤子，入口在水池底。" },
+    ],
+  },
+  {
+    id: "clockwork-city", title: "齒輪城與停擺的一分鐘", genre: "機械城市懸疑", tone: "精密、荒謬、時間壓力",
+    level: "4–6 級", party: "3–6 人", duration: "3–4 小時",
+    playerHandout: "齒輪城的一切都按時刻表運行：麵包出爐、雨水落下、甚至笑聲都有排程。今早全城停擺了一分鐘——只有一分鐘，但那一分鐘裡發生的事，沒有任何紀錄。市政廳請你們查清那一分鐘，因為鐘樓的齒輪少了一顆，而少掉的那顆，正是全城最重要的一顆：『明天』的齒輪。",
+    acts: [
+      { name: "第一幕・停擺的一分鐘", player: "訪談市民，拼湊停擺時各自的記憶。", dm: "DM-ONLY-CLOCKWORK：市民記憶互相矛盾，因為那一分鐘被『借走』了。線索：麵包師記得烤了兩次同一爐麵包；巡警的紀錄本多了一頁空白；鐘樓學徒口袋裡有一顆不屬於任何鐘的齒輪。調查/洞悉 DC 13 拼湊時間線。" },
+      { name: "第二幕・鐘樓內部", player: "進入鐘樓，在巨大的齒輪間攀爬調查。", dm: "齒輪平台移動需敏捷 DC 13；自動守衛（原創構裝，AC 15、HP 30、重擊 +5，1d8+3）把闖入者當成故障零件。學徒坦承：他借走一分鐘，是為了讓病重的妹妹多活一分鐘——但齒輪被『時間商人』掉包了。" },
+      { name: "第三幕・明天的齒輪", player: "時間商人在鐘樓頂層等你們，開價販售那一分鐘。", dm: "商人不要金幣，要『一段無聊的下午』或『一次遲到的藉口』。抉擇：交易（付出敘事代價，齒輪歸位）、搶奪（戰鬥，商人會倒轉一輪時間）、或說服學徒坦白（全城原諒，市政廳赦免，齒輪由市民共同的記憶鑄回）。獎勵：每人 700 XP、齒輪城榮譽市民徽章、懷錶（每天一次重擲先攻的敘事道具）。" },
+    ],
+    npcs: [
+      { name: "鐘樓學徒小齒", player: "十六歲學徒，手指總沾著機油，說話比時刻表還準。", dm: "他借走一分鐘救妹妹，妹妹因此多活了一分鐘並等到醫生；他愧疚但不後悔。" },
+      { name: "時間商人", player: "穿著過時禮服的人，影子比本人慢三秒。", dm: "它收集被借走的時間，弱點是『準時』：約定時間分秒不差地赴約，它必須守約。" },
+      { name: "市政廳書記官", player: "說話像讀時刻表，私下卻偷偷寫詩。", dm: "她的詩寫的就是停擺的那一分鐘，她記得全部——因為她當時在寫詩，沒看鐘。" },
+    ],
+    locations: [
+      { name: "時刻表廣場", player: "全城最大的鐘與公告欄，市民按表活動。", dm: "公告欄上停擺那天的時刻表被撕掉一角。" },
+      { name: "鐘樓齒輪間", player: "巨型齒輪緩緩轉動，平台隨齒輪升降。", dm: "攀爬與自動守衛在此；缺齒的位置形狀像一顆心。" },
+      { name: "鐘樓頂層", player: "俯瞰全城，風裡有齒輪的聲音。", dm: "時間商人在此交易；日落時分是它的營業時間。" },
+    ],
+    encounters: [
+      { name: "自動守衛", player: "銅製守衛舉起手臂，胸口寫著『故障排除』。", dm: "AC 15、HP 30、重擊 +5（1d8+3）；出示市政廳許可或修復它胸口的齒輪（工具 DC 14）可停機。" },
+      { name: "時間倒轉", player: "商人打了個響指，剛才的一輪重來了。", dm: "戰鬥中商人可倒轉一輪（所有人位置/HP 回到上一輪開始），每場一次；玩家記得發生過。" },
+    ],
+    hooks: [
+      { player: "書記官的詩裡寫著停擺一分鐘裡，她看見全城人同時抬頭。", dm: "那一分鐘全城人其實都醒著，只是被借走後忘了；詩是唯一紀錄。" },
+      { player: "缺齒的位置形狀像一顆心，學徒妹妹的病歷上畫著同樣的形狀。", dm: "續集鉤子：妹妹的心跳與鐘樓同步，她是下一任守鐘人。" },
+    ],
+  },
+  {
+    id: "fey-carnival", title: "妖精嘉年華與遺失的笑聲", genre: "妖精荒野嘉年華", tone: "繽紛、詭譎、歡樂中帶刺",
+    level: "2–5 級", party: "3–6 人", duration: "2–4 小時",
+    playerHandout: "嘉年華只在月圓夜出現，門票不要錢，只要一個笑話。鎮上孩子們去了一趟，回來後再也笑不出來——他們的笑聲被嘉年華收走了。嘉年華主人說：笑聲是自願抵押的，想要回去，就在嘉年華裡贏回來。攤位遊戲看似簡單，但每輸一次，你們也會少一點什麼。",
+    acts: [
+      { name: "第一幕・門票", player: "以笑話換門票，進入嘉年華，摸清攤位規則。", dm: "DM-ONLY-FEYCARNIVAL：笑話不好笑（魅力 DC 12 失敗）門票改收一段小記憶。攤位：套圈（敏捷）、猜謎（智力）、比力氣（力量）、跳舞（魅力表演），每攤贏得一枚笑聲代幣，輸則抵押小東西（影子、倒影、打嗝聲等敘事效果）。" },
+      { name: "第二幕・後台", player: "嘉年華後台堆滿瓶裝的笑聲，標籤寫著孩子們的名字。", dm: "後台守衛是三隻穿禮服的狐狸（原創，AC 13、HP 18、咬擊 +4，1d6+2），它們其實想辭職，談判 DC 13 可策反。主人『笑面夫人』的弱點：她自己笑不出來，嘉年華是她收集笑聲的理由。" },
+      { name: "第三幕・壓軸表演", player: "主人邀請你們上台壓軸：逗笑全場，或永遠留下笑聲。", dm: "表演檢定（魅力 DC 14，可由隊伍接力加成）；成功則笑聲歸還、孩子恢復、主人第一次真心笑；失敗可選擇戰鬥（笑面夫人 AC 14、HP 38、幻術為主）或以一段真心話交易。獎勵：每人 500 XP、嘉年華代幣、孩子們的手繪感謝卡。" },
+    ],
+    npcs: [
+      { name: "笑面夫人", player: "嘉年華主人，面具永遠在笑，聲音卻很疲倦。", dm: "她千年前把自己的笑聲抵押給了更古老的存在，收集笑聲是為了贖回。" },
+      { name: "狐狸守衛三兄弟", player: "穿禮服的狐狸，站崗時偷偷打牌。", dm: "它們想去人類城鎮開麵包店，策反條件是幫它們寫推薦信。" },
+      { name: "小丑阿默", player: "不會說話的小丑，用手語和氣球溝通。", dm: "他的笑聲是第一個被收走的，他知道後台的鑰匙藏在摩天輪頂。" },
+    ],
+    locations: [
+      { name: "嘉年華大門", player: "彩燈拱門，售票亭寫著『門票：一個笑話』。", dm: "笑話檢定在此；不好笑改收記憶（敘事）。" },
+      { name: "攤位大道", player: "套圈、猜謎、比力氣、舞池，燈火通明。", dm: "四個攤位遊戲，代幣經濟在此運作。" },
+      { name: "笑聲後台", player: "瓶裝笑聲堆成牆，每瓶標籤一個名字。", dm: "狐狸守衛與鑰匙在此；打破瓶子笑聲會自己飛回家。" },
+    ],
+    encounters: [
+      { name: "攤位遊戲", player: "每攤看似簡單，攤主笑得意味深長。", dm: "套圈敏捷 DC 12、猜謎智力 DC 13、比力氣力量 DC 13、跳舞魅力 DC 12；贏得代幣，輸抵押小東西。" },
+      { name: "狐狸守衛", player: "三隻狐狸放下牌，站了起來。", dm: "AC 13、HP 18、咬擊 +4（1d6+2）；談判 DC 13 可策反，戰鬥則它們邊打邊抱怨薪水。" },
+    ],
+    hooks: [
+      { player: "孩子們的笑聲瓶標籤上，有一瓶寫著你們某人的名字。", dm: "那是未來抵押的笑聲，暗示隊伍曾在另一條時間線來過；續集鉤子。" },
+      { player: "摩天輪頂端掛著一顆星星，嚮導說那是嘉年華的『招牌』。", dm: "星星是笑面夫人抵押的笑聲，取下它嘉年華就會提前結束。" },
+    ],
+  },
+
 ];
 export function scenarioById(id) {
   return SCENARIOS.find((x) => x.id === id) || SCENARIOS[0];
 }
 export function seedAdventure(scenarioId) {
-  return JSON.parse(JSON.stringify(scenarioById(scenarioId)));
+  const adv = JSON.parse(JSON.stringify(scenarioById(scenarioId)));
+  adv.theme = themeForScenario(adv.id);
+  return adv;
 }
 export function scenarioCatalog() {
   return SCENARIOS.map(({ id, title, genre, tone, level, party, duration, playerHandout }) =>
-    ({ id, title, genre, tone, level, party, duration, playerHandout }));
+    ({ id, title, genre, tone, level, party, duration, playerHandout, theme: themeForScenario(id) }));
 }
 
+
+// ---- PWA：manifest / service worker / offline / logo icons（原創 d20 塔樓徽記）----
+export const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#58180d"/><rect x="28" y="28" width="456" height="456" rx="76" fill="none" stroke="#c9ad6a" stroke-width="10"/><g fill="#c9ad6a"><rect x="196" y="58" width="34" height="52"/><rect x="239" y="58" width="34" height="52"/><rect x="282" y="58" width="34" height="52"/><rect x="186" y="104" width="140" height="26"/></g><g fill="none" stroke="#e8d29a" stroke-width="13" stroke-linejoin="round"><polygon points="256,138 392,216 392,372 256,450 120,372 120,216" fill="#431207"/><polygon points="256,196 340,340 172,340"/><path d="M256 138v58M392 216l-52 124M120 216l52 124M256 450l-84-110M256 450l84-110M120 372h272"/></g><text x="256" y="322" text-anchor="middle" font-family="Georgia,serif" font-size="86" font-weight="900" fill="#e8d29a">20</text><path d="M140 452 Q198 430 256 452 Q314 430 372 452 L372 478 Q314 456 256 478 Q198 456 140 478Z" fill="#c9ad6a"/></svg>`;
+export const LOGO_MASKABLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#58180d"/><g transform="translate(256 256) scale(0.78) translate(-256 -256)"><g fill="#c9ad6a"><rect x="196" y="58" width="34" height="52"/><rect x="239" y="58" width="34" height="52"/><rect x="282" y="58" width="34" height="52"/><rect x="186" y="104" width="140" height="26"/></g><g fill="none" stroke="#e8d29a" stroke-width="13" stroke-linejoin="round"><polygon points="256,138 392,216 392,372 256,450 120,372 120,216" fill="#431207"/><polygon points="256,196 340,340 172,340"/><path d="M256 138v58M392 216l-52 124M120 216l52 124M256 450l-84-110M256 450l84-110M120 372h272"/></g><text x="256" y="322" text-anchor="middle" font-family="Georgia,serif" font-size="86" font-weight="900" fill="#e8d29a">20</text></g></svg>`;
+export const MANIFEST = {
+  name: "骰塔編年史｜Chronicle of the Dice Tower",
+  short_name: "骰塔編年史",
+  description: "貼連結給朋友就能加入的線上桌上角色扮演：建角、擲骰、戰鬥追蹤、AI 隊友與 AI DM。",
+  lang: "zh-Hant", start_url: "/", scope: "/", display: "standalone",
+  background_color: "#2b0c05", theme_color: "#58180d",
+  icons: [
+    { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+    { src: "/icon-maskable.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
+    { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+  ],
+};
+export const SERVICE_WORKER = `
+const CACHE = "dicetower-shell-v1";
+const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/icon-maskable.svg", "/offline.html"];
+self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener("fetch", (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== "GET") return;
+  if (url.pathname.startsWith("/api/")) return; // 房間資料/AI 永不快取，走網路
+  if (e.request.mode === "navigate") {
+    e.respondWith(fetch(e.request).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put("/index.html", copy)); return res; }).catch(() => caches.match("/index.html").then((r) => r || caches.match("/offline.html"))));
+    return;
+  }
+  e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => { if (res.ok && url.origin === location.origin) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return res; })));
+});
+`;
+export const OFFLINE_HTML = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>骰塔編年史｜離線</title><meta name="theme-color" content="#58180d"><style>body{margin:0;font-family:Georgia,"Noto Serif TC",serif;background:#2b0c05;color:#241a12;display:grid;place-items:center;min-height:100vh;padding:20px}.card{background:#f7ead0;border:1px solid #a8894a;box-shadow:0 0 0 4px rgba(201,173,106,.25);max-width:520px;padding:28px;text-align:center}h1{color:#58180d;letter-spacing:.1em}img{width:96px;height:96px}button{background:#58180d;color:#e8d29a;border:1px solid #a8894a;padding:11px 22px;font-size:16px;cursor:pointer}</style></head><body><div class="card"><img src="/icon.svg" alt="骰塔編年史 logo"><h1>骰塔編年史</h1><p>目前離線。冒險紀錄與房間同步需要網路；連上網路後重新整理，就能回到你的團。</p><button onclick="location.reload()">重新連線</button></div></body></html>`;
+function textRes(body, type, cache="public, max-age=3600") {
+  return new Response(body, { headers: { "content-type": type, "cache-control": cache } });
+}
+// PNG 圖示由 Worker 即時產生（避免 binary 檔案無法經 connector 推送）：
+// 以未壓縮 PNG 編碼繪製酒紅底 + 金色 d20 菱形 + 塔樓垛口的簡化徽記。
+const CRC_TABLE = (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })();
+function crc32(bytes) { let c = 0xffffffff; for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function pngChunk(type, data) {
+  const out = new Uint8Array(12 + data.length);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, data.length);
+  out.set(new TextEncoder().encode(type), 4);
+  out.set(data, 8);
+  dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+  return out;
+}
+async function deflate(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+export async function iconPng(size) {
+  const raw = new Uint8Array(size * (1 + size * 4));
+  const bg = [88, 24, 13], gold = [201, 173, 106], light = [232, 210, 154], dark = [67, 18, 7];
+  for (let y = 0; y < size; y++) {
+    const row = y * (1 + size * 4);
+    for (let x = 0; x < size; x++) {
+      const u = x / size, v = y / size;
+      let c = bg;
+      const border = Math.min(u, v, 1 - u, 1 - v);
+      if (border < 0.045) c = gold;
+      // 塔樓垛口
+      if (v > 0.10 && v < 0.24 && u > 0.36 && u < 0.64 && (Math.floor((u - 0.36) / 0.07) % 2 === 0 || v > 0.19)) c = gold;
+      // d20 菱形
+      const dx = Math.abs(u - 0.5), dy = Math.abs(v - 0.58);
+      const diamond = dx / 0.30 + dy / 0.34;
+      if (diamond < 1) c = dark;
+      if (diamond > 0.88 && diamond < 1.02) c = light;
+      if (Math.abs(u - 0.5) < 0.018 && v > 0.28 && v < 0.88) c = light;
+      if (Math.abs(v - 0.72) < 0.016 && dx < 0.24) c = light;
+      const i = row + 1 + x * 4;
+      raw[i] = c[0]; raw[i + 1] = c[1]; raw[i + 2] = c[2]; raw[i + 3] = 255;
+    }
+  }
+  const ihdr = new Uint8Array(13);
+  const dv = new DataView(ihdr.buffer);
+  dv.setUint32(0, size); dv.setUint32(4, size);
+  ihdr[8] = 8; ihdr[9] = 6;
+  const parts = [new Uint8Array([137,80,78,71,13,10,26,10]), pngChunk("IHDR", ihdr), pngChunk("IDAT", await deflate(raw)), pngChunk("IEND", new Uint8Array(0))];
+  const total = parts.reduce((a, p) => a + p.length, 0);
+  const out = new Uint8Array(total); let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.length; }
+  return out;
+}
 // ---- 角色形象（內建原創 SVG 圖庫 ID；前端以 SVG 繪製，無外部圖片）----
 export const PORTRAIT_IDS = [
   "human-fighter","elf-ranger","dwarf-cleric","halfling-rogue","tiefling-warlock","dragonborn-paladin",
@@ -411,6 +624,7 @@ function publicView(room, viewerId) {
         id: adv.id || "mistbell-harbor", title: adv.title, genre: adv.genre || "海岸懸疑",
         tone: adv.tone || "", level: adv.level || "", party: adv.party || "", duration: adv.duration || "",
         playerHandout: adv.playerHandout,
+        theme: adv.theme || themeForScenario(adv.id || "mistbell-harbor"),
         acts: (adv.acts || []).map((a) => ({ name: a.name, player: a.player, dm: isHost ? a.dm : undefined })),
         npcs: strip(adv.npcs), locations: strip(adv.locations),
         encounters: strip(adv.encounters), hooks: strip(adv.hooks),
@@ -1082,6 +1296,13 @@ export default {
 
 async function route(request, env, url, path) {
 
+    if (path === "/manifest.webmanifest") return textRes(JSON.stringify(MANIFEST), "application/manifest+json; charset=utf-8");
+    if (path === "/sw.js") return textRes(SERVICE_WORKER, "text/javascript; charset=utf-8", "no-cache");
+    if (path === "/offline.html") return textRes(OFFLINE_HTML, "text/html; charset=utf-8");
+    if (path === "/icon.svg" || path === "/favicon.svg") return textRes(LOGO_SVG, "image/svg+xml; charset=utf-8");
+    if (path === "/icon-maskable.svg") return textRes(LOGO_MASKABLE_SVG, "image/svg+xml; charset=utf-8");
+    if (path === "/icon-192.png" || path === "/apple-touch-icon.png") return new Response(await iconPng(192), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
+    if (path === "/icon-512.png") return new Response(await iconPng(512), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
     if (path === "/api/health") return json({ ok: true, aiConfigured: aiConfigured(env), ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), storage: env.ROOMS ? "durable-object" : "memory-dev-only" });
     if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: env.AI_PROVIDER || "openai-compatible", ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), publicBaseUrl: env.PUBLIC_BASE_URL || null, scenarios: scenarioCatalog(), portraitIds: PORTRAIT_IDS, builtinMaps: BUILTIN_MAPS, spells: SPELLS, monsters: MONSTERS });
 

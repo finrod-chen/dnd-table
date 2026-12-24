@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>骰塔編年史｜Chronicle of the Dice Tower</title>
-<meta name="theme-color" content="#58180d">
+<meta name="theme-color" id="themeColor" content="#58180d">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="骰塔編年史">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Noto+Serif+TC:wght@400;600;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -14,7 +21,7 @@
 :root{
 --parchment:#f7ead0;--parchment2:#fdf3dc;--parchment3:#efe0bd;
 --ink:#241a12;--ink2:#4a3826;--muted:#6d5638;
---burgundy:#58180d;--red:#822000;--red2:#9c2b12;
+--burgundy:#58180d;--red:#822000;--red2:#9c2b12;--deep:#2b0c05;--accent:#58180d;--accent2:#822000;
 --gold:#c9ad6a;--gold2:#a8894a;--goldlight:#e8d29a;
 --line:#b89b62;--ok:#3f6212;
 --serif:"Noto Serif TC","Songti TC","PMingLiU",Georgia,serif;
@@ -25,9 +32,9 @@
 html{scroll-behavior:smooth}
 body{margin:0;color:var(--ink);font-family:var(--serif);line-height:1.65;font-size:16px;
 background:
- radial-gradient(120% 70% at 50% -10%,#7a2a16 0%,transparent 55%),
- radial-gradient(90% 60% at 50% 115%,#3a0f06 0%,transparent 60%),
- linear-gradient(160deg,#4a1409,#2b0c05 55%,#1d0703);
+ radial-gradient(120% 70% at 50% -10%,var(--accent2) 0%,transparent 55%),
+ radial-gradient(90% 60% at 50% 115%,var(--deep) 0%,transparent 60%),
+ linear-gradient(160deg,var(--accent),var(--deep) 70%);
 min-height:100vh}
 /* ---- book cover header ---- */
 header{position:sticky;top:0;z-index:20;text-align:center;color:var(--goldlight);
@@ -35,7 +42,7 @@ padding:16px 16px 12px;
 background:
  linear-gradient(180deg,rgba(0,0,0,.35),transparent 40%,rgba(0,0,0,.45)),
  var(--noise),
- linear-gradient(180deg,#6d1f0e,#58180d 60%,#431207);
+ linear-gradient(180deg,var(--accent2),var(--accent) 60%,var(--deep));
 border-bottom:3px double var(--gold);
 box-shadow:0 4px 18px rgba(0,0,0,.55)}
 header .crest{display:flex;align-items:center;justify-content:center;gap:14px}
@@ -83,13 +90,13 @@ textarea{min-height:74px;resize:vertical}
 input[type=color]{padding:3px;height:44px}
 button{font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:15px;cursor:pointer;
 color:var(--goldlight);margin:12px 8px 0 0;padding:11px 20px;border-radius:2px;
-background:linear-gradient(180deg,#8c2a10,#58180d 60%,#431207);
+background:linear-gradient(180deg,var(--accent2),var(--accent) 60%,var(--deep));
 border:1px solid var(--gold2);
 box-shadow:inset 0 0 0 1px rgba(232,210,154,.35),0 3px 8px rgba(60,25,8,.35);
 transition:transform .08s,filter .15s}
 button:hover{filter:brightness(1.14)}button:active{transform:translateY(1px)}
 button.ghost{background:linear-gradient(180deg,#fdf3dc,#f1e2c0);color:var(--burgundy);border:1px solid var(--red)}
-button.ghost.selected{background:linear-gradient(180deg,#8c2a10,#58180d);color:var(--goldlight);border-color:var(--gold2);
+button.ghost.selected{background:linear-gradient(180deg,var(--accent2),var(--accent));color:var(--goldlight);border-color:var(--gold2);
 box-shadow:inset 0 0 0 1px rgba(232,210,154,.5),0 3px 8px rgba(60,25,8,.4)}
 button.small{padding:7px 13px;font-size:13px}
 button:disabled{opacity:.55;cursor:wait}
@@ -121,14 +128,14 @@ scrollbar-color:var(--gold2) transparent}
 /* dice = polyhedral buttons */
 .dice{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .dice button{flex:0 0 auto;width:62px;height:58px;padding:0;font-size:16px;color:var(--goldlight);
-background:radial-gradient(circle at 50% 32%,#a83a18,#58180d 68%,#380f05);
+background:radial-gradient(circle at 50% 32%,var(--accent2),var(--accent) 68%,var(--deep));
 border:none;border-radius:0;
 clip-path:polygon(50% 0%,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%);
 filter:drop-shadow(0 3px 4px rgba(60,25,8,.45))}
 .dice button:hover{filter:brightness(1.2) drop-shadow(0 3px 4px rgba(60,25,8,.45))}
 /* bottom tabs = leather book spine */
 nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;
-background:linear-gradient(180deg,#6d1f0e,#431207);border-top:3px double var(--gold);
+background:linear-gradient(180deg,var(--accent),var(--deep));border-top:3px double var(--gold);
 box-shadow:0 -6px 20px rgba(0,0,0,.5)}
 nav.tabs button{flex:1;background:none;border:none;box-shadow:none;margin:0;padding:11px 2px 13px;
 color:#d8bd85;font-size:14px;letter-spacing:.22em;border-radius:0}
@@ -150,7 +157,7 @@ font-size:11px;font-weight:700;text-align:center;cursor:pointer;overflow:hidden;
 table{width:100%;border-collapse:collapse;font-size:14.5px;margin:10px 0;
 border-top:2.5px solid var(--burgundy);border-bottom:2.5px solid var(--burgundy)}
 th{font-family:var(--display);letter-spacing:.1em;color:var(--goldlight);text-align:left;
-background:linear-gradient(180deg,#7a2410,#58180d);padding:7px 8px;font-size:13px}
+background:linear-gradient(180deg,var(--accent2),var(--accent));padding:7px 8px;font-size:13px}
 td{padding:7px 8px;border-bottom:1px solid rgba(168,137,74,.5);vertical-align:top}
 tbody tr:nth-child(even) td,tr:nth-child(even) td{background:rgba(201,173,106,.16)}
 tr.turn td{background:linear-gradient(90deg,rgba(156,43,18,.28),rgba(201,173,106,.3))!important;font-weight:700}
@@ -206,6 +213,15 @@ box-shadow:inset 0 0 0 3px rgba(253,243,220,.8),0 3px 9px rgba(90,55,20,.2)}
 .scenario-card .sc-title{font-family:var(--display);font-size:18px;font-weight:900;color:var(--burgundy);letter-spacing:.05em}
 .scenario-card .sc-meta{font-size:12.5px;color:var(--muted);margin:3px 0}
 .scenario-card .sc-desc{font-size:13.5px;line-height:1.55;color:var(--ink2)}
+/* scenario art + themes + PWA */
+.scenario-art{display:block;width:100%;height:auto;border:1px solid var(--gold2);margin-bottom:10px;background:var(--parchment3)}
+.scenario-card{overflow:hidden}
+.scenario-card .sc-theme{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--goldlight);background:var(--sc-accent,var(--accent));padding:1px 9px;border-radius:999px;margin-bottom:6px}
+.adv-art{margin:4px 0 14px}
+.adv-art .scenario-art{margin-bottom:0;box-shadow:0 4px 14px rgba(60,35,10,.3)}
+body{transition:background .4s}
+main,header,nav.tabs,.card,.scenario-card{transition:background-color .4s,border-color .4s}
+#installBtn{margin-left:8px}
 /* portraits */
 .portrait{display:inline-block;vertical-align:middle;border-radius:50%;overflow:hidden;flex:0 0 auto;
 border:2px solid var(--gold2);box-shadow:0 0 0 2px rgba(253,243,220,.9),0 2px 6px rgba(90,55,20,.35);background:#e9d7ae}
@@ -266,7 +282,7 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
 </header>
 <main>
   <div id="err" class="err" role="alert"></div>
-  <p style="text-align:center"><button type="button" class="ghost" id="guideOpenEntry">📖 系統說明：整輪遊戲操作流程</button></p>
+  <p style="text-align:center"><button type="button" class="ghost" id="guideOpenEntry">📖 系統說明：整輪遊戲操作流程</button><button type="button" class="ghost hidden" id="installBtn">📲 安裝 App</button></p><p class="muted" id="installHint" style="text-align:center"></p>
 
   <!-- 入口 -->
   <section id="entry">
@@ -423,7 +439,7 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
 
   <!-- 劇本 -->
   <section id="tab-adventure" class="hidden">
-    <div class="card"><h2 id="advTitle"></h2><div class="adv-meta" id="advMeta"></div><p id="advHandout" class="dropcap"></p><div class="divider"><span>✦</span></div><div id="advActs"></div><div id="advExtra"></div><div id="advSwitch"></div></div>
+    <div class="card"><h2 id="advTitle"></h2><div class="adv-art" id="advArt"></div><div class="adv-meta" id="advMeta"></div><p id="advHandout" class="dropcap"></p><div class="divider"><span>✦</span></div><div id="advActs"></div><div id="advExtra"></div><div id="advSwitch"></div></div>
   </section>
 
   <!-- 規則 -->
@@ -450,13 +466,13 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
         <li><a href="#guide-explore">探索／社交回合</a></li><li><a href="#guide-combat">戰鬥完整流程</a></li>
         <li><a href="#guide-rest">休息與升級</a></li><li><a href="#guide-ai">AI DM／AI 隊友</a></li>
         <li><a href="#guide-end">Session 結束</a></li><li><a href="#guide-faq">常見問題</a></li>
-        <li><a href="#guide-roles">權限表與快速清單</a></li>
+        <li><a href="#guide-pwa">安裝 App（PWA）</a></li><li><a href="#guide-roles">權限表與快速清單</a></li>
       </ol>
     </div>
 
     <div class="card" id="guide-prep"><h2><span class="chap">Step 1</span>開團前準備（房主／DM）</h2>
       <ol>
-        <li>在首頁「開新團」選劇本：目前有《霧汐港與沉鐘》《沉日王陵與九道影門》《空湖莊園的第十三位客人》《雲鯨背上的午夜拍賣會》，卡片有等級、人數與時長建議。</li>
+        <li>在首頁「開新團」選劇本：目前有八本劇本：《霧汐港與沉鐘》《沉日王陵與九道影門》《空湖莊園的第十三位客人》《雲鯨背上的午夜拍賣會》《霜落北境與不熄的爐火》《翠蔓神殿與會說話的雨》《齒輪城與停擺的一分鐘》《妖精嘉年華與遺失的笑聲》，每本有專屬插圖與主題配色，卡片有等級、人數與時長建議；滑過或點選卡片可預覽配色，進房後全團同步該劇本主題。</li>
         <li>填團名、你的顯示名稱，建議設房間密碼。</li>
         <li>選誰當 DM：「🧑 我當 DM」由你主持；「🎭 AI 當 DM」由 AI 敘事裁定，你仍是房主，可隨時在桌面關閉 AI DM 接管。</li>
         <li>按「建立房間」，取得 6 碼房間代碼。房間列按「複製邀請連結」貼給朋友；連結已帶房間代碼。</li>
@@ -548,6 +564,8 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
       <h3>權限差異</h3><p>見下方權限表。簡單記：房主管房間、劇本、地圖、handout、戰鬥與 AI 開關；玩家管自己的角色、發言、擲骰與棋子。</p>
     </div>
 
+    <div class="card" id="guide-pwa"><h2><span class="chap">PWA</span>安裝 App（PWA）</h2>
+      <p>本站可安裝為 App：首頁按「📲 安裝 App」（瀏覽器支援時出現）。Android Chrome：按安裝按鈕或選單「安裝應用程式」；iPhone Safari：分享按鈕 →「加入主畫面」。安裝後有骰塔 logo 圖示、全螢幕開啟；離線時會顯示離線頁，房間同步與 AI 仍需網路，房間資料不會被快取。</p></div>
     <div class="card" id="guide-roles"><h2><span class="chap">Reference</span>權限表與快速清單</h2>
       <table><thead><tr><th>操作</th><th>房主／DM</th><th>玩家</th></tr></thead><tbody>
         <tr><td>建立／關閉／重開／刪除房間、Discord 連結</td><td>可以</td><td>不可以</td></tr>
@@ -593,14 +611,59 @@ const SCENARIO_META=[
 {id:"mistbell-harbor",title:"霧汐港與沉鐘",genre:"海岸懸疑",tone:"潮濕、陰鬱、帶一點溫情",level:"1–3 級",party:"3–5 人",duration:"2–3 小時",playerHandout:"守燈人失蹤，燈塔的光往海裡照；今晚漲潮前查清沉鐘的秘密。"},
 {id:"sunken-sun-tomb",title:"沉日王陵與九道影門",genre:"沙漠古墓探索",tone:"乾燥、莊嚴、機關與抉擇",level:"3–5 級",party:"3–6 人",duration:"3–4 小時",playerHandout:"日食時露出的倒置王陵，九道影門後藏著王冠與失蹤的探險隊。"},
 {id:"hollowmere-manor",title:"空湖莊園的第十三位客人",genre:"哥德懸疑／社交推理",tone:"優雅、詭譎、以談判代替戰鬥",level:"2–4 級",party:"3–5 人",duration:"2–3 小時",playerHandout:"歸鄉宴多寄了一封邀請函，十三位客人中，誰才是多出來的那一位？"},
-{id:"skywhale-heist",title:"雲鯨背上的午夜拍賣會",genre:"天空島／空中飛船劫案",tone:"輕快、華麗、計畫與即興",level:"4–6 級",party:"3–6 人",duration:"3–4 小時",playerHandout:"在雲鯨背上的拍賣會，偷回『明天的一小時』，但千萬別吵醒雲鯨。"}];
+{id:"skywhale-heist",title:"雲鯨背上的午夜拍賣會",genre:"天空島／空中飛船劫案",tone:"輕快、華麗、計畫與即興",level:"4–6 級",party:"3–6 人",duration:"3–4 小時",playerHandout:"在雲鯨背上的拍賣會，偷回『明天的一小時』，但千萬別吵醒雲鯨。"},
+{id:"frostfall-north",title:"霜落北境與不熄的爐火",genre:"極地生存／護送",tone:"寒冷、堅韌、人情暖意",level:"2–4 級",party:"3–5 人",duration:"2–4 小時",playerHandout:"雪原驛站爐火熄滅，爐心客人開價：一段溫暖的記憶，換一冬的火。"},
+{id:"verdant-temple",title:"翠蔓神殿與會說話的雨",genre:"叢林神殿探索",tone:"潮濕、神秘、自然的幽默",level:"3–5 級",party:"3–6 人",duration:"3–4 小時",playerHandout:"叢林的雨會說話，神殿大門自己讓開；記住，不要回答雨的問題。"},
+{id:"clockwork-city",title:"齒輪城與停擺的一分鐘",genre:"機械城市懸疑",tone:"精密、荒謬、時間壓力",level:"4–6 級",party:"3–6 人",duration:"3–4 小時",playerHandout:"全城停擺一分鐘，『明天』的齒輪不見了，那一分鐘發生了什麼？"},
+{id:"fey-carnival",title:"妖精嘉年華與遺失的笑聲",genre:"妖精荒野嘉年華",tone:"繽紛、詭譎、歡樂中帶刺",level:"2–5 級",party:"3–6 人",duration:"2–4 小時",playerHandout:"門票是一個笑話；孩子們的笑聲被收走了，贏回來，或者留下你的。"}];
 state.scenarios=SCENARIO_META;
+
+const SCENARIO_THEMES={
+"mistbell-harbor":{name:"霧港青灰",accent:"#1f4a4d",accent2:"#2e6b6e",deep:"#10292c",parchment:"#eef0dc",parchment2:"#f7f6e6",parchment3:"#dde3c8",gold:"#b8a86a",gold2:"#8f7f4a",goldlight:"#e6ddae",ink:"#1c2422"},
+"sunken-sun-tomb":{name:"沉日沙金",accent:"#8a4b12",accent2:"#b06a1e",deep:"#3d2008",parchment:"#f7ead0",parchment2:"#fdf3dc",parchment3:"#eed3a3",gold:"#c9ad6a",gold2:"#a8894a",goldlight:"#f0d9a0",ink:"#2a1c0e"},
+"hollowmere-manor":{name:"空湖紫灰",accent:"#4a2c4d",accent2:"#6b4066",deep:"#241226",parchment:"#f1e8dc",parchment2:"#faf2e4",parchment3:"#e2d2c4",gold:"#b09a72",gold2:"#8a7656",goldlight:"#e4d4b4",ink:"#241a24"},
+"skywhale-heist":{name:"雲鯨靛藍",accent:"#2c3a6b",accent2:"#42569c",deep:"#141c3a",parchment:"#eef0e2",parchment2:"#f8f6e8",parchment3:"#d9dec4",gold:"#c9ad6a",gold2:"#a8894a",goldlight:"#f0e2ae",ink:"#1a2033"},
+"frostfall-north":{name:"霜落冰藍",accent:"#1d4e6b",accent2:"#2e749c",deep:"#0d2a3d",parchment:"#edf2ea",parchment2:"#f7faf2",parchment3:"#d3e0d8",gold:"#a8b8a0",gold2:"#7d8f76",goldlight:"#dfead8",ink:"#16242c"},
+"verdant-temple":{name:"翠蔓叢林",accent:"#2c5a2a",accent2:"#3f7d3a",deep:"#142e12",parchment:"#f2eed6",parchment2:"#faf6e2",parchment3:"#e0dcb4",gold:"#c2a85e",gold2:"#9c8646",goldlight:"#ecdfa8",ink:"#1e2a18"},
+"clockwork-city":{name:"齒輪銅鏽",accent:"#6b3a1d",accent2:"#96522a",deep:"#2e1a0d",parchment:"#f5ead8",parchment2:"#fcf3e2",parchment3:"#e8d3b4",gold:"#c98a4a",gold2:"#a06a34",goldlight:"#f0d2a0",ink:"#2a1e12"},
+"fey-carnival":{name:"妖精嘉年華",accent:"#7a2a5e",accent2:"#a03a7d",deep:"#38122c",parchment:"#f7ecdc",parchment2:"#fdf4e6",parchment3:"#ecd8c8",gold:"#d4a85e",gold2:"#b08644",goldlight:"#f4dfae",ink:"#2c1826"}};
+function themeOf(sc){return (sc&&sc.theme)||SCENARIO_THEMES[sc&&sc.id]||SCENARIO_THEMES["mistbell-harbor"]}
+function applyTheme(scenarioId){
+  const t=SCENARIO_THEMES[scenarioId]||SCENARIO_THEMES["mistbell-harbor"];
+  const root=document.documentElement.style;
+  root.setProperty("--accent",t.accent);root.setProperty("--accent2",t.accent2);root.setProperty("--deep",t.deep);
+  root.setProperty("--burgundy",t.accent);root.setProperty("--red",t.accent2);root.setProperty("--red2",t.accent2);
+  root.setProperty("--parchment",t.parchment);root.setProperty("--parchment2",t.parchment2);root.setProperty("--parchment3",t.parchment3);
+  root.setProperty("--gold",t.gold);root.setProperty("--gold2",t.gold2);root.setProperty("--goldlight",t.goldlight);root.setProperty("--ink",t.ink);
+  document.body.dataset.scenario=scenarioId;
+  const meta=document.getElementById("themeColor");if(meta)meta.setAttribute("content",t.accent);
+}
+// 每劇本專屬原創 SVG 插圖（無外部圖片）
+function scenarioArt(id){
+  const t=SCENARIO_THEMES[id]||SCENARIO_THEMES["mistbell-harbor"];
+  const sky=`<rect width="400" height="180" fill="${t.parchment3}"/><circle cx="330" cy="42" r="24" fill="${t.goldlight}" opacity=".9"/>`;
+  const scenes={
+  "mistbell-harbor":`${sky}<path d="M0 128 Q60 112 120 128 T240 128 T400 128 V180 H0Z" fill="${t.accent}"/><path d="M0 144 Q70 132 140 144 T280 144 T400 144" stroke="${t.goldlight}" stroke-width="3" fill="none" opacity=".7"/><path d="M78 128 L96 40 h18 l8 88Z" fill="${t.deep}"/><rect x="92" y="28" width="26" height="18" fill="${t.gold}"/><path d="M118 37 L300 8 L300 66Z" fill="${t.goldlight}" opacity=".35"/><path d="M238 96 q22-18 44 0 l-6 26 h-32Z" fill="${t.accent2}"/><circle cx="260" cy="86" r="13" fill="none" stroke="${t.gold}" stroke-width="6"/><path d="M40 70 q30-14 60 0 M280 84 q34-14 68 0" stroke="#ffffff" stroke-width="9" fill="none" opacity=".45" stroke-linecap="round"/>`,
+  "sunken-sun-tomb":`${sky}<circle cx="200" cy="58" r="34" fill="${t.accent2}"/><circle cx="200" cy="58" r="46" fill="none" stroke="${t.gold}" stroke-width="4" stroke-dasharray="8 7"/><path d="M60 168 L200 62 L340 168Z" fill="${t.gold2}"/><path d="M200 62 L340 168 H200Z" fill="${t.accent}" opacity=".55"/><path d="M178 168 v-52 q22-18 44 0 v52Z" fill="${t.deep}"/><path d="M0 168 Q100 150 200 168 T400 168 V180 H0Z" fill="${t.parchment}"/><path d="M40 150 q20-12 40 0 M320 146 q22-12 44 0" stroke="${t.accent2}" stroke-width="3" fill="none"/>`,
+  "hollowmere-manor":`<rect width="400" height="180" fill="${t.deep}"/><circle cx="326" cy="44" r="26" fill="${t.goldlight}"/><circle cx="316" cy="38" r="24" fill="${t.deep}" opacity=".55"/><path d="M110 168 V84 l90-44 90 44 v84Z" fill="${t.accent}"/><path d="M92 88 L200 30 L308 88" stroke="${t.gold}" stroke-width="8" fill="none"/><g fill="${t.goldlight}"><rect x="140" y="104" width="22" height="30"/><rect x="189" y="96" width="22" height="38"/><rect x="238" y="104" width="22" height="30"/></g><path d="M0 168 Q200 152 400 168 V180 H0Z" fill="${t.accent2}"/><path d="M52 168 v-58 M52 122 l-18-16 M52 116 l20-20 M348 168 v-64 M348 118 l-20-18 M348 112 l18-22" stroke="${t.deep}" stroke-width="7" stroke-linecap="round"/>`,
+  "skywhale-heist":`${sky}<g fill="#ffffff" opacity=".75"><ellipse cx="70" cy="150" rx="72" ry="22"/><ellipse cx="330" cy="158" rx="84" ry="24"/><ellipse cx="200" cy="166" rx="96" ry="22"/></g><path d="M70 104 Q150 48 262 66 Q340 78 356 104 Q330 132 238 136 Q120 138 70 104Z" fill="${t.accent}"/><path d="M70 104 L28 78 L42 118Z" fill="${t.accent2}"/><circle cx="306" cy="96" r="6" fill="${t.goldlight}"/><path d="M150 66 l18-26 18 26 M212 62 l14-20 14 20" fill="${t.gold}"/><rect x="176" y="34" width="52" height="30" fill="${t.parchment2}" stroke="${t.gold2}"/><path d="M170 34 L202 16 L234 34Z" fill="${t.accent2}"/><circle cx="202" cy="49" r="7" fill="${t.gold}"/>`,
+  "frostfall-north":`<rect width="400" height="180" fill="${t.deep}"/><path d="M0 52 Q110 8 220 42 T400 26" stroke="#7fd4c1" stroke-width="16" fill="none" opacity=".5" stroke-linecap="round"/><path d="M0 76 Q130 34 250 64 T400 52" stroke="#a8c8e8" stroke-width="10" fill="none" opacity=".45" stroke-linecap="round"/><path d="M0 168 L96 76 L168 168Z M120 168 L238 58 L340 168Z" fill="${t.accent}"/><path d="M238 58 l-26 34 h52Z M96 76 l-18 24 h36Z" fill="#ffffff"/><path d="M0 168 Q200 150 400 168 V180 H0Z" fill="#eef4f2"/><rect x="176" y="126" width="52" height="38" fill="${t.deep}"/><path d="M168 128 L202 104 L236 128Z" fill="#ffffff"/><rect x="194" y="140" width="16" height="24" fill="${t.gold}"/><g fill="#ffffff"><circle cx="60" cy="40" r="3"/><circle cx="140" cy="26" r="2.5"/><circle cx="300" cy="88" r="3"/><circle cx="356" cy="120" r="2.5"/></g>`,
+  "verdant-temple":`${sky}<path d="M130 168 V92 h140 v76Z" fill="${t.gold2}"/><path d="M112 94 L200 44 L288 94Z" fill="${t.accent}"/><rect x="182" y="116" width="36" height="52" fill="${t.deep}"/><g stroke="${t.accent2}" stroke-width="7" fill="none" stroke-linecap="round"><path d="M130 168 Q110 110 146 84 M270 168 Q292 108 254 82 M200 44 Q186 84 210 108"/></g><g fill="${t.accent2}"><ellipse cx="118" cy="96" rx="18" ry="9" transform="rotate(-32 118 96)"/><ellipse cx="286" cy="92" rx="18" ry="9" transform="rotate(28 286 92)"/><ellipse cx="206" cy="70" rx="15" ry="8" transform="rotate(-18 206 70)"/></g><g stroke="${t.accent2}" stroke-width="3" opacity=".65"><path d="M52 30 l-8 22 M96 18 l-8 22 M320 24 l-8 22 M360 44 l-8 22"/></g><path d="M0 168 Q200 152 400 168 V180 H0Z" fill="${t.accent}"/>`,
+  "clockwork-city":`${sky}<rect x="176" y="44" width="48" height="124" fill="${t.accent}"/><path d="M168 46 L200 16 L232 46Z" fill="${t.deep}"/><circle cx="200" cy="78" r="24" fill="${t.parchment2}" stroke="${t.gold}" stroke-width="6"/><path d="M200 78 V62 M200 78 l12 8" stroke="${t.deep}" stroke-width="5" stroke-linecap="round"/><g fill="none" stroke="${t.gold2}" stroke-width="9"><circle cx="104" cy="122" r="34"/><circle cx="302" cy="112" r="42"/></g><g stroke="${t.gold2}" stroke-width="8"><path d="M104 80v18M104 146v18M62 122h18M128 122h18M302 60v20M302 144v20M250 112h20M334 112h20"/></g><circle cx="104" cy="122" r="9" fill="${t.accent2}"/><circle cx="302" cy="112" r="11" fill="${t.accent2}"/><path d="M0 168 H400 V180 H0Z" fill="${t.deep}"/>`,
+  "fey-carnival":`<rect width="400" height="180" fill="${t.deep}"/><circle cx="200" cy="96" r="58" fill="none" stroke="${t.gold}" stroke-width="6"/><g stroke="${t.goldlight}" stroke-width="3"><path d="M200 38v116M142 96h116M159 55l82 82M241 55l-82 82"/></g><g fill="${t.accent2}"><circle cx="200" cy="38" r="10"/><circle cx="258" cy="96" r="10"/><circle cx="200" cy="154" r="10"/><circle cx="142" cy="96" r="10"/></g><path d="M200 154 L168 180 M200 154 L232 180" stroke="${t.gold}" stroke-width="7"/><path d="M28 168 L74 104 L120 168Z M280 168 L326 104 L372 168Z" fill="${t.accent}"/><path d="M74 104 v-18 M326 104 v-18" stroke="${t.goldlight}" stroke-width="4"/><path d="M74 86 l24 7-24 7Z M326 86 l24 7-24 7Z" fill="${t.gold}"/><path d="M20 44 Q200 86 380 44" stroke="${t.goldlight}" stroke-width="3" fill="none"/><g fill="${t.gold}"><circle cx="80" cy="58" r="5"/><circle cx="150" cy="68" r="5"/><circle cx="250" cy="68" r="5"/><circle cx="320" cy="58" r="5"/></g>`};
+  return `<svg class="scenario-art" viewBox="0 0 400 180" role="img" aria-label="劇本專屬插圖">${scenes[id]||scenes["mistbell-harbor"]}</svg>`;
+}
 function renderScenarioGrid(){
-  $("scenarioGrid").innerHTML=state.scenarios.map(sc=>`<button type="button" class="scenario-card ${sc.id===state.scenarioId?"selected":""}" data-scenario="${sc.id}"><div class="sc-title">《${esc(sc.title)}》</div><div class="sc-meta">${esc(sc.genre)} · ${esc(sc.level)} · ${esc(sc.party)} · ${esc(sc.duration)}</div><div class="sc-desc">${esc(sc.playerHandout)}</div><div class="sc-meta">氛圍：${esc(sc.tone)}</div></button>`).join("");
-  $("scenarioGrid").querySelectorAll("[data-scenario]").forEach(b=>b.onclick=()=>{state.scenarioId=b.dataset.scenario;
+  $("scenarioGrid").innerHTML=state.scenarios.map(sc=>{const t=themeOf(sc);return `<button type="button" class="scenario-card ${sc.id===state.scenarioId?"selected":""}" data-scenario="${sc.id}" style="--sc-accent:${t.accent}">${scenarioArt(sc.id)}<span class="sc-theme">${esc(t.name)}主題</span><div class="sc-title">《${esc(sc.title)}》</div><div class="sc-meta">${esc(sc.genre)} · ${esc(sc.level)} · ${esc(sc.party)} · ${esc(sc.duration)}</div><div class="sc-desc">${esc(sc.playerHandout)}</div><div class="sc-meta">氛圍：${esc(sc.tone)}</div></button>`}).join("");
+  $("scenarioGrid").querySelectorAll("[data-scenario]").forEach(b=>{
+    const preview=()=>applyTheme(b.dataset.scenario);
+    b.onmouseenter=preview;b.onfocus=preview;
+    b.onmouseleave=()=>applyTheme(state.room?state.room.adventure.id:state.scenarioId);
+    b.onclick=()=>{state.scenarioId=b.dataset.scenario;
     const sc=state.scenarios.find(x=>x.id===state.scenarioId);
-    if(sc&&(!$("createName").value||SCENARIO_META.some(x=>x.title===$("createName").value)))$("createName").value=sc.title;
-    renderScenarioGrid();});
+    if(sc&&(!$("createName").value||state.scenarios.some(x=>x.title===$("createName").value)))$("createName").value=sc.title;
+    applyTheme(state.scenarioId);
+    renderScenarioGrid();};});
 }
 // 原創 SVG 角色形象圖庫：以種族特徵+職業徽記組合繪製，無外部圖片
 const PORTRAITS=[
@@ -854,7 +917,7 @@ function exitToEntry(message){
   ["table","characters","combat","adventure","rules","guide"].forEach(x=>$("tab-"+x).classList.add("hidden"));
   $("entry").classList.remove("hidden");
   document.querySelectorAll("main button, main input, main textarea, main select").forEach(el=>{el.disabled=false});
-  $("roomBar").textContent="貼連結給朋友就能加入，不需要帳號。";
+  $("roomBar").textContent="貼連結給朋友就能加入，不需要帳號。";applyTheme(state.scenarioId);
   if(message)err(message);
 }
 async function refresh(){
@@ -1019,6 +1082,7 @@ function renderTop5(r){
 
 function render(){
   const r=state.room;if(!r)return;
+  applyTheme(r.adventure&&r.adventure.id);
   $("entry").classList.add("hidden");$("tabs").classList.remove("hidden");
   if($("tab-table").classList.contains("hidden")&&![...document.querySelectorAll("main section")].some(s=>s.id.startsWith("tab-")&&!s.classList.contains("hidden")))$("tab-table").classList.remove("hidden");
   const link=location.origin+location.pathname+"?room="+r.code;
@@ -1131,13 +1195,15 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
   // 劇本
   $("advTitle").innerHTML=`<span class="chap">Adventure</span>《${esc(r.adventure.title)}》`;
   $("advMeta").innerHTML=`<span class="seal" aria-hidden="true">✦</span><span class="badge">${esc(r.adventure.genre||"")}</span><span class="badge">${esc(r.adventure.level||"")}</span><span class="badge">${esc(r.adventure.party||"")}</span><span class="badge">${esc(r.adventure.duration||"")}</span><span class="muted">${esc(r.adventure.tone||"")}</span>`;
+  $("advArt").innerHTML=scenarioArt(r.adventure.id);
   $("advHandout").textContent=r.adventure.playerHandout;
   const dmNote=x=>x.dm?`<p class="dm-note muted">DM 筆記：${esc(x.dm)}</p>`:"";
   $("advActs").innerHTML=r.adventure.acts.map(a=>`<h3>${esc(a.name)}</h3><p>${esc(a.player)}</p>${dmNote(a)}`).join("");
   const section=(title,arr)=>arr&&arr.length?`<div class="divider"><span>❦</span></div><h3>${title}</h3>`+arr.map(x=>`<p><b>${esc(x.name||"")}</b>${x.name?"：":""}${esc(x.player||"")}</p>${dmNote(x)}`).join(""):"";
   $("advExtra").innerHTML=section("登場人物",r.adventure.npcs)+section("重要地點",r.adventure.locations)+section("遭遇",r.adventure.encounters)+section("劇情鉤子",r.adventure.hooks);
   $("advSwitch").innerHTML=r.isHost?`<div class="divider"><span>✦</span></div><label>DM 切換劇本</label><div class="row"><select id="scenarioSwitch">${state.scenarios.map(sc=>`<option value="${sc.id}" ${sc.id===r.adventure.id?"selected":""}>《${esc(sc.title)}》· ${esc(sc.genre)}</option>`).join("")}</select><button class="small ghost" id="scenarioSwitchBtn">切換劇本</button></div><p class="muted">切換會立即同步給全團，DM 筆記仍只有房主看得到。</p>`:"";
-  if(r.isHost)$("scenarioSwitchBtn").onclick=()=>post("settings",{scenarioId:$("scenarioSwitch").value}).catch(()=>{});
+  if(r.isHost){$("scenarioSwitch").onchange=()=>applyTheme($("scenarioSwitch").value);
+  $("scenarioSwitchBtn").onclick=()=>post("settings",{scenarioId:$("scenarioSwitch").value}).catch(()=>applyTheme(r.adventure.id));}
   renderTop5(r);
   if(!closed)document.querySelectorAll("main section[id^='tab-'] button, main section[id^='tab-'] input, main section[id^='tab-'] textarea, main section[id^='tab-'] select").forEach(el=>{el.disabled=false});
   // 關閉後唯讀：停用所有變更操作，保留分頁、朗讀、handout 放大、匯出與房主生命週期按鈕
@@ -1169,6 +1235,23 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
     if(s&&s.code&&s.token&&(!code||code===s.code)){state.code=s.code;state.token=s.token;state.playerId=s.playerId;await refresh()}}catch(_){}
 })();
 
+
+// ---- PWA：service worker 註冊 + 安裝提示 ----
+let deferredInstallPrompt=null;
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));}
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;$("installBtn").classList.remove("hidden");});
+window.addEventListener("appinstalled",()=>{deferredInstallPrompt=null;$("installBtn").classList.add("hidden");$("installHint").textContent="已安裝骰塔編年史 App。";});
+(function(){
+  const isIos=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+  if(isIos&&!standalone){$("installBtn").classList.remove("hidden");$("installHint").textContent="iPhone 安裝：Safari 分享按鈕 →「加入主畫面」。";}
+  $("installBtn").onclick=async()=>{
+    if(deferredInstallPrompt){deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;$("installBtn").classList.add("hidden");}
+    else if(isIos)err("iPhone 請用 Safari 分享按鈕 →「加入主畫面」安裝。");
+    else err("瀏覽器尚未提供安裝提示；可用瀏覽器選單「安裝應用程式／加入主畫面」。");
+  };
+})();
+applyTheme(state.scenarioId);
 $("guideOpenEntry").onclick=()=>{
   const g=$("tab-guide"),open=g.classList.contains("hidden");
   g.classList.toggle("hidden",!open);
