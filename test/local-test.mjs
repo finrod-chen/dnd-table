@@ -1,5 +1,5 @@
 // 本地雙人模擬測試：直接呼叫 Worker fetch（in-memory fallback，不需 wrangler）
-import worker, { handleRoomOp, edgeSecMsGec, buildEdgeSsml, edgeVoice, EDGE_TTS_VOICES, proceduralSceneSvg, rollLootItems, imageConfigured, imageApiKey, isMartImageBase } from "../src/worker.js";
+import worker, { handleRoomOp, edgeSecMsGec, buildEdgeSsml, edgeVoice, EDGE_TTS_VOICES, proceduralSceneSvg, rollLootItems, imageConfigured, imageApiKey, isMartImageBase, sanitizeMp3Stream } from "../src/worker.js";
 
 let pass = 0, fail = 0;
 function check(name, cond, extra = "") {
@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v13", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v13"));
+check("service worker served v14", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v14"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -646,7 +646,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
   check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  check("SW 快取 v13", sw.includes("dicetower-shell-v13"));
+  check("SW 快取 v14", sw.includes("dicetower-shell-v14"));
 }
 
 // ---- 自動回合流程 turnFlow 狀態機 ----
@@ -982,7 +982,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("發言身分輪詢保留+頂欄不換行", html.includes("speakPrev") && html.includes(".room-slim{flex-wrap:nowrap"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v13 前後端一致", sw.includes("dicetower-shell-v13") && workerSrc.includes("dicetower-shell-v13") && !sw.includes("dicetower-shell-v8"));
+  check("SW v14 前後端一致", sw.includes("dicetower-shell-v14") && workerSrc.includes("dicetower-shell-v14") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1011,12 +1011,17 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("短句分段 120 字", html.includes("chunkSpeechText(text,120)"));
   check("iOS resume 保活", html.includes("voiceResumeTimer=setInterval") && html.includes("speechSynthesis.paused") && html.includes("speechSynthesis.resume()"));
   check("watchdog 防朗讀中假死", html.includes("voiceWatchdog=setTimeout") && html.includes("語音朗讀逾時已重置") && html.includes("clearVoiceTimers()"));
+  check("防爆音 Web Audio 管線 gain/compressor", html.includes("const TTS_GAIN=0.85") && html.includes("createDynamicsCompressor") && html.includes("comp.ratio.value=12") && html.includes("decodeAudioData"));
+  check("防爆音 fade in/out + 淡出停止", html.includes("TTS_FADE_IN=0.04") && html.includes("TTS_FADE_OUT=0.05") && html.includes("exponentialRampToValueAtTime(0.0001,t+TTS_STOP_FADE)") && html.includes("function stopCurrentAudio()"));
+  check("伺服器音訊不再全音量 HTMLAudio 硬播", !html.includes("currentAudio=new Audio(currentAudioUrl)") && html.includes("a.volume=TTS_GAIN") && html.includes("revokeAudioUrlLater"));
+  check("自動朗讀佇列序列化不重疊", html.includes("autoSpeakQueue") && html.includes("processAutoSpeakQueue") && html.includes("{fromQueue:true}") && !html.includes("speakMessage(fresh[fresh.length-1])"));
+  check("預抓下一段避免段間硬切", html.includes("fetchServerAudio(chunks[i+1],seq)"));
   check("onend/onerror 清狀態", html.includes("u.onend=()=>settle(resolve)") && html.includes("u.onerror=") && html.includes("if(seq===speakSeq)setSpeaking(null)"));
   check("無聲音誠實提示", html.includes("尚未載入瀏覽器聲音清單") && html.includes("若沒聽到聲音，請確認不是靜音模式"));
   check("手動朗讀走 speakText", html.includes("await speakText(m.text,m.id)") && html.includes('data-speak='));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v13 前後端一致", sw.includes("dicetower-shell-v13") && workerSrc.includes("dicetower-shell-v13") && !sw.includes("dicetower-shell-v8"));
+  check("SW v14 前後端一致", sw.includes("dicetower-shell-v14") && workerSrc.includes("dicetower-shell-v14") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1098,6 +1103,18 @@ check("edge 聲音白名單外退回設定", edgeVoice({ TTS_VOICE_ID: "zh-TW-Hs
 const envEdge = { ...env, TTS_PROVIDER: "edge-tts" };
 r = await call(envEdge, "GET", "/api/config");
 check("config edge-tts 免金鑰已設定 + 聲音預設", r.data.ttsProvider === "edge-tts" && r.data.ttsConfigured === true && r.data.ttsVoices.length === 4 && r.data.ttsVoices[0].id === "zh-TW-YunJheNeural");
+{
+  const frame = () => { const f = new Uint8Array(417); f.set([0xff, 0xfb, 0x90, 0x00]); return f; };
+  const xing = frame(); xing.set(new TextEncoder().encode("Xing"), 36);
+  const id3 = new Uint8Array([0x49,0x44,0x33,4,0,0,0,0,0,5,1,2,3,4,5]);
+  const junk = new Uint8Array([9,9,9]);
+  const truncated = frame().subarray(0, 100);
+  const dirty = new Uint8Array([...id3, ...frame(), ...junk, ...xing, ...frame(), ...truncated]);
+  const clean = sanitizeMp3Stream(dirty);
+  check("sanitizeMp3Stream 去 ID3/雜訊/重複 Xing/截斷尾", clean.length === 834 && clean[0] === 0xff && clean[417] === 0xff, String(clean.length));
+  check("sanitizeMp3Stream 無效輸入回空", sanitizeMp3Stream(new Uint8Array([1,2,3])).length === 0);
+  check("edge SSML 音量 -10% 防削波", buildEdgeSsml("x", "v", 1).includes("volume='-10%'"));
+}
 function mockEdgeWs({ failFirst = false } = {}) {
   let calls = 0; const sent = [];
   globalThis.fetch = async (url, opts) => {
@@ -1114,7 +1131,7 @@ function mockEdgeWs({ failFirst = false } = {}) {
         setTimeout(() => {
           if (failFirst && calls === 1) { listeners.close && listeners.close(); return; }
           const head = new TextEncoder().encode("X-RequestId:x\r\nContent-Type:audio/mpeg\r\nPath:audio");
-          const audio = new Uint8Array([0xff, 0xfb, 7, 8, 9]);
+          const audio = new Uint8Array(417); audio.set([0xff, 0xfb, 0x90, 0x00]);
           const frame = new Uint8Array(2 + head.length + 2 + audio.length);
           frame[0] = head.length >> 8; frame[1] = head.length & 0xff;
           frame.set(head, 2); frame.set(audio, 2 + head.length + 2);
@@ -1130,7 +1147,7 @@ function mockEdgeWs({ failFirst = false } = {}) {
 }
 let edgeMock = mockEdgeWs();
 raw = await callRaw(envEdge, "POST", "/api/tts", { code, token: hostToken, text: "夜幕降臨霧汐港。", voice: "zh-TW-HsiaoChenNeural", rate: 1 });
-check("edge-tts 合成回 mp3 bytes", raw.status === 200 && raw.buf.byteLength === 5 && (raw.headers.get("content-type") || "").includes("audio/mpeg"));
+check("edge-tts 合成回 mp3 bytes", raw.status === 200 && raw.buf.byteLength === 417 && raw.headers.get("content-length") === "417" && (raw.headers.get("content-type") || "").includes("audio/mpeg"));
 check("edge-tts SSML 用指定女聲", edgeMock.sent.some((m) => m.includes("zh-TW-HsiaoChenNeural")));
 globalThis.fetch = realFetch;
 // 雲哲失敗自動備援雲希男聲

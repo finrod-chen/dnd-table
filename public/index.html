@@ -1148,6 +1148,12 @@ function updatePortraitPreview(){
 const voicePrefs=(()=>{try{return{auto:false,voiceURI:"",rate:1,pitch:1,...JSON.parse(localStorage.getItem("dnd-voice-prefs")||"{}")}}catch(_){return{auto:false,voiceURI:"",rate:1,pitch:1}}})();
 function saveVoicePrefs(){try{localStorage.setItem("dnd-voice-prefs",JSON.stringify(voicePrefs))}catch(_){}}
 let currentAudio=null,currentAudioUrl=null,speakSeq=0;
+// 防爆音管線：伺服器 MP3 先 decode，再經 fade + compressor/limiter + 0.85 gain 播放；
+// 不再用全音量 HTMLAudio 硬切，避免 iOS 上開頭/結尾/切換時爆音與削波。
+const TTS_GAIN=0.85,TTS_FADE_IN=0.04,TTS_FADE_OUT=0.05,TTS_STOP_FADE=0.025;
+let audioCtx=null,audioMaster=null,currentSource=null,currentSourceGain=null;
+let autoSpeakQueue=[],autoSpeakRunning=false;
+const pendingAudioUrls=new Set();
 let voiceUnlocked=false,voiceResumeTimer=null,voiceWatchdog=null;
 const liveUtterances=new Set(); // iOS Safari: utterance 無參照可能被 GC，onend 永遠不觸發
 function voiceStatus(t){const el=$("voiceStatus");if(el)el.innerHTML=t||""}
@@ -1212,13 +1218,64 @@ function clearVoiceTimers(){
   if(voiceResumeTimer){clearInterval(voiceResumeTimer);voiceResumeTimer=null}
   if(voiceWatchdog){clearTimeout(voiceWatchdog);voiceWatchdog=null}
 }
+function ensureAudioPipeline(){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return null;
+  if(!audioCtx){
+    audioCtx=new AC();
+    const comp=audioCtx.createDynamicsCompressor();
+    comp.threshold.value=-18;comp.knee.value=24;comp.ratio.value=12;
+    comp.attack.value=0.003;comp.release.value=0.25;
+    audioMaster=audioCtx.createGain();audioMaster.gain.value=TTS_GAIN;
+    comp.connect(audioMaster);audioMaster.connect(audioCtx.destination);
+    audioCtx._ttsInput=comp;
+  }
+  if(audioCtx.state==="suspended")audioCtx.resume().catch(()=>{});
+  return audioCtx;
+}
+function primeAudioPipeline(){
+  const ctx=ensureAudioPipeline();if(!ctx)return false;
+  try{
+    // 使用者手勢當下以極短靜音 buffer 解鎖 Web Audio（iOS PWA）
+    const src=ctx.createBufferSource();src.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
+    const g=ctx.createGain();g.gain.value=0;src.connect(g);g.connect(ctx._ttsInput);src.start();
+    return true;
+  }catch(_){return false}
+}
+function revokeAudioUrlLater(url){
+  if(!url)return;
+  pendingAudioUrls.add(url);
+  setTimeout(()=>{pendingAudioUrls.delete(url);try{URL.revokeObjectURL(url)}catch(_){}},1000);
+}
+function stopCurrentAudio(){
+  if(currentSource&&audioCtx){
+    const src=currentSource,g=currentSourceGain,t=audioCtx.currentTime;
+    currentSource=null;currentSourceGain=null;
+    try{
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(Math.max(g.gain.value,0.0001),t);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+TTS_STOP_FADE);
+      src.stop(t+TTS_STOP_FADE+0.01);
+    }catch(_){try{src.stop()}catch(__){}}
+    setTimeout(()=>{try{src.disconnect();g.disconnect()}catch(_){}},120);
+  }
+  if(currentAudio){
+    const a=currentAudio;currentAudio=null;
+    // HTMLAudio fallback 也先快速淡出再 pause，避免硬切爆音
+    const startVol=a.volume,t0=performance.now();
+    const fade=()=>{const k=Math.min(1,(performance.now()-t0)/(TTS_STOP_FADE*1000));a.volume=startVol*(1-k);
+      if(k<1&&!a.paused)requestAnimationFrame(fade);else{a.pause();a.removeAttribute("src");a.load&&a.load()}};
+    requestAnimationFrame(fade);
+  }
+  if(currentAudioUrl){revokeAudioUrlLater(currentAudioUrl);currentAudioUrl=null}
+}
 function stopSpeaking(){
   speakSeq++;
+  autoSpeakQueue.length=0;
   clearVoiceTimers();
   liveUtterances.clear();
   if("speechSynthesis" in window)speechSynthesis.cancel();
-  if(currentAudio){currentAudio.pause();currentAudio.src="";currentAudio=null}
-  if(currentAudioUrl){URL.revokeObjectURL(currentAudioUrl);currentAudioUrl=null}
+  stopCurrentAudio();
   setSpeaking(null);
 }
 function makeUtterance(text){
@@ -1232,6 +1289,7 @@ function makeUtterance(text){
 }
 // iOS PWA 必須在使用者手勢當下以「有內容」的 utterance 解鎖；空字串/volume=0 會被忽略
 function unlockVoice(){
+  primeAudioPipeline();
   if(!("speechSynthesis" in window))return Promise.resolve(false);
   return waitForVoices().then(()=>{
     const u=makeUtterance("語音已開啟");
@@ -1281,29 +1339,101 @@ async function speakBrowser(text,seq){
     if(voiceWatchdog){clearTimeout(voiceWatchdog);voiceWatchdog=null}
   }
 }
+function audioTrimRange(buffer){
+  // 去掉 MP3 開頭/結尾近靜音（encoder delay）但保留 15ms 邊距，配合 fade 避免起音爆裂
+  const threshold=0.003,pad=Math.floor(buffer.sampleRate*0.015);
+  let first=buffer.length,last=0;
+  for(let ch=0;ch<buffer.numberOfChannels;ch++){
+    const d=buffer.getChannelData(ch);
+    for(let i=0;i<d.length;i++)if(Math.abs(d[i])>threshold){if(i<first)first=i;break}
+    for(let i=d.length-1;i>=0;i--)if(Math.abs(d[i])>threshold){if(i>last)last=i;break}
+  }
+  if(first>=buffer.length||last<=first)return{offset:0,duration:buffer.duration};
+  const start=Math.max(0,first-pad),end=Math.min(buffer.length,last+pad);
+  return{offset:start/buffer.sampleRate,duration:(end-start)/buffer.sampleRate};
+}
+function playDecodedAudio(buffer,seq){
+  const ctx=ensureAudioPipeline();
+  if(!ctx)return Promise.reject(new Error("此瀏覽器不支援 Web Audio"));
+  return ctx.resume().catch(()=>{}).then(()=>new Promise((resolve,reject)=>{
+    if(seq!==speakSeq)return resolve();
+    stopCurrentAudio();
+    const {offset,duration}=audioTrimRange(buffer);
+    const src=ctx.createBufferSource();src.buffer=buffer;
+    const g=ctx.createGain();
+    const t=ctx.currentTime+0.02;
+    const fadeIn=Math.min(TTS_FADE_IN,duration/3),fadeOut=Math.min(TTS_FADE_OUT,duration/3);
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(1,t+fadeIn);
+    g.gain.setValueAtTime(1,Math.max(t+fadeIn,t+duration-fadeOut));
+    g.gain.exponentialRampToValueAtTime(0.0001,t+duration);
+    src.connect(g);g.connect(ctx._ttsInput);
+    currentSource=src;currentSourceGain=g;
+    let settled=false;
+    const finish=fn=>{if(settled)return;settled=true;
+      if(currentSource===src){currentSource=null;currentSourceGain=null}
+      try{src.disconnect();g.disconnect()}catch(_){}
+      fn()};
+    src.onended=()=>finish(resolve);
+    try{src.start(t,offset,duration)}catch(e){finish(()=>reject(e))}
+  }));
+}
+function playAudioBlobFallback(blob,seq){
+  // decodeAudioData 不支援的格式才退回 HTMLAudio：音量 0.85、結束後延遲 revoke
+  return new Promise((resolve,reject)=>{
+    if(seq!==speakSeq)return resolve();
+    stopCurrentAudio();
+    const url=URL.createObjectURL(blob);currentAudioUrl=url;
+    const a=new Audio(url);a.volume=TTS_GAIN;a.preload="auto";currentAudio=a;
+    let settled=false;
+    const finish=fn=>{if(settled)return;settled=true;
+      if(currentAudio===a)currentAudio=null;
+      if(currentAudioUrl===url)currentAudioUrl=null;
+      revokeAudioUrlLater(url);fn()};
+    a.onended=()=>finish(resolve);
+    a.onerror=()=>finish(()=>reject(new Error("音訊播放失敗")));
+    a.play().catch(e=>finish(()=>reject(e)));
+  });
+}
+async function fetchServerAudio(chunk,seq){
+  const res=await fetch("/api/tts",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json","x-player-token":state.token||""},
+    body:JSON.stringify({code:state.code,token:state.token,text:chunk,voice:voicePrefs.edgeVoice,rate:voicePrefs.rate})});
+  if(!res.ok){
+    const d=await res.json().catch(()=>({}));
+    throw new Error(d.error||("伺服器語音失敗 "+res.status));
+  }
+  const buf=await res.arrayBuffer();
+  if(seq!==speakSeq)return null;
+  const ctx=ensureAudioPipeline();
+  if(ctx){
+    try{return{buffer:await ctx.decodeAudioData(buf.slice(0))}}
+    catch(_){/* 格式無法 decode 時退回 HTMLAudio */}
+  }
+  return{blob:new Blob([buf],{type:res.headers.get("content-type")||"audio/mpeg"})};
+}
 async function speakServer(text,seq){
+  ensureAudioPipeline();
   const chunks=chunkSpeechText(text,700);
-  for(const chunk of chunks){
+  // 預抓下一段（fetch+decode 與目前播放重疊），段與段之間不留硬切空隙
+  let next=chunks.length?fetchServerAudio(chunks[0],seq):null;
+  for(let i=0;i<chunks.length;i++){
     if(seq!==speakSeq)return;
-    const res=await fetch("/api/tts",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json","x-player-token":state.token||""},
-      body:JSON.stringify({code:state.code,token:state.token,text:chunk,voice:voicePrefs.edgeVoice,rate:voicePrefs.rate})});
-    if(!res.ok){
-      const d=await res.json().catch(()=>({}));
-      throw new Error(d.error||("伺服器語音失敗 "+res.status));
-    }
-    const blob=await res.blob();
-    if(seq!==speakSeq)return;
-    await new Promise((resolve,reject)=>{
-      currentAudioUrl=URL.createObjectURL(blob);
-      currentAudio=new Audio(currentAudioUrl);
-      currentAudio.onended=()=>{URL.revokeObjectURL(currentAudioUrl);currentAudioUrl=null;currentAudio=null;resolve()};
-      currentAudio.onerror=()=>reject(new Error("音訊播放失敗"));
-      currentAudio.play().catch(reject);
-    });
+    const audio=await next;
+    next=i+1<chunks.length?fetchServerAudio(chunks[i+1],seq):null;
+    if(next)next.catch(()=>{}); // 預抓失敗在下一輪 await 時處理，避免 unhandled rejection
+    if(seq!==speakSeq||!audio)return;
+    if(audio.buffer)await playDecodedAudio(audio.buffer,seq);
+    else await playAudioBlobFallback(audio.blob,seq);
   }
 }
-async function speakText(text,id){
-  stopSpeaking();
+async function speakText(text,id,opts={}){
+  primeAudioPipeline();
+  if(opts.fromQueue){
+    // 佇列播放不清空佇列；只淡出上一段，確保同一時間只有一個聲音
+    clearVoiceTimers();liveUtterances.clear();
+    if("speechSynthesis" in window)speechSynthesis.cancel();
+    stopCurrentAudio();
+  }else stopSpeaking();
   const seq=++speakSeq;
   const clean=cleanSpeechText(text);
   if(!clean)return;
@@ -1331,6 +1461,19 @@ async function speakMessage(m){
   if(state.speakingId===m.id){stopSpeaking();return}
   await speakText(m.text,m.id);
 }
+async function processAutoSpeakQueue(){
+  if(autoSpeakRunning)return;
+  autoSpeakRunning=true;
+  try{
+    while(voicePrefs.auto&&autoSpeakQueue.length){
+      // 手動朗讀進行中先等它播完，自動佇列不打斷、不重疊
+      while(state.speakingId&&voicePrefs.auto&&autoSpeakQueue.length)await new Promise(r=>setTimeout(r,300));
+      if(!voicePrefs.auto||!autoSpeakQueue.length)break;
+      const m=autoSpeakQueue.shift();
+      await speakText(m.text,m.id,{fromQueue:true});
+    }
+  }finally{autoSpeakRunning=false}
+}
 function maybeAutoSpeak(messages){
   const ai=(messages||[]).filter(m=>m.kind==="ai");
   if(!state.aiSeenInitialized){
@@ -1340,8 +1483,13 @@ function maybeAutoSpeak(messages){
   }
   const fresh=ai.filter(m=>!state.seenAiIds.has(m.id));
   fresh.forEach(m=>state.seenAiIds.add(m.id));
-  // 只在使用者親自開啟自動朗讀後才播（符合瀏覽器 autoplay 政策），且不打斷正在朗讀的訊息
-  if(voicePrefs.auto&&fresh.length&&!state.speakingId)speakMessage(fresh[fresh.length-1]);
+  // 只在使用者親自開啟自動朗讀後才播（符合瀏覽器 autoplay 政策）；
+  // 新訊息進佇列逐則序列化播放，不重疊、不互相打斷（手動朗讀/停止會清空佇列）
+  if(voicePrefs.auto&&fresh.length){
+    for(const m of fresh)if(!autoSpeakQueue.some(q=>q.id===m.id))autoSpeakQueue.push(m);
+    if(autoSpeakQueue.length>5)autoSpeakQueue.splice(0,autoSpeakQueue.length-5);
+    processAutoSpeakQueue();
+  }
 }
 function populateEdgeVoices(){
   const row=$("edgeVoiceRow"),sel=$("edgeVoiceSelect");if(!row||!sel)return;

@@ -55,7 +55,7 @@ AI 未設定時，站內 AI 按鈕會誠實顯示「AI 尚未設定」，其他�
 ## AI 語音朗讀（AI DM 能說話）
 
 - **瀏覽器語音（預設，免設定）**：AI DM 與 AI 隊友的訊息旁有「♪ 朗讀」按鈕，用玩家瀏覽器的 speechSynthesis 朗讀，優先挑繁體中文聲音；每位玩家可在「設定」分頁語音區按「♪ 測試聲音」確認有聲音，再開啟「新的 AI 訊息自動朗讀」，並選聲音、語速、音調，設定只存在自己裝置（localStorage）。自動朗讀需玩家親手開啟一次以解鎖 iOS 語音（有聲 utterance 解鎖、短句分段、resume 保活與 watchdog 防假死），不會一進房就亂唸歷史訊息。
-- **edge-tts（免金鑰男聲旁白，推薦）**：Dashboard 只需設 `TTS_PROVIDER=edge-tts`，不需任何金鑰。Worker 以 WebSocket 連 Microsoft Edge 朗讀端點合成，預設男聲 `zh-TW-YunJheNeural`（雲哲），玩家可在「設定」分頁選男聲雲哲／男聲雲希／女聲曉臻／女聲曉雨。注意：這是非官方端點，微軟可能改版或封鎖，失敗時前端自動退回瀏覽器語音；2026-12-25 實測雲哲聲音服務端異常，程式會自動備援男聲雲希（`zh-CN-YunxiNeural`）。
+- **edge-tts（免金鑰男聲旁白，推薦）**：Dashboard 只需設 `TTS_PROVIDER=edge-tts`，不需任何金鑰。Worker 以 WebSocket 連 Microsoft Edge 朗讀端點合成，預設男聲 `zh-TW-YunJheNeural`（雲哲），玩家可在「設定」分頁選男聲雲哲／男聲雲希／女聲曉臻／女聲曉雨。注意：這是非官方端點，微軟可能改版或封鎖，失敗時前端自動退回瀏覽器語音。播放端走 Web Audio 防爆音管線（decode 後 fade in/out、compressor/limiter、0.85 gain，自動朗讀佇列序列化不重疊），伺服器只回傳清理過的單一 MP3 串流（去 ID3/重複 Xing header/截斷尾 frame）；2026-12-25 實測雲哲聲音服務端異常，程式會自動備援男聲雲希（`zh-CN-YunxiNeural`）。
 - **伺服器 TTS（選配高品質）**：把 `TTS_PROVIDER` 設為 `fish-audio`（POST `https://api.fish.audio/v1/tts`，Bearer `TTS_API_KEY`，`model` header，`reference_id=TTS_VOICE_ID`）或 `openai-compatible`（POST `{TTS_BASE_URL}/audio/speech`），並填 `TTS_API_KEY` secret。前端會優先用伺服器語音，失敗或未設定時誠實提示並退回瀏覽器語音。
 - `POST /api/tts` 需要房間代碼與玩家 token（未加入者不能用），單次文字上限 1000 字（前端自動分段），每房每小時上限 60 次防濫用。
 

@@ -321,7 +321,7 @@ export const MANIFEST = {
   ],
 };
 export const SERVICE_WORKER = `
-const CACHE = "dicetower-shell-v13";
+const CACHE = "dicetower-shell-v14";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/icon-maskable.svg", "/offline.html"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -1532,7 +1532,7 @@ export function buildEdgeSsml(text, voice, rate = 1) {
   const escXml = String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const pct = Math.max(-50, Math.min(100, Math.round(((+rate || 1) - 1) * 100)));
   const rateStr = `${pct >= 0 ? "+" : ""}${pct}%`;
-  return `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='${voice}'><prosody pitch='+0Hz' rate='${rateStr}' volume='+0%'>${escXml}</prosody></voice></speak>`;
+  return `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='${voice}'><prosody pitch='+0Hz' rate='${rateStr}' volume='-10%'>${escXml}</prosody></voice></speak>`;
 }
 function edgeDateString() {
   const d = new Date();
@@ -1540,6 +1540,59 @@ function edgeDateString() {
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const p = (n) => String(n).padStart(2, "0");
   return `${days[d.getUTCDay()]} ${months[d.getUTCMonth()]} ${p(d.getUTCDate())} ${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} GMT+0000 (Coordinated Universal Time)`;
+}
+// edge-tts 以多個 WebSocket binary frame 回傳同一條 MP3 串流；直接拼接若混入
+// ID3、重複 Xing/Info header 或截斷尾 frame，iOS 解碼時容易爆音/跳針。
+// 這裡只保留完整 MPEG audio frame，丟棄標籤、雜訊與不完整尾段，確保單一乾淨串流。
+const _MP3_BITRATES = {
+  v1: { 1: [0,32,64,96,128,160,192,224,256,288,320,352,384,416,448], 2: [0,32,48,56,64,80,96,112,128,160,192,224,256,320,384], 3: [0,32,40,48,56,64,80,96,112,128,160,192,224,256,320] },
+  v2: { 1: [0,32,48,56,64,80,96,112,128,144,160,176,192,224,256], 2: [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160], 3: [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160] },
+};
+function mp3FrameLength(bytes, off) {
+  if (off + 4 > bytes.length) return 0;
+  const h = (bytes[off] << 24) | (bytes[off + 1] << 16) | (bytes[off + 2] << 8) | bytes[off + 3];
+  if (((h >>> 21) & 0x7ff) !== 0x7ff) return 0;
+  const versionBits = (h >>> 19) & 3; // 3=MPEG1, 2=MPEG2, 0=MPEG2.5, 1=reserved
+  const layerBits = (h >>> 17) & 3;   // 3=I, 2=II, 1=III, 0=reserved
+  const bitrateIdx = (h >>> 12) & 15;
+  const sampleIdx = (h >>> 10) & 3;
+  const padding = (h >>> 9) & 1;
+  if (versionBits === 1 || layerBits === 0 || bitrateIdx === 0 || bitrateIdx === 15 || sampleIdx === 3) return 0;
+  const layer = 4 - layerBits;
+  const table = _MP3_BITRATES[versionBits === 3 ? "v1" : "v2"][layer];
+  const bitrate = table[bitrateIdx] * 1000;
+  const sampleRate = [44100, 48000, 32000][sampleIdx] / (versionBits === 3 ? 1 : versionBits === 2 ? 2 : 4);
+  if (!bitrate || !sampleRate) return 0;
+  if (layer === 1) return Math.floor(12 * bitrate / sampleRate + padding) * 4;
+  const coef = layer === 3 && versionBits !== 3 ? 72 : 144;
+  return Math.floor(coef * bitrate / sampleRate) + padding;
+}
+export function sanitizeMp3Stream(input) {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const frames = [];
+  let total = 0, off = 0;
+  while (off + 4 <= bytes.length) {
+    // 跳過 ID3v2 標籤（含 footer）
+    if (bytes[off] === 0x49 && bytes[off + 1] === 0x44 && bytes[off + 2] === 0x33 && off + 10 <= bytes.length) {
+      const size = ((bytes[off + 6] & 0x7f) << 21) | ((bytes[off + 7] & 0x7f) << 14) | ((bytes[off + 8] & 0x7f) << 7) | (bytes[off + 9] & 0x7f);
+      off += 10 + size + ((bytes[off + 5] & 0x10) ? 10 : 0);
+      continue;
+    }
+    const len = mp3FrameLength(bytes, off);
+    if (!len || len < 4) { off++; continue; }
+    if (off + len > bytes.length) break; // 截斷尾 frame 直接丟棄，避免爆音
+    const frame = bytes.subarray(off, off + len);
+    // 拼接多段 MP3 時後段常帶 Xing/Info/VBRI header frame，保留會讓解碼器重置
+    if (frames.length) {
+      const head = new TextDecoder("latin1").decode(frame.subarray(0, Math.min(frame.length, 96)));
+      if (head.includes("Xing") || head.includes("Info") || head.includes("VBRI")) { off += len; continue; }
+    }
+    frames.push(frame); total += len; off += len;
+  }
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const f of frames) { out.set(f, pos); pos += f.length; }
+  return out;
 }
 async function callEdgeTtsOnce(text, voice, rate) {
   const connId = crypto.randomUUID().replace(/-/g, "");
@@ -1590,9 +1643,11 @@ async function callEdgeTtsOnce(text, voice, rate) {
     try { ws.close(); } catch (_) { /* 已關閉 */ }
   }
   if (!total) throw new Error("edge-tts 沒有回傳音訊");
-  const out = new Uint8Array(total);
+  const joined = new Uint8Array(total);
   let off = 0;
-  for (const c of chunks) { out.set(c, off); off += c.length; }
+  for (const c of chunks) { joined.set(c, off); off += c.length; }
+  const out = sanitizeMp3Stream(joined);
+  if (!out.length) throw new Error("edge-tts 回傳的音訊不是有效的 MP3 串流");
   return out;
 }
 async function callEdgeTts(env, text, requestedVoice, rate) {
@@ -1609,16 +1664,17 @@ async function callEdgeTts(env, text, requestedVoice, rate) {
 async function callTTS(env, text, opts = {}) {
   if (ttsProvider(env) === "edge-tts") {
     const buf = await callEdgeTts(env, text, opts.voice, opts.rate);
-    return new Response(buf, { status: 200, headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } });
+    return new Response(buf, { status: 200, headers: { "content-type": "audio/mpeg", "content-length": String(buf.byteLength), "cache-control": "no-store" } });
   }
   const { url, init, contentType } = buildTtsRequest(env, text);
   const res = await fetch(url, init);
   if (!res.ok) throw new Error(`TTS 服務回應 ${res.status}`);
   const buf = await res.arrayBuffer();
   if (!buf.byteLength) throw new Error("TTS 服務沒有回傳音訊");
+  const upstreamType = res.headers.get("content-type") || "";
   return new Response(buf, {
     status: 200,
-    headers: { "content-type": res.headers.get("content-type") || contentType, "cache-control": "no-store" },
+    headers: { "content-type": upstreamType.startsWith("audio/") ? upstreamType : contentType, "content-length": String(buf.byteLength), "cache-control": "no-store" },
   });
 }
 
