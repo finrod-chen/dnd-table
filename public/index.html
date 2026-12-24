@@ -845,7 +845,7 @@ nav.tabs button{min-width:0}
 
     <div class="card" id="guide-features"><h2><span class="chap">Scene · NPC · Loot</span>場景圖、NPC 對話與戰利品</h2>
       <ol>
-        <li><b>生成場景圖／戰棋地圖：</b>DM 在「設定」分頁「DM 內容管理」填場景描述（可留空依最近紀錄），按「✦ 生成場景圖」展示給全團，或「✦ 生成戰棋地圖並套用」直接換地圖底圖。站長設定圖片 API（<code>IMAGE_PROVIDER=openai-compatible</code>、<code>IMAGE_BASE_URL</code>、<code>IMAGE_MODEL</code>、<code>IMAGE_API_KEY</code>）後為 AI 生成；未設定或失敗時自動改用依劇本主題的程序生成圖，圖上與說明都會誠實標示「非 AI 生成」。每房每小時上限 10 次。</li>
+        <li><b>生成場景圖／戰棋地圖：</b>DM 在「設定」分頁「DM 內容管理」填場景描述（可留空依最近紀錄），按「✦ 生成場景圖」展示給全團，或「✦ 生成戰棋地圖並套用」直接換地圖底圖。站長在 Cloudflare Dashboard 設定 <code>IMAGE_PROVIDER=openai-compatible</code>、<code>IMAGE_BASE_URL=https://api.martllm.com/v1</code>、<code>IMAGE_MODEL=google/nano-banana-3</code> 後為 AI 文字生圖；MartLLM 會沿用既有 <code>AI_API_KEY</code>，不需另外複製 <code>IMAGE_API_KEY</code>。<code>google/nano-banana-3-edit</code> 是圖生圖模型，必須房間已有目前場景／地圖原圖，否則誠實改用程序生成圖。未設定或失敗時自動改用依劇本主題的程序生成圖，圖上與說明都會誠實標示「非 AI 生成」。每房每小時上限 10 次。</li>
         <li><b>AI DM 自動場景圖：</b>房主在「設定」開啟後，每次 AI DM 推進自動配一張場景圖；預設關閉省成本。</li>
         <li><b>NPC 對話：</b>桌面側欄「NPC 對話」點一位 NPC（劇本人物與 NPC 庫，含肖像），以角色身分打字送出；AI 會依性格與對話記憶回覆，好感度（−5 到 +5）隨言行增減，台詞可按「♪ 朗讀」，也可勾選同步貼到冒險紀錄。AI 未設定時 DM 可按「DM 以 NPC 回覆」手動扮演，並可手動調整好感。</li>
         <li><b>戰利品：</b>戰鬥勝利自動依敵人 CR 擲戰利品進隊伍池（金幣、藥水、裝備、稀有奇物）；DM 也可在桌面／角色頁手動擲或發放。玩家按「領取」進自己背包／金幣，稀有物品會計入成就。</li>
@@ -2037,7 +2037,7 @@ function renderTop5(r){
     const createHo=revealed=>post("handouts",{action:"create",title:$("hoTitle").value,imageUrl:$("hoUrl").value.trim()||undefined,caption:$("hoCaption").value,revealed}).catch(()=>{});
     $("hoReveal").onclick=()=>createHo(true);$("hoDraft").onclick=()=>createHo(false);
     $("handoutHost").insertAdjacentHTML("beforeend",`<h3>✦ 生成場景圖／戰棋地圖</h3>
-      <p class="muted">${state.imageConfigured?"圖片 API 已設定，將以 AI 生成。":"圖片 API 未設定（IMAGE_PROVIDER=openai-compatible + IMAGE_BASE_URL/IMAGE_MODEL/IMAGE_API_KEY），將使用程序生成圖並誠實標示。"}</p>
+      <p class="muted">${state.imageConfigured?"圖片 API 已設定，將以 AI 生成。MartLLM 建議 IMAGE_MODEL=google/nano-banana-3；-edit 模型需有目前場景／地圖原圖。":"圖片 API 未設定。MartLLM 只需在 Dashboard 設 IMAGE_PROVIDER=openai-compatible、IMAGE_BASE_URL=https://api.martllm.com/v1、IMAGE_MODEL=google/nano-banana-3（沿用 AI_API_KEY）；未設定時使用程序生成圖並誠實標示。"}</p>
       <label>場景描述（可留空，依最近紀錄）</label><textarea id="scenePrompt" maxlength="600" placeholder="例如：霧中的碼頭，燈塔光往海裡照"></textarea>
       <div class="row"><button class="small" id="sceneGen" ${state.sceneBusy?"disabled":""}>${state.sceneBusy?"生成中…":"✦ 生成場景圖"}</button>
       <button class="small ghost" id="mapGen" ${state.sceneBusy?"disabled":""}>✦ 生成戰棋地圖並套用</button></div>`);

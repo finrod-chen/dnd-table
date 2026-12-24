@@ -47,4 +47,4 @@ new_sqlite_classes = ["RoomDO"]
 #   wrangler secret put AI_API_KEY
 #   wrangler secret put SESSION_SECRET
 #   wrangler secret put TTS_API_KEY   # 只有 TTS_PROVIDER 不是 browser 時需要
-#   wrangler secret put IMAGE_API_KEY # 只有 IMAGE_PROVIDER=openai-compatible 時需要（場景圖生成；未設定用程序生成圖）
+#   wrangler secret put IMAGE_API_KEY # 非 MartLLM 圖片 API 才需要；MartLLM 圖片會沿用 AI_API_KEY（Dashboard plain vars: IMAGE_PROVIDER/IMAGE_BASE_URL/IMAGE_MODEL）

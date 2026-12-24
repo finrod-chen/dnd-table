@@ -321,7 +321,7 @@ export const MANIFEST = {
   ],
 };
 export const SERVICE_WORKER = `
-const CACHE = "dicetower-shell-v12";
+const CACHE = "dicetower-shell-v13";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/icon-maskable.svg", "/offline.html"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -633,25 +633,110 @@ export function proceduralSceneSvg(scenarioId = "mistbell-harbor", kind = "scene
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${theme.deep}"/><stop offset="0.55" stop-color="${terrain[0]}"/><stop offset="1" stop-color="${theme.parchment3}"/></linearGradient></defs><rect width="800" height="450" fill="url(#g)"/><circle cx="650" cy="82" r="42" fill="${theme.goldlight}" opacity="0.9"/>${shapes}${grid}<rect x="18" y="18" width="764" height="414" fill="none" stroke="${theme.gold}" stroke-width="4"/><text x="400" y="408" text-anchor="middle" font-family="Georgia,serif" font-size="28" fill="${theme.parchment2}">${terrain[2]}</text><text x="400" y="48" text-anchor="middle" font-family="Georgia,serif" font-size="19" fill="${theme.goldlight}">${label}（非 AI 生成）</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
+const MAX_IMAGE_DATA_URI_CHARS = 1_500_000;
+const MAX_IMAGE_BYTES = 1_100_000;
+function imageBaseUrl(env) { return String(env.IMAGE_BASE_URL || "").trim().replace(/\/+$/, ""); }
+export function isMartImageBase(env) {
+  try {
+    const host = new URL(imageBaseUrl(env)).hostname.toLowerCase();
+    return host === "martllm.com" || host.endsWith(".martllm.com");
+  } catch { return false; }
+}
+export function imageApiKey(env) {
+  const own = String(env.IMAGE_API_KEY || "").trim();
+  if (own) return own;
+  // MartLLM 文字與圖片共用同一把 key：站長已設 AI_API_KEY 時不必再複製一份 IMAGE_API_KEY。
+  return isMartImageBase(env) ? String(env.AI_API_KEY || "").trim() : "";
+}
 export function imageConfigured(env) {
   return String(env.IMAGE_PROVIDER || "").trim().toLowerCase() === "openai-compatible"
-    && !!(env.IMAGE_API_KEY && env.IMAGE_BASE_URL && env.IMAGE_MODEL);
+    && !!(imageApiKey(env) && imageBaseUrl(env) && String(env.IMAGE_MODEL || "").trim());
 }
-async function callImage(env, prompt, kind) {
-  const res = await fetch(`${String(env.IMAGE_BASE_URL).replace(/\/$/, "")}/images/generations`, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${env.IMAGE_API_KEY}` },
-    body: JSON.stringify({ model: env.IMAGE_MODEL, prompt, n: 1, size: kind === "map" ? "1024x1024" : "1792x1024" }),
+function bytesToBase64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+async function downloadMartArtifact(env, url) {
+  let parsed;
+  try { parsed = new URL(url); } catch { throw new Error("MartLLM artifact URL 無效"); }
+  const host = parsed.hostname.toLowerCase();
+  if (parsed.protocol !== "https:" || !(host === "martllm.com" || host.endsWith(".martllm.com"))) {
+    throw new Error("MartLLM artifact URL 網域異常，未送出 API key");
+  }
+  const res = await fetch(parsed.toString(), {
+    headers: { authorization: `Bearer ${imageApiKey(env)}`, accept: "image/*" },
   });
-  if (!res.ok) throw new Error(`圖片 API 回應 ${res.status}`);
-  const data = await res.json();
+  if (!res.ok) throw new Error(`MartLLM artifact 下載回應 ${res.status}`);
+  const declared = Number(res.headers.get("content-length") || 0);
+  if (declared > MAX_IMAGE_BYTES) throw new Error("圖片資料過大，已改用程序生成圖");
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (!bytes.length) throw new Error("MartLLM artifact 下載到空圖片");
+  if (bytes.length > MAX_IMAGE_BYTES) throw new Error("圖片資料過大，已改用程序生成圖");
+  let mime = String(res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (!mime || mime === "application/octet-stream") mime = "image/png";
+  if (!/^image\/(png|jpe?g|webp|gif)$/.test(mime)) throw new Error(`MartLLM artifact 不是支援的圖片格式（${mime}）`);
+  const uri = `data:${mime};base64,${bytesToBase64(bytes)}`;
+  if (uri.length > MAX_IMAGE_DATA_URI_CHARS) throw new Error("圖片資料過大，已改用程序生成圖");
+  return uri;
+}
+function usableEditImage(value) {
+  const url = String(value || "").trim();
+  return /^https:\/\//i.test(url) || /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(url) ? url : "";
+}
+function currentEditImage(room, kind) {
+  if (!room) return "";
+  const scenes = [...(room.sceneImages || [])].reverse();
+  const handouts = [...(room.handouts || [])].filter((h) => h.revealed).reverse();
+  const messages = [...(room.messages || [])].reverse();
+  const candidates = kind === "map"
+    ? [room.map?.imageUrl, ...scenes.filter((x) => x.kind === "map").map((x) => x.imageUrl), ...scenes.map((x) => x.imageUrl), ...handouts.map((x) => x.imageUrl), ...messages.map((x) => x.imageUrl)]
+    : [...scenes.filter((x) => x.kind === "scene").map((x) => x.imageUrl), ...handouts.map((x) => x.imageUrl), ...messages.map((x) => x.imageUrl), room.map?.imageUrl, ...scenes.map((x) => x.imageUrl)];
+  for (const candidate of candidates) {
+    const usable = usableEditImage(candidate);
+    if (usable) return usable;
+  }
+  return "";
+}
+async function callImage(env, prompt, kind, room = null) {
+  const model = String(env.IMAGE_MODEL || "").trim();
+  const mart = isMartImageBase(env);
+  const edit = model.toLowerCase().includes("-edit");
+  if (edit && !mart) throw new Error(`${model} 是圖生圖（edit）模型，目前只支援 MartLLM /images/edits；請改用文字生圖模型`);
+  const payload = { model, prompt, n: 1 };
+  if (mart) {
+    payload.aspect_ratio = kind === "map" ? "4:3" : "16:9";
+    payload.resolution = "1K";
+  } else {
+    payload.size = kind === "map" ? "1024x1024" : "1792x1024";
+  }
+  if (edit) {
+    let source = currentEditImage(room, kind);
+    if (!source) throw new Error(`${model} 是圖生圖模型，需要目前場景／地圖原圖，但房間裡沒有可用的 https 或點陣 data URI 原圖；建議改用 google/nano-banana-3 文字生圖`);
+    // 舊版可能存了需 Bearer 才能下載的 artifact URL；先由 Worker 下載成 data URI 再送 edit。
+    if (/^https:\/\/(?:[^/]+\.)?martllm\.com\/.*\/media\/artifacts\//i.test(source)) source = await downloadMartArtifact(env, source);
+    payload.image_url = source;
+  }
+  const endpoint = edit ? "images/edits" : "images/generations";
+  const res = await fetch(`${imageBaseUrl(env)}/${endpoint}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${imageApiKey(env)}` },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = clampStr(data?.error?.message || data?.message || data?.error || "", 180);
+    throw new Error(`圖片 API 回應 ${res.status}${detail ? `：${detail}` : ""}`);
+  }
   const item = data.data?.[0] || {};
-  if (item.url && /^https:\/\//.test(item.url)) return item.url;
   if (item.b64_json) {
-    const uri = `data:image/png;base64,${item.b64_json}`;
-    if (uri.length > 1_500_000) throw new Error("圖片資料過大，已改用程序生成圖");
+    const mime = /^image\/(png|jpe?g|webp|gif)$/.test(item.mime_type || item.content_type || "") ? (item.mime_type || item.content_type) : "image/png";
+    const uri = `data:${mime};base64,${item.b64_json}`;
+    if (uri.length > MAX_IMAGE_DATA_URI_CHARS) throw new Error("圖片資料過大，已改用程序生成圖");
     return uri;
   }
+  const url = item.url || item.artifact_url || "";
+  if (url && /^https:\/\//.test(url)) return mart ? downloadMartArtifact(env, url) : url;
   throw new Error("圖片 API 沒有回傳 url 或 b64_json");
 }
 async function generateScene(room, env, { kind = "scene", prompt = "", setMap = false } = {}) {
@@ -665,7 +750,7 @@ async function generateScene(room, env, { kind = "scene", prompt = "", setMap = 
     : `Painterly fantasy RPG rulebook illustration, rich oil painting, no text, no watermark. Scenario: ${room.adventure.title}. Scene: ${scenePrompt}`;
   let imageUrl = null, source = "procedural", note = "圖片 API 未設定，使用程序生成圖（誠實標示，非 AI 生成）。";
   if (imageConfigured(env)) {
-    try { imageUrl = await callImage(env, fullPrompt, kind); source = "ai"; note = "AI 生成圖"; }
+    try { imageUrl = await callImage(env, fullPrompt, kind, room); source = "ai"; note = String(env.IMAGE_MODEL || "").toLowerCase().includes("-edit") ? "AI 圖生圖生成" : "AI 生成圖"; }
     catch (e) { note = `圖片 API 失敗（${e.message}），已改用程序生成圖。`; }
   }
   if (!imageUrl) imageUrl = proceduralSceneSvg(room.adventure.id, kind, scenePrompt);

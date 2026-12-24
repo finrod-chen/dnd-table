@@ -1,5 +1,5 @@
 // 本地雙人模擬測試：直接呼叫 Worker fetch（in-memory fallback，不需 wrangler）
-import worker, { handleRoomOp, edgeSecMsGec, buildEdgeSsml, edgeVoice, EDGE_TTS_VOICES, proceduralSceneSvg, rollLootItems, imageConfigured } from "../src/worker.js";
+import worker, { handleRoomOp, edgeSecMsGec, buildEdgeSsml, edgeVoice, EDGE_TTS_VOICES, proceduralSceneSvg, rollLootItems, imageConfigured, imageApiKey, isMartImageBase } from "../src/worker.js";
 
 let pass = 0, fail = 0;
 function check(name, cond, extra = "") {
@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v12", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v12"));
+check("service worker served v13", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v13"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -646,7 +646,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
   check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  check("SW 快取 v12", sw.includes("dicetower-shell-v12"));
+  check("SW 快取 v13", sw.includes("dicetower-shell-v13"));
 }
 
 // ---- 自動回合流程 turnFlow 狀態機 ----
@@ -982,7 +982,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("發言身分輪詢保留+頂欄不換行", html.includes("speakPrev") && html.includes(".room-slim{flex-wrap:nowrap"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v12 前後端一致", sw.includes("dicetower-shell-v12") && workerSrc.includes("dicetower-shell-v12") && !sw.includes("dicetower-shell-v8"));
+  check("SW v13 前後端一致", sw.includes("dicetower-shell-v13") && workerSrc.includes("dicetower-shell-v13") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1016,7 +1016,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("手動朗讀走 speakText", html.includes("await speakText(m.text,m.id)") && html.includes('data-speak='));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v12 前後端一致", sw.includes("dicetower-shell-v12") && workerSrc.includes("dicetower-shell-v12") && !sw.includes("dicetower-shell-v8"));
+  check("SW v13 前後端一致", sw.includes("dicetower-shell-v13") && workerSrc.includes("dicetower-shell-v13") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1142,7 +1142,9 @@ globalThis.fetch = realFetch;
 // ---- Top 3：場景生成 / NPC 對話 / 戰利品商店 ----
 check("程序場景 SVG data URI + 誠實標示", proceduralSceneSvg("mistbell-harbor","scene","霧港").startsWith("data:image/svg+xml") && decodeURIComponent(proceduralSceneSvg("mistbell-harbor","map","x")).includes("非 AI 生成"));
 check("rollLoot 含金幣與稀有度", (()=>{const l=rollLootItems({cr:3,scenarioId:"x",rng:()=>0.99});return l[0].kind==="貨幣"&&l.some(i=>["稀有","非常稀有"].includes(i.rarity))})());
-check("imageConfigured 需三件套", !imageConfigured({IMAGE_PROVIDER:"openai-compatible",IMAGE_BASE_URL:"https://x/v1"}) && imageConfigured({IMAGE_PROVIDER:"openai-compatible",IMAGE_BASE_URL:"https://x/v1",IMAGE_MODEL:"m",IMAGE_API_KEY:"k"}));
+check("imageConfigured 需 provider/base/model/key", !imageConfigured({IMAGE_PROVIDER:"openai-compatible",IMAGE_BASE_URL:"https://x/v1"}) && imageConfigured({IMAGE_PROVIDER:"openai-compatible",IMAGE_BASE_URL:"https://x/v1",IMAGE_MODEL:"m",IMAGE_API_KEY:"k"}));
+check("MartLLM 圖片沿用 AI_API_KEY", isMartImageBase({IMAGE_BASE_URL:"https://api.martllm.com/v1"}) && imageApiKey({IMAGE_BASE_URL:"https://api.martllm.com/v1",AI_API_KEY:"mart-key"}) === "mart-key" && imageConfigured({IMAGE_PROVIDER:"openai-compatible",IMAGE_BASE_URL:"https://api.martllm.com/v1",IMAGE_MODEL:"google/nano-banana-3",AI_API_KEY:"mart-key"}));
+check("非 MartLLM 不沿用 AI_API_KEY", imageApiKey({IMAGE_BASE_URL:"https://img.example/v1",AI_API_KEY:"mart-key"}) === "" && !imageConfigured({IMAGE_PROVIDER:"openai-compatible",IMAGE_BASE_URL:"https://img.example/v1",IMAGE_MODEL:"m",AI_API_KEY:"mart-key"}));
 // 新房間跑 Top3 流程
 r = await call(env, "POST", "/api/rooms", { name: "Top3 測試團", hostName: "DM", aiDm: false });
 const code3 = r.data.code, host3 = r.data.token;
@@ -1167,6 +1169,40 @@ globalThis.fetch = async (url, opts) => {
 const envImg = { ...env, IMAGE_PROVIDER: "openai-compatible", IMAGE_BASE_URL: "https://img.example/v1", IMAGE_MODEL: "img-model", IMAGE_API_KEY: "k" };
 r = await call(envImg, "POST", `/api/rooms/${code3}/scene`, { token: host3, kind: "scene", prompt: "燈塔" });
 check("AI 圖片生成 source=ai", r.status === 200 && r.data.source === "ai" && r.data.scene.imageUrl === "https://example.com/scene.png");
+globalThis.fetch = realFetch;
+// MartLLM nano-banana-3：沿用 AI_API_KEY、16:9/1K、artifact 帶 Bearer 下載轉 data URI
+const martCalls = [];
+globalThis.fetch = async (url, opts = {}) => {
+  const u = String(url);
+  martCalls.push({ url: u, auth: opts.headers?.authorization || "", body: opts.body ? JSON.parse(opts.body) : null });
+  if (u.includes("/media/artifacts/")) return new Response(new Uint8Array([137, 80, 78, 71]), { headers: { "content-type": "image/png" } });
+  return new Response(JSON.stringify({ data: [{ url: `https://api.martllm.com/v1/media/artifacts/mock-${martCalls.length}/0` }] }), { headers: { "content-type": "application/json" } });
+};
+const envMart = { ...env, AI_API_KEY: "mart_test_key", IMAGE_PROVIDER: "openai-compatible", IMAGE_BASE_URL: "https://api.martllm.com/v1", IMAGE_MODEL: "google/nano-banana-3" };
+r = await call(envMart, "POST", `/api/rooms/${code3}/scene`, { token: host3, kind: "scene", prompt: "霧港燈塔與沉鐘" });
+check("MartLLM 文字生圖 artifact 下載轉 data URI", r.status === 200 && r.data.source === "ai" && r.data.scene.imageUrl === "data:image/png;base64,iVBORw==", JSON.stringify(r.data).slice(0, 240));
+check("MartLLM generations 參數與沿用 key", martCalls[0].url === "https://api.martllm.com/v1/images/generations" && martCalls[0].auth === "Bearer mart_test_key" && martCalls[0].body.model === "google/nano-banana-3" && martCalls[0].body.aspect_ratio === "16:9" && martCalls[0].body.resolution === "1K" && !("image_url" in martCalls[0].body));
+check("MartLLM artifact 下載帶 Bearer", martCalls[1].url.includes("/v1/media/artifacts/") && martCalls[1].auth === "Bearer mart_test_key");
+// MartLLM nano-banana-3-edit：用目前場景 data URI 原圖、4:3/1K、打 /images/edits
+const envMartEdit = { ...envMart, IMAGE_MODEL: "google/nano-banana-3-edit" };
+r = await call(envMartEdit, "POST", `/api/rooms/${code3}/scene`, { token: host3, kind: "map", prompt: "把目前場景改成俯視戰棋地圖" });
+const editCall = martCalls.find((c) => c.url.endsWith("/images/edits"));
+check("MartLLM edit 用目前原圖生成地圖", r.status === 200 && r.data.source === "ai" && r.data.room.map.imageUrl === "data:image/png;base64,iVBORw==" && !!editCall && editCall.body.model === "google/nano-banana-3-edit" && editCall.body.aspect_ratio === "4:3" && editCall.body.resolution === "1K" && String(editCall.body.image_url).startsWith("data:image/png;base64,"), JSON.stringify(martCalls).slice(0, 400));
+globalThis.fetch = realFetch;
+// edit 模型無原圖：不呼叫 API、誠實 fallback 並建議文字生圖模型
+let editNoSourceFetch = 0;
+globalThis.fetch = async () => { editNoSourceFetch++; throw new Error("不應呼叫"); };
+r = await call(env, "POST", "/api/rooms", { name: "Edit 無原圖團", hostName: "DM" });
+const codeEdit = r.data.code, hostEdit = r.data.token;
+r = await call(envMartEdit, "POST", `/api/rooms/${codeEdit}/scene`, { token: hostEdit, kind: "scene", prompt: "夕陽下的港口" });
+check("MartLLM edit 無原圖誠實 fallback", r.status === 200 && r.data.source === "procedural" && editNoSourceFetch === 0 && r.data.scene.caption.includes("圖生圖模型") && r.data.scene.caption.includes("google/nano-banana-3 文字生圖"), JSON.stringify(r.data).slice(0, 300));
+globalThis.fetch = realFetch;
+// MartLLM artifact 過大：下載前依 content-length 拒絕並 fallback
+globalThis.fetch = async (url) => String(url).includes("/media/artifacts/")
+  ? new Response(new Uint8Array([1]), { headers: { "content-type": "image/png", "content-length": "2000000" } })
+  : new Response(JSON.stringify({ data: [{ url: "https://api.martllm.com/v1/media/artifacts/too-big/0" }] }), { headers: { "content-type": "application/json" } });
+r = await call(envMart, "POST", `/api/rooms/${code3}/scene`, { token: host3, kind: "scene", prompt: "過大圖片測試" });
+check("MartLLM artifact 過大 fallback", r.status === 200 && r.data.source === "procedural" && r.data.scene.caption.includes("圖片資料過大"));
 globalThis.fetch = realFetch;
 // NPC 對話：AI 未設定誠實 + DM 手動回覆
 const npcId = r.data.room.npcs[0].id;

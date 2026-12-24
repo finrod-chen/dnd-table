@@ -154,6 +154,6 @@ Fog 是桌面揭露工具：未揭露區的他人棋子會被伺服器過濾，�
 
 ## 場景圖、NPC 對話與戰利品
 
-- **生成場景圖／戰棋地圖（DM）**：「設定」分頁「DM 內容管理」填場景描述（可留空依最近紀錄），按「✦ 生成場景圖」展示給全團並貼進紀錄，或「✦ 生成戰棋地圖並套用」換地圖底圖。站長設定圖片 API（`IMAGE_PROVIDER=openai-compatible`、`IMAGE_BASE_URL`、`IMAGE_MODEL`、`IMAGE_API_KEY` secret）後為 AI 生成；未設定或失敗時用依劇本主題的程序生成圖，誠實標示非 AI。每房每小時上限 10 次。房主可在設定開啟「AI DM 自動場景圖」（預設關閉），AI DM 每次推進自動配圖。
+- **生成場景圖／戰棋地圖（DM）**：「設定」分頁「DM 內容管理」填場景描述（可留空依最近紀錄），按「✦ 生成場景圖」展示給全團並貼進紀錄，或「✦ 生成戰棋地圖並套用」換地圖底圖。站長在 Cloudflare Dashboard 設定 `IMAGE_PROVIDER=openai-compatible`、`IMAGE_BASE_URL=https://api.martllm.com/v1`、`IMAGE_MODEL=google/nano-banana-3` 後為 AI 文字生圖，MartLLM 沿用既有 `AI_API_KEY`，不需另外複製 `IMAGE_API_KEY`。`google/nano-banana-3-edit` 是圖生圖，必須房間已有目前場景／地圖原圖；沒有原圖、未設定或失敗時用依劇本主題的程序生成圖，誠實標示非 AI。每房每小時上限 10 次。房主可在設定開啟「AI DM 自動場景圖」（預設關閉），AI DM 每次推進自動配圖。
 - **NPC 對話**：桌面側欄點 NPC 肖像，以角色身分打字；AI 依性格與記憶回覆，好感度 −5～+5 隨言行變化，台詞可朗讀、可同步貼紀錄。AI 未設定時 DM 可手動以 NPC 回覆。
 - **戰利品與商店**：戰鬥勝利自動擲戰利品進隊伍池，DM 也可手動擲／發放；玩家領取進背包／金幣。DM 在設定開啟商店（城鎮場景）後，角色頁可買補給、半價賣物品。

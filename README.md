@@ -42,9 +42,9 @@
 | `TTS_MODEL` | Plain var | openai-compatible 時必填；fish-audio 選填 | fish-audio：`s3-pro-free`（預設）或 `s3-pro`；openai-compatible 依服務商 | fish-audio 以 `model` header 傳送 |
 | `TTS_VOICE_ID` | Plain var | 選填 | edge-tts 填聲音 id（預設 `zh-TW-YunJheNeural` 男聲雲哲；玩家也可在設定頁選）；fish-audio 填 reference_id；openai-compatible 填 voice 名稱（預設 `alloy`） | 不填用服務預設聲音 |
 | `IMAGE_PROVIDER` | Plain var | 選填 | `openai-compatible` | AI 場景圖／戰棋地圖生成；未設定時用程序生成 SVG 並誠實標示非 AI |
-| `IMAGE_BASE_URL` | Plain var | IMAGE_PROVIDER 設定時必填 | `https://api.openai.com/v1` 或 MartLLM 等相容端點 | Worker 會 POST `{IMAGE_BASE_URL}/images/generations`；端點是否支援圖片模型需站長確認 |
-| `IMAGE_MODEL` | Plain var | IMAGE_PROVIDER 設定時必填 | 圖片模型 id | 依圖片服務文件填寫 |
-| `IMAGE_API_KEY` | Secret | IMAGE_PROVIDER 設定時必填 | 你的圖片 API 金鑰 | 只存在 Worker 後端，絕不進前端 |
+| `IMAGE_BASE_URL` | Plain var | IMAGE_PROVIDER 設定時必填 | `https://api.martllm.com/v1`（推薦）或其他相容端點 | MartLLM 文字生圖 POST `/images/generations`、edit 模型 POST `/images/edits` |
+| `IMAGE_MODEL` | Plain var | IMAGE_PROVIDER 設定時必填 | `google/nano-banana-3`（推薦，文字生圖） | `google/nano-banana-3-edit` 是圖生圖，必須房間已有目前場景／地圖原圖；場景 16:9、地圖 4:3、解析度 1K |
+| `IMAGE_API_KEY` | Secret | 非 MartLLM 時必填；MartLLM 選填 | 你的圖片 API 金鑰 | `IMAGE_BASE_URL` 為 MartLLM 且未設此值時，自動沿用既有 `AI_API_KEY`；只存在 Worker 後端，絕不進前端 |
 | `TTS_FORMAT` | Plain var | 選填（預設 `mp3`） | `mp3`、`wav`、`opus` | 伺服器 TTS 音訊格式 |
 | `ROOMS` | Binding（Durable Object） | 必填 | class `RoomDO` | 房間狀態儲存；wrangler.toml 已宣告，部署自動建立。Dashboard 手動加：Settings → Bindings → Add → Durable Object，Variable name `ROOMS`、class `RoomDO` |
 | `ASSETS` | Binding（Static Assets） | 必填 | — | 前端靜態檔；wrangler.toml 已宣告，部署自動建立，不需手動加 |
@@ -120,7 +120,7 @@ Bundle 小（worker 24 KB + 前端 22 KB，gzip 後各約 9 KB），在 connecto
 
 桌面（遊戲頁）是固定三段式，不用滑上滑下：上方回合狀態列（第幾回合、⏳等待中／✓已行動名牌、目前回合、自動推進狀態），中間訊息河道（保留捲動位置與「有新訊息」pill），下方固定行動 dock（輸入＋「行動送出」＝本回合已行動、「場外聊天」切換不標記、可收合擲骰、情境按鈕：結束行動／跳過、DM 推進、戰鬥結束回合、HP 未滿時短休；手動請 AI 收合為備援）。**全員都行動完，DM 自己繼續推進**：AI 隊友先自動行動一次，AI DM 自動裁定換回合（真人 DM 房停在等 DM 按「推進回合」）；自動推進失敗會在狀態列／dock 說明原因（AI 未設定／每小時上限／太頻繁），房主可手動推進或強制換回合。戰鬥中行動訊息不換先攻，按「結束回合」換下一位，怪物／NPC 回合自動結算跳過。桌面寬螢幕為雙欄（河道＋側欄隊伍／地圖／handout／提要）。
 
-其他頁面同樣流程優先、主要操作固定可見：首頁加入在上、開團在下、主要按鈕 sticky；角色頁範本卡→名字→下方固定建角／儲存／休息列，進階收合，隊伍在下；戰鬥頁地圖在上、先攻條、當前回合 dock 固定下方，怪物庫與 DM 開戰設定收合抽屜（地圖節點在桌面側欄與戰鬥頁間搬移，同一張圖）；劇本頁插圖＋手冊在上、DM 筆記收合、切換在設定；規則頁搜尋＋sticky 分類 chips；說明頁整輪流程為垂直步驟卡＋八枚油畫徽章圖示（無步驟號碼，手機優先，圖示懶載入）＋ sticky 目錄 chips。進房後頂欄縮成纖細一條（團名／代碼／回合徽章、Discord、⚙ 設定）；首頁保留完整規則書封面標題；狀態欄主題色與 safe-area 行為不變。Service worker 快取版本 v12（`dicetower-shell-v12`，public/sw.js 與 Worker 內嵌一致）。
+其他頁面同樣流程優先、主要操作固定可見：首頁加入在上、開團在下、主要按鈕 sticky；角色頁範本卡→名字→下方固定建角／儲存／休息列，進階收合，隊伍在下；戰鬥頁地圖在上、先攻條、當前回合 dock 固定下方，怪物庫與 DM 開戰設定收合抽屜（地圖節點在桌面側欄與戰鬥頁間搬移，同一張圖）；劇本頁插圖＋手冊在上、DM 筆記收合、切換在設定；規則頁搜尋＋sticky 分類 chips；說明頁整輪流程為垂直步驟卡＋八枚油畫徽章圖示（無步驟號碼，手機優先，圖示懶載入）＋ sticky 目錄 chips。進房後頂欄縮成纖細一條（團名／代碼／回合徽章、Discord、⚙ 設定）；首頁保留完整規則書封面標題；狀態欄主題色與 safe-area 行為不變。Service worker 快取版本 v13（`dicetower-shell-v13`，public/sw.js 與 Worker 內嵌一致）。
 
 建角改為職業範本制：戰士、法師、牧師、盜賊、遊俠、聖騎士、野蠻人、吟遊詩人、德魯伊、武僧、術士、邪術師各有一套完整 1 級預設（建議名、種族、最佳化能力值、HP／AC／速度、技能、法術與法術位、裝備、貨幣、形象、背景與新手玩法提示）。玩家只需選職業、確認名字，按「⚔ 一鍵建立並開始」；所有欄位收在「自訂進階設定」摺疊區，熟悉後再改。後端亦支援只送 `presetClass`（加可選名字）建角，範本由 `/api/config` 的 `characterPresets` 提供。
 
@@ -144,6 +144,6 @@ KV 設定：Finrod 已在 Dashboard 建立 namespace `dnd-table-accounts` 並綁
 
 ## Top 3：場景生成／NPC 對話／戰利品
 
-- **AI 場景圖／戰棋地圖**：DM 在「設定 → DM 內容管理」生成場景圖（展示為 handout 並貼進紀錄）或戰棋地圖（自動套用底圖）。需站長設定 `IMAGE_PROVIDER=openai-compatible` + `IMAGE_BASE_URL` + `IMAGE_MODEL` + `IMAGE_API_KEY`（secret），Worker POST `{IMAGE_BASE_URL}/images/generations`，接受回傳 `url` 或 `b64_json`（大小上限約 1.5MB 字元）。**未設定或 API 失敗時自動改用依劇本主題的程序生成 SVG**（港灣／王陵／莊園／雲鯨／雪原／叢林／齒輪／嘉年華地形），圖上與說明誠實標示「非 AI 生成」。每房每小時上限 10 次。房主可在設定開啟「AI DM 自動場景圖」（預設關閉省成本），每次 AI DM 推進後自動配圖。
+- **AI 場景圖／戰棋地圖（MartLLM 推薦設定）**：DM 在「設定 → DM 內容管理」生成場景圖（展示為 handout 並貼進紀錄）或戰棋地圖（自動套用底圖）。Cloudflare Dashboard 只需新增三個 plain vars：`IMAGE_PROVIDER=openai-compatible`、`IMAGE_BASE_URL=https://api.martllm.com/v1`、`IMAGE_MODEL=google/nano-banana-3`；未設 `IMAGE_API_KEY` 時自動沿用既有 MartLLM `AI_API_KEY`，不必複製 key。Worker 以場景 16:9、地圖 4:3、解析度 1K 呼叫 `/images/generations`；MartLLM 回傳的 artifact URL 需 Bearer 才能下載，Worker 會帶同一把 key 下載並轉成大小受限的 data URI 存入房間（data URI 上限約 1.5MB 字元），玩家不需也不會拿到 key。`google/nano-banana-3-edit` 也可用，但它是圖生圖模型：Worker 改打 `/images/edits`，把目前場景／地圖原圖（https 或點陣 data URI）以 `image_url` 送出；沒有可用原圖時誠實說明並改用程序生成圖。MartLLM 頁面 2026-12-25 標示 nano-banana-3 與 -edit 皆約 US$0.0124／張（價格會浮動，失敗不收費以服務商為準）。**未設定或 API 失敗時自動改用依劇本主題的程序生成 SVG**（港灣／王陵／莊園／雲鯨／雪原／叢林／齒輪／嘉年華地形），圖上與說明誠實標示「非 AI 生成」。每房每小時上限 10 次。房主可在設定開啟「AI DM 自動場景圖」（預設關閉省成本），每次 AI DM 推進後自動配圖。
 - **NPC 對話**：桌面側欄「NPC 對話」列出劇本登場人物 + NPC 庫（旅店老闆／祭司／衛兵隊長／行商）+ 自訂怪物，含油畫肖像。點選後以角色身分對話，AI 依性格、DM 筆記（不洩漏）與對話記憶回覆，好感度 −5～+5 隨言行變化；台詞可朗讀（edge-tts／瀏覽器語音），可同步貼到冒險紀錄。AI 未設定時誠實提示，DM 可手動以 NPC 回覆並調整好感。
 - **戰利品與商店**：戰鬥勝利自動依最高 CR 擲戰利品進隊伍池（金幣、藥水、武器防具、稀有奇物，稀有度普通～傳說）；DM 可手動擲／發放／移除。玩家領取進背包或金幣，計入歷程與成就（初嚐戰利品、稀有之手、相談甚歡）。DM 在設定開啟商店（城鎮場景）後，玩家在角色頁背包區買補給（治療藥水、口糧、卷軸等）或半價賣出物品。
