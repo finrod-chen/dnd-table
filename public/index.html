@@ -902,6 +902,7 @@ nav.tabs button{min-width:0}
           <span class="muted" id="voiceStatus"></span>
         </div>
         <label>瀏覽器聲音（優先繁體中文）</label><select id="voiceSelect"></select>
+          <div id="edgeVoiceRow" class="hidden"><label>edge-tts 聲音（伺服器朗讀）</label><select id="edgeVoiceSelect"></select></div>
         <div class="row">
           <div><label>語速 <span id="voiceRateVal"></span></label><input type="range" id="voiceRate" min="0.5" max="1.8" step="0.05"></div>
           <div><label>音調 <span id="voicePitchVal"></span></label><input type="range" id="voicePitch" min="0.5" max="1.8" step="0.05"></div>
@@ -948,7 +949,7 @@ nav.tabs button{min-width:0}
 
 <script>
 const $=id=>document.getElementById(id);
-const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set()};
+const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,ttsVoices:[],presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set()};
 const ABIL=[["str","力量"],["dex","敏捷"],["con","體質"],["int","智力"],["wis","感知"],["cha","魅力"]];
 $("abilityRow").innerHTML=ABIL.map(([k,n])=>`<div><label>${n}</label><input id="ab-${k}" type="number" value="10" min="1" max="30"></div>`).join("");
 $("spellSlotRow").innerHTML=[1,2,3,4,5].map(lv=>`<div><label>${lv} 環法術位上限</label><input id="slot-${lv}" type="number" value="0" min="0" max="20"></div>`).join("");
@@ -1260,7 +1261,7 @@ async function speakServer(text,seq){
   for(const chunk of chunks){
     if(seq!==speakSeq)return;
     const res=await fetch("/api/tts",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json","x-player-token":state.token||""},
-      body:JSON.stringify({code:state.code,token:state.token,text:chunk})});
+      body:JSON.stringify({code:state.code,token:state.token,text:chunk,voice:voicePrefs.edgeVoice,rate:voicePrefs.rate})});
     if(!res.ok){
       const d=await res.json().catch(()=>({}));
       throw new Error(d.error||("伺服器語音失敗 "+res.status));
@@ -1317,13 +1318,22 @@ function maybeAutoSpeak(messages){
   // 只在使用者親自開啟自動朗讀後才播（符合瀏覽器 autoplay 政策），且不打斷正在朗讀的訊息
   if(voicePrefs.auto&&fresh.length&&!state.speakingId)speakMessage(fresh[fresh.length-1]);
 }
+function populateEdgeVoices(){
+  const row=$("edgeVoiceRow"),sel=$("edgeVoiceSelect");if(!row||!sel)return;
+  const show=state.ttsProvider==="edge-tts"&&state.ttsVoices.length;
+  row.classList.toggle("hidden",!show);
+  if(!show)return;
+  sel.innerHTML=state.ttsVoices.map(v=>`<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("");
+  if(state.ttsVoices.some(v=>v.id===voicePrefs.edgeVoice))sel.value=voicePrefs.edgeVoice;
+  sel.onchange=e=>{voicePrefs.edgeVoice=e.target.value;saveVoicePrefs()};
+}
 function initVoiceControls(){
   const auto=$("voiceAuto"),rate=$("voiceRate"),pitch=$("voicePitch");
   if(!auto)return;
   auto.checked=!!voicePrefs.auto;
   rate.value=voicePrefs.rate;pitch.value=voicePrefs.pitch;
   const syncLabels=()=>{$("voiceRateVal").textContent=(+rate.value).toFixed(2)+"x";$("voicePitchVal").textContent=(+pitch.value).toFixed(2)};
-  syncLabels();populateVoices();waitForVoices().then(populateVoices);
+  syncLabels();populateVoices();populateEdgeVoices();waitForVoices().then(populateVoices);
   if("speechSynthesis" in window)speechSynthesis.onvoiceschanged=populateVoices;
   auto.onchange=async()=>{
     voicePrefs.auto=auto.checked;saveVoicePrefs();
@@ -1348,7 +1358,9 @@ function initVoiceControls(){
 function updateVoiceState(){
   const el=$("voiceState");if(!el)return;
   el.textContent=state.ttsConfigured
-    ?`伺服器高品質語音已接通（${state.ttsProvider}），朗讀會優先用它，失敗自動退回瀏覽器語音。AI DM 與 AI 隊友訊息旁都有「朗讀」按鈕。`
+    ?(state.ttsProvider==="edge-tts"
+      ?"edge-tts 伺服器朗讀已接通（免金鑰），可在下方選男聲／女聲，失敗自動退回瀏覽器語音。AI DM 與 AI 隊友訊息旁都有「朗讀」按鈕。"
+      :`伺服器高品質語音已接通（${state.ttsProvider}），朗讀會優先用它，失敗自動退回瀏覽器語音。AI DM 與 AI 隊友訊息旁都有「朗讀」按鈕。`)
     :"目前用你的瀏覽器語音朗讀（不需設定，優先繁體中文聲音）。先按「♪ 測試聲音」確認有聲音，再開自動朗讀。站長若在 Worker 設定伺服器 TTS，會自動升級為伺服器高品質語音。";
 }
 function err(t){$("err").textContent=t||""}
@@ -2415,7 +2427,7 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
 // 啟動：連結代碼 / 還原 session / AI 設定狀態
 (async()=>{
   renderScenarioGrid();renderPortraitGrid();initVoiceControls();syncAccountUI();
-  try{const cfg=await api("/api/config");state.aiConfigured=cfg.aiConfigured;state.ttsProvider=cfg.ttsProvider||"browser";state.ttsConfigured=!!cfg.ttsConfigured;updateVoiceState();
+  try{const cfg=await api("/api/config");state.aiConfigured=cfg.aiConfigured;state.ttsProvider=cfg.ttsProvider||"browser";state.ttsConfigured=!!cfg.ttsConfigured;state.ttsVoices=cfg.ttsVoices||[];updateVoiceState();populateEdgeVoices();
     state.accountsEnabled=!!cfg.accountsEnabled;state.achievementsCatalog=Array.isArray(cfg.achievements)?cfg.achievements:[];syncAccountUI();
     if(state.accountsEnabled)fetchMe({silent:true}).catch(()=>{});
     if(cfg.scenarios&&cfg.scenarios.length){state.scenarios=cfg.scenarios;renderScenarioGrid();}

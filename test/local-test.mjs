@@ -1,5 +1,5 @@
 // 本地雙人模擬測試：直接呼叫 Worker fetch（in-memory fallback，不需 wrangler）
-import worker, { handleRoomOp } from "../src/worker.js";
+import worker, { handleRoomOp, edgeSecMsGec, buildEdgeSsml, edgeVoice, EDGE_TTS_VOICES } from "../src/worker.js";
 
 let pass = 0, fail = 0;
 function check(name, cond, extra = "") {
@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v10", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v10"));
+check("service worker served v11", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v11"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -646,7 +646,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
   check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  check("SW 快取 v10", sw.includes("dicetower-shell-v10"));
+  check("SW 快取 v11", sw.includes("dicetower-shell-v11"));
 }
 
 // ---- 自動回合流程 turnFlow 狀態機 ----
@@ -982,7 +982,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("發言身分輪詢保留+頂欄不換行", html.includes("speakPrev") && html.includes(".room-slim{flex-wrap:nowrap"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v10 前後端一致", sw.includes("dicetower-shell-v10") && workerSrc.includes("dicetower-shell-v10") && !sw.includes("dicetower-shell-v8"));
+  check("SW v11 前後端一致", sw.includes("dicetower-shell-v11") && workerSrc.includes("dicetower-shell-v11") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1016,7 +1016,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("手動朗讀走 speakText", html.includes("await speakText(m.text,m.id)") && html.includes('data-speak='));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v10 前後端一致", sw.includes("dicetower-shell-v10") && workerSrc.includes("dicetower-shell-v10") && !sw.includes("dicetower-shell-v8"));
+  check("SW v11 前後端一致", sw.includes("dicetower-shell-v11") && workerSrc.includes("dicetower-shell-v11") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1087,6 +1087,57 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   a = await call(envKv, "POST", "/api/rooms", { name: "訪客團", hostName: "訪客", aiDm: false });
   check("訪客仍可開團（不需帳號）", a.status === 201 && a.data.room.players[0].accountLinked === false);
 }
+
+
+// ---- edge-tts ----
+check("edge Sec-MS-GEC v2 token 向量1", edgeSecMsGec(1766534400) === "92608450A0C8A9E4-50CA31E5DB2D90AE3B6913122881286EC922B899A6878D7420FF6F65CC75657A", edgeSecMsGec(1766534400));
+check("edge Sec-MS-GEC v2 token 向量2", edgeSecMsGec(1700000000) === "2CD23A2CA0B2595A-F3C846C370E05F9CC83ACC5F995C5F5D87A4D0F14CE8936A0F902E64099E38A2");
+check("edge SSML escape + 男聲 + 語速", buildEdgeSsml("霧<&>鐘", "zh-TW-YunJheNeural", 1.2).includes("霧&lt;&amp;&gt;鐘") && buildEdgeSsml("x", "zh-TW-YunJheNeural", 1.2).includes("name='zh-TW-YunJheNeural'") && buildEdgeSsml("x", "v", 1.2).includes("rate='+20%'"));
+check("edge 聲音預設雲哲男聲", edgeVoice({}, "") === "zh-TW-YunJheNeural" && EDGE_TTS_VOICES[0].label.includes("男聲"));
+check("edge 聲音白名單外退回設定", edgeVoice({ TTS_VOICE_ID: "zh-TW-HsiaoChenNeural" }, "evil-voice") === "zh-TW-HsiaoChenNeural");
+const envEdge = { ...env, TTS_PROVIDER: "edge-tts" };
+r = await call(envEdge, "GET", "/api/config");
+check("config edge-tts 免金鑰已設定 + 聲音預設", r.data.ttsProvider === "edge-tts" && r.data.ttsConfigured === true && r.data.ttsVoices.length === 4 && r.data.ttsVoices[0].id === "zh-TW-YunJheNeural");
+function mockEdgeWs({ failFirst = false } = {}) {
+  let calls = 0; const sent = [];
+  globalThis.fetch = async (url, opts) => {
+    calls++;
+    check("edge WS URL 含 Sec-MS-GEC", String(url).includes("speech.platform.bing.com") && String(url).includes("Sec-MS-GEC=") && String(url).includes("Sec-MS-GEC-Version=2-"), String(url));
+    check("edge WS Upgrade header", opts.headers.Upgrade === "websocket");
+    const listeners = {};
+    const ws = {
+      accept() {},
+      addEventListener(ev, fn) { listeners[ev] = fn; },
+      send(msg) {
+        sent.push(msg);
+        if (!msg.includes("Path:ssml")) return;
+        setTimeout(() => {
+          if (failFirst && calls === 1) { listeners.close && listeners.close(); return; }
+          const head = new TextEncoder().encode("X-RequestId:x\r\nContent-Type:audio/mpeg\r\nPath:audio");
+          const audio = new Uint8Array([0xff, 0xfb, 7, 8, 9]);
+          const frame = new Uint8Array(2 + head.length + 2 + audio.length);
+          frame[0] = head.length >> 8; frame[1] = head.length & 0xff;
+          frame.set(head, 2); frame.set(audio, 2 + head.length + 2);
+          listeners.message({ data: frame.buffer });
+          listeners.message({ data: "Path:turn.end\r\n\r\n{}" });
+        }, 0);
+      },
+      close() {},
+    };
+    return { status: 101, webSocket: ws };
+  };
+  return { sent, calls: () => calls };
+}
+let edgeMock = mockEdgeWs();
+raw = await callRaw(envEdge, "POST", "/api/tts", { code, token: hostToken, text: "夜幕降臨霧汐港。", voice: "zh-TW-HsiaoChenNeural", rate: 1 });
+check("edge-tts 合成回 mp3 bytes", raw.status === 200 && raw.buf.byteLength === 5 && (raw.headers.get("content-type") || "").includes("audio/mpeg"));
+check("edge-tts SSML 用指定女聲", edgeMock.sent.some((m) => m.includes("zh-TW-HsiaoChenNeural")));
+globalThis.fetch = realFetch;
+// 雲哲失敗自動備援雲希男聲
+edgeMock = mockEdgeWs({ failFirst: true });
+raw = await callRaw(envEdge, "POST", "/api/tts", { code, token: hostToken, text: "鐘聲迴盪。", voice: "zh-TW-YunJheNeural" });
+check("edge 雲哲失敗備援雲希", raw.status === 200 && edgeMock.calls() === 2 && edgeMock.sent.some((m) => m.includes("zh-CN-YunxiNeural")));
+globalThis.fetch = realFetch;
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
