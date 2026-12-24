@@ -8,7 +8,7 @@
 //     ROOM_TTL_DAYS, AI_MAX_TOKENS, AI_TEMPERATURE, TURN_AUTO_MIN_INTERVAL_MS（自動推進最小間隔，預設 5000）,
 //     TTS_PROVIDER (browser | fish-audio | openai-compatible), TTS_BASE_URL,
 //     TTS_MODEL, TTS_VOICE_ID, TTS_FORMAT
-//   Binding: ROOMS (Durable Object)
+//   Binding: ROOMS (Durable Object)、ACCOUNTS (KV，帳號/歷史/成就，選配；未綁定時帳號功能停用)
 // AI 未設定時 /api/.../ai 回 501 + 設定狀態，不假裝 AI 已接通。金鑰絕不進前端。
 // 注意：plain vars 只在 Dashboard 設定，wrangler.toml 不放 [vars] 且 keep_vars=true，
 // 否則部署會覆寫 Dashboard 設定。未設定變數時以下預設生效：
@@ -320,7 +320,7 @@ export const MANIFEST = {
   ],
 };
 export const SERVICE_WORKER = `
-const CACHE = "dicetower-shell-v9";
+const CACHE = "dicetower-shell-v10";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/icon-maskable.svg", "/offline.html"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -587,7 +587,7 @@ function sanitizeCharacterDepth(c, existing) {
   };
 }
 
-function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, _forceCode }) {
+function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, _forceCode, _accountUsername }) {
   const hostId = uid();
   return {
     code: _forceCode || roomCode(),
@@ -600,7 +600,7 @@ function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, _forceCode })
     aiDm: !!aiDm,
     aiCompanion: null,
     hostId,
-    players: [{ id: hostId, displayName: clampStr(hostName || "DM", 30), isHost: true, joinedAt: now(), tokenHash: null }],
+    players: [{ id: hostId, displayName: clampStr(hostName || "DM", 30), isHost: true, joinedAt: now(), tokenHash: null, accountUsername: USERNAME_RE.test(String(_accountUsername || "")) ? String(_accountUsername) : null }],
     characters: [],
     messages: [{ id: uid(), at: now(), author: "系統", kind: "system", text: "房間建立完成。把連結貼給朋友，他們輸入顯示名稱就能加入，不需要帳號。" }],
     rolls: [],
@@ -637,7 +637,8 @@ function publicView(room, viewerId) {
     aiDm: room.aiDm,
     aiCompanion: room.aiCompanion ? { portraitId: "ai-companion", portraitUrl: null, ...room.aiCompanion } : null,
     isHost,
-    players: room.players.map((p) => ({ id: p.id, displayName: p.displayName, isHost: p.isHost, joinedAt: p.joinedAt })),
+    // accountUsername 為私有連結資訊，不外露；只給 accountLinked 旗標
+    players: room.players.map((p) => ({ id: p.id, displayName: p.displayName, isHost: p.isHost, joinedAt: p.joinedAt, accountLinked: !!p.accountUsername })),
     characters: room.characters.map((c) => ({ portraitId: defaultPortrait(c.ancestry, c.className), portraitUrl: null, ...sanitizeCharacterDepth({}, c), ...c })),
     messages: room.messages.slice(-200),
     rolls: room.rolls.slice(-100),
@@ -1148,6 +1149,397 @@ async function callTTS(env, text) {
   });
 }
 
+// ---- 帳號 / 歷史 / 成就（Cloudflare KV binding: ACCOUNTS，選配）----
+// KV keys：account:<username-lower>、session:<sha256(token)>、loginfail:<username-lower>。
+// 未綁定 ACCOUNTS 時帳號功能停用（/api/config accountsEnabled:false、auth 回 501），
+// 遊戲本體完全不受影響。所有事件記錄失敗都吞掉，絕不擋住遊戲操作。
+export const ACCOUNT_SESSION_COOKIE = "dnd_account_session";
+const ACCOUNT_SESSION_TTL = 2592000; // 30 天（秒）
+const USERNAME_RE = /^[A-Za-z0-9_.\-]{3,24}$/;
+const PBKDF2_ITERATIONS = 100000; // Workers WebCrypto PBKDF2 上限即 100000
+
+export function accountsEnabled(env) {
+  return !!(env && env.ACCOUNTS && typeof env.ACCOUNTS.get === "function" && typeof env.ACCOUNTS.put === "function");
+}
+
+// 成就目錄：metric 對應 stats 欄位（陣列型以長度計），target 為解鎖門檻。
+export const ACHIEVEMENTS = [
+  // 初入江湖
+  { id: "first-steps", name: "初入江湖", category: "初入江湖", desc: "踏入第一間冒險房間", tier: "bronze", icon: "⚑", metric: "roomsEntered", target: 1 },
+  { id: "room-founder", name: "開團之人", category: "初入江湖", desc: "建立第一間房間，邀朋友來玩", tier: "bronze", icon: "⚒", metric: "roomsCreated", target: 1 },
+  { id: "hero-born", name: "英雄誕生", category: "初入江湖", desc: "建立第一位角色", tier: "bronze", icon: "✧", metric: "charactersCreated", target: 1 },
+  { id: "first-action", name: "第一步行動", category: "初入江湖", desc: "在冒險中做出第一次行動", tier: "bronze", icon: "➤", metric: "actionsTaken", target: 1 },
+  // 劇本旅人
+  { id: "scenario-1", name: "故事開始", category: "劇本旅人", desc: "遊玩 1 個劇本", tier: "bronze", icon: "❧", metric: "scenariosPlayed", target: 1 },
+  { id: "scenario-3", name: "旅人足跡", category: "劇本旅人", desc: "遊玩 3 個不同劇本", tier: "silver", icon: "☙", metric: "scenariosPlayed", target: 3 },
+  { id: "scenario-all", name: "編年史全覽", category: "劇本旅人", desc: "遊玩全部 8 個劇本", tier: "gold", icon: "♛", metric: "scenariosPlayed", target: 8 },
+  { id: "scenario-complete", name: "有始有終", category: "劇本旅人", desc: "完成 1 個劇本（房間封存結團）", tier: "silver", icon: "⚿", metric: "scenariosCompleted", target: 1 },
+  // 骰運
+  { id: "dice-10", name: "擲骰新手", category: "骰運", desc: "累計擲骰 10 次", tier: "bronze", icon: "⚄", metric: "diceRolls", target: 10 },
+  { id: "dice-100", name: "骰塔常客", category: "骰運", desc: "累計擲骰 100 次", tier: "silver", icon: "⚅", metric: "diceRolls", target: 100 },
+  { id: "nat20-1", name: "大成功！", category: "骰運", desc: "擲出一次自然 20", tier: "bronze", icon: "★", metric: "nat20", target: 1 },
+  { id: "nat20-10", name: "命運眷顧", category: "骰運", desc: "累計擲出 10 次自然 20", tier: "gold", icon: "✦", metric: "nat20", target: 10 },
+  { id: "nat1-1", name: "大失敗……", category: "骰運", desc: "擲出一次自然 1（也是種緣分）", tier: "bronze", icon: "†", metric: "nat1", target: 1 },
+  // 戰鬥
+  { id: "combat-1", name: "首戰告捷", category: "戰鬥", desc: "贏得 1 場戰鬥", tier: "bronze", icon: "⚔", metric: "combatWins", target: 1 },
+  { id: "combat-5", name: "百戰之身", category: "戰鬥", desc: "累計贏得 5 場戰鬥", tier: "silver", icon: "⚔", metric: "combatWins", target: 5 },
+  { id: "flawless-win", name: "毫髮無傷", category: "戰鬥", desc: "全員站著贏得一場戰鬥", tier: "silver", icon: "♜", metric: "combatNoDeathWins", target: 1 },
+  { id: "giantslayer", name: "屠巨者", category: "戰鬥", desc: "擊敗 CR 3 以上的敵人", tier: "gold", icon: "♞", metric: "maxCrDefeated", target: 3 },
+  // 社交
+  { id: "party-4", name: "四人小隊", category: "社交", desc: "與至少 4 人同桌冒險", tier: "silver", icon: "⚜", metric: "maxPartySize", target: 4 },
+  { id: "inviter-3", name: "廣邀好友", category: "社交", desc: "你開的房間迎來 3 位玩家加入", tier: "silver", icon: "✉", metric: "friendsInvited", target: 3 },
+  // AI
+  { id: "ai-dm-1", name: "與 AI 同桌", category: "AI", desc: "參加 1 場 AI DM 主持的冒險", tier: "bronze", icon: "☾", metric: "aiDmSessions", target: 1 },
+  { id: "ai-rounds-10", name: "AI 推進十回合", category: "AI", desc: "在 AI DM 房間經歷 10 個推進回合", tier: "silver", icon: "☽", metric: "aiRounds", target: 10 },
+  { id: "recap-3", name: "編年史官", category: "AI", desc: "建立 3 篇 session 提要", tier: "silver", icon: "✎", metric: "recapsCreated", target: 3 },
+  // 收藏
+  { id: "classes-3", name: "多才多藝", category: "收藏", desc: "建立過 3 種不同職業的角色", tier: "silver", icon: "❦", metric: "classesPlayed", target: 3 },
+  { id: "classes-6", name: "職業大師", category: "收藏", desc: "建立過 6 種不同職業的角色", tier: "gold", icon: "♟", metric: "classesPlayed", target: 6 },
+  { id: "archivist", name: "封存者", category: "收藏", desc: "封存 1 間房間，留下完整紀錄", tier: "bronze", icon: "⚿", metric: "roomsArchived", target: 1 },
+  // 堅持
+  { id: "rounds-10", name: "漸入佳境", category: "堅持", desc: "累計經歷 10 個回合推進", tier: "bronze", icon: "↻", metric: "roundsPlayed", target: 10 },
+  { id: "rounds-50", name: "長跑冒險者", category: "堅持", desc: "累計經歷 50 個回合推進", tier: "gold", icon: "∞", metric: "roundsPlayed", target: 50 },
+  { id: "level-5", name: "嶄露頭角", category: "堅持", desc: "角色達到 5 級", tier: "silver", icon: "▲", metric: "maxLevel", target: 5 },
+];
+export function achievementCatalog() {
+  return ACHIEVEMENTS.map(({ id, name, category, desc, tier, icon, metric, target }) =>
+    ({ id, name, category, desc, tier, icon, metric, target }));
+}
+
+export function defaultStats() {
+  return {
+    roomsEntered: 0, roomsCreated: 0, roomsJoined: 0, charactersCreated: 0,
+    classesPlayed: [], scenariosPlayed: [], scenariosCompleted: [], sessionRooms: [],
+    roundsPlayed: 0, diceRolls: 0, nat20: 0, nat1: 0,
+    combatWins: 0, combatNoDeathWins: 0, maxCrDefeated: 0,
+    friendsInvited: 0, maxPartySize: 0, aiDmSessions: [], aiRounds: 0,
+    recapsCreated: 0, exports: 0, roomsArchived: 0, maxLevel: 0, actionsTaken: 0,
+  };
+}
+const STAT_ARRAY_KEYS = ["classesPlayed", "scenariosPlayed", "scenariosCompleted", "sessionRooms", "aiDmSessions"];
+function normalizeAccount(raw) {
+  const acct = raw && typeof raw === "object" ? raw : {};
+  const stats = { ...defaultStats(), ...(acct.stats || {}) };
+  for (const k of STAT_ARRAY_KEYS) stats[k] = Array.isArray(stats[k]) ? [...new Set(stats[k].map(String))] : [];
+  for (const k of Object.keys(stats)) {
+    if (!STAT_ARRAY_KEYS.includes(k)) stats[k] = Number.isFinite(Number(stats[k])) ? Number(stats[k]) : 0;
+  }
+  acct.stats = stats;
+  acct.displayName = clampStr(acct.displayName || acct.username || "", 30);
+  acct.avatarPortraitId = PORTRAIT_IDS.includes(acct.avatarPortraitId) ? acct.avatarPortraitId : "human-fighter";
+  acct.unlocked = acct.unlocked && typeof acct.unlocked === "object" ? acct.unlocked : {};
+  acct.pendingUnlocks = Array.isArray(acct.pendingUnlocks) ? acct.pendingUnlocks.filter((id) => ACHIEVEMENTS.some((a) => a.id === id)) : [];
+  acct.history = Array.isArray(acct.history) ? acct.history.slice(0, 100) : [];
+  acct.rooms = acct.rooms && typeof acct.rooms === "object" && !Array.isArray(acct.rooms) ? acct.rooms : {};
+  acct.characters = Array.isArray(acct.characters) ? acct.characters.slice(0, 50) : [];
+  return acct;
+}
+function metricProgress(stats, metric) {
+  const v = stats?.[metric];
+  if (Array.isArray(v)) return v.length;
+  return Number.isFinite(Number(v)) ? Number(v) : 0;
+}
+// 評估成就：新解鎖寫入 unlockedAt + pendingUnlocks（前端 toast 後呼叫 ack-unlocks 清除）。
+export function evaluateAchievements(acct) {
+  const newly = [];
+  for (const a of ACHIEVEMENTS) {
+    if (acct.unlocked[a.id]) continue;
+    if (metricProgress(acct.stats, a.metric) >= a.target) {
+      acct.unlocked[a.id] = now();
+      if (!acct.pendingUnlocks.includes(a.id)) acct.pendingUnlocks.push(a.id);
+      newly.push(a);
+    }
+  }
+  return newly;
+}
+export function publicProfile(acctRaw) {
+  const acct = normalizeAccount(JSON.parse(JSON.stringify(acctRaw || {})));
+  const achievements = ACHIEVEMENTS.map((a) => ({
+    id: a.id, name: a.name, category: a.category, desc: a.desc, tier: a.tier, icon: a.icon,
+    metric: a.metric, target: a.target,
+    progress: Math.min(metricProgress(acct.stats, a.metric), a.target),
+    unlocked: !!acct.unlocked[a.id],
+    unlockedAt: acct.unlocked[a.id] || null,
+  }));
+  const rooms = Object.values(acct.rooms)
+    .sort((a, b) => String(b.lastSeenAt || "").localeCompare(String(a.lastSeenAt || "")));
+  return {
+    username: acct.username,
+    displayName: acct.displayName,
+    avatarPortraitId: acct.avatarPortraitId,
+    createdAt: acct.createdAt || null,
+    lastLoginAt: acct.lastLoginAt || null,
+    stats: acct.stats,
+    achievements,
+    unlockedCount: achievements.filter((a) => a.unlocked).length,
+    totalAchievements: ACHIEVEMENTS.length,
+    history: acct.history,
+    rooms,
+    characters: acct.characters,
+    pendingUnlocks: [...acct.pendingUnlocks],
+  };
+}
+
+// ---- 密碼（PBKDF2-HMAC-SHA256，WebCrypto；只存 salt+hash，絕不存明文）----
+function bytesToHex(bytes) { return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join(""); }
+function hexToBytes(hex) {
+  const clean = String(hex || "").replace(/[^0-9a-f]/gi, "");
+  const out = new Uint8Array(Math.floor(clean.length / 2));
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+export async function hashPassword(password, saltHex, iterations = PBKDF2_ITERATIONS) {
+  const salt = saltHex ? hexToBytes(saltHex) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(password)), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256);
+  return { algo: "PBKDF2-SHA-256", iterations, salt: bytesToHex(salt), hash: bytesToHex(new Uint8Array(bits)) };
+}
+export async function verifyPassword(password, stored) {
+  if (!stored?.salt || !stored?.hash) return false;
+  const derived = await hashPassword(password, stored.salt, clampInt(stored.iterations, 1, 1000000, PBKDF2_ITERATIONS));
+  const a = hexToBytes(derived.hash), b = hexToBytes(stored.hash);
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+// ---- Session（cookie 或 Authorization: Bearer；KV 只存 token 的 sha256）----
+function randomToken() {
+  return bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
+}
+function sessionTokenFromRequest(request) {
+  const auth = request.headers.get("authorization") || "";
+  const bearer = auth.match(/^Bearer\s+(.+)$/i);
+  if (bearer) return bearer[1].trim();
+  const cookie = request.headers.get("cookie") || "";
+  for (const part of cookie.split(";")) {
+    const [k, ...rest] = part.trim().split("=");
+    if (k === ACCOUNT_SESSION_COOKIE) return decodeURIComponent(rest.join("=") || "");
+  }
+  return "";
+}
+function sessionCookie(request, token, maxAge) {
+  const secure = (() => { try { return new URL(request.url).protocol === "https:"; } catch { return false; } })();
+  return `${ACCOUNT_SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+}
+function jsonWithCookie(data, status, cookie) {
+  const res = json(data, status);
+  res.headers.append("set-cookie", cookie);
+  return res;
+}
+async function createAccountSession(env, request, acct) {
+  const token = randomToken();
+  const expiresAt = new Date(Date.now() + ACCOUNT_SESSION_TTL * 1000).toISOString();
+  await env.ACCOUNTS.put(`session:${await sha256(token)}`,
+    JSON.stringify({ username: acct.username, createdAt: now(), expiresAt }),
+    { expirationTtl: ACCOUNT_SESSION_TTL });
+  return sessionCookie(request, token, ACCOUNT_SESSION_TTL);
+}
+// 回傳 { account, username, token } 或 null；任何失敗都回 null（遊戲不受影響）。
+export async function resolveAccount(request, env) {
+  if (!accountsEnabled(env)) return null;
+  try {
+    const token = sessionTokenFromRequest(request);
+    if (!token) return null;
+    const rawSession = await env.ACCOUNTS.get(`session:${await sha256(token)}`);
+    if (!rawSession) return null;
+    const session = JSON.parse(rawSession);
+    if (!session.username || (session.expiresAt && Date.parse(session.expiresAt) < Date.now())) return null;
+    const raw = await env.ACCOUNTS.get(`account:${String(session.username).toLowerCase()}`);
+    if (!raw) return null;
+    const account = normalizeAccount(JSON.parse(raw));
+    return { account, username: account.username, token };
+  } catch { return null; }
+}
+
+// ---- 事件記錄（遊戲操作成功後呼叫；失敗吞掉不擋遊戲）----
+function historyEntry(type, title, detail, room) {
+  return {
+    id: uid(), at: now(), type, title: clampStr(title, 80), detail: clampStr(detail || "", 200),
+    roomCode: room?.code || null, scenarioId: room?.adventure?.id || null,
+  };
+}
+function addUnique(arr, value, cap = 500) {
+  if (value && !arr.includes(value)) { arr.push(value); if (arr.length > cap) arr.splice(0, arr.length - cap); }
+}
+function touchAccountRoom(acct, room, role, completed) {
+  if (!room?.code) return;
+  const prev = acct.rooms[room.code] || {};
+  acct.rooms[room.code] = {
+    code: room.code,
+    name: room.name || prev.name || "",
+    role: role || prev.role || "player",
+    scenarioId: room.adventure?.id || prev.scenarioId || null,
+    scenarioTitle: room.adventure?.title || prev.scenarioTitle || "",
+    joinedAt: prev.joinedAt || now(),
+    lastSeenAt: now(),
+    completed: completed !== undefined ? !!completed : !!prev.completed,
+  };
+  const codes = Object.keys(acct.rooms);
+  if (codes.length > 100) {
+    codes.sort((a, b) => String(acct.rooms[a].lastSeenAt).localeCompare(String(acct.rooms[b].lastSeenAt)));
+    for (const code of codes.slice(0, codes.length - 100)) delete acct.rooms[code];
+  }
+}
+// mutator(acct) 同步修改 stats/history/rooms/characters；之後評估成就並寫回 KV。
+async function recordAccountEvent(env, username, mutator) {
+  if (!accountsEnabled(env) || !username) return null;
+  try {
+    const key = `account:${String(username).toLowerCase()}`;
+    const raw = await env.ACCOUNTS.get(key);
+    if (!raw) return null;
+    const acct = normalizeAccount(JSON.parse(raw));
+    mutator(acct);
+    const newly = evaluateAchievements(acct);
+    for (const a of newly) {
+      acct.history.unshift(historyEntry("achievement-unlocked", `成就解鎖：${a.name}`, a.desc, null));
+    }
+    acct.history = acct.history.slice(0, 100);
+    acct.characters = acct.characters.slice(0, 50);
+    acct.updatedAt = now();
+    await env.ACCOUNTS.put(key, JSON.stringify(acct));
+    return acct;
+  } catch { return null; }
+}
+function linkedUsernames(room) {
+  return [...new Set((room.players || []).map((p) => p.accountUsername).filter(Boolean))];
+}
+// 對房內所有已連結帳號各記錄一次（同帳號多玩家去重）；mutator(acct, username)。
+async function recordForLinkedPlayers(env, room, mutator) {
+  for (const username of linkedUsernames(room)) {
+    await recordAccountEvent(env, username, (acct) => mutator(acct, username));
+  }
+}
+// 回合推進成功：全員 roundsPlayed（AI DM 房另計 aiRounds）。
+async function recordTurnAdvance(env, room, outcome) {
+  if (!outcome?.advanced) return;
+  await recordForLinkedPlayers(env, room, (acct) => {
+    acct.stats.roundsPlayed += 1;
+    if (room.aiDm) {
+      acct.stats.aiRounds += 1;
+      addUnique(acct.stats.aiDmSessions, room.code);
+    }
+    touchAccountRoom(acct, room);
+  });
+}
+function upsertAccountCharacter(acct, rec, roomCode) {
+  const prev = acct.characters.find((c) => c.id === rec.id);
+  const entry = {
+    id: rec.id, name: rec.name, className: rec.className || "", ancestry: rec.ancestry || "",
+    level: rec.level || 1, roomCode: roomCode || prev?.roomCode || null,
+    createdAt: prev?.createdAt || now(),
+  };
+  if (prev) Object.assign(prev, entry); else acct.characters.unshift(entry);
+  acct.characters = acct.characters.slice(0, 50);
+}
+
+// ---- Auth API ----
+const ACCOUNTS_DISABLED_ERROR = "帳號系統尚未啟用：站長需先建立 Cloudflare KV namespace 並綁定 ACCOUNTS 後才能註冊／登入。遊戲本身不受影響，可直接開房遊玩。";
+async function handleAuth(request, env, path) {
+  if (!accountsEnabled(env)) return json({ error: ACCOUNTS_DISABLED_ERROR, accountsEnabled: false }, 501);
+  try {
+    if (path === "/api/auth/register" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const username = String(body.username || "").trim();
+      const password = String(body.password || "");
+      if (!USERNAME_RE.test(username)) return json({ error: "帳號需為 3–24 個英文字母、數字或 _ . -" }, 400);
+      if (password.length < 6) return json({ error: "密碼至少需要 6 個字元" }, 400);
+      if (password.length > 128) return json({ error: "密碼太長（上限 128 個字元）" }, 400);
+      const displayName = clampStr(String(body.displayName || username).trim() || username, 30);
+      let avatarPortraitId = "human-fighter";
+      if (body.avatarPortraitId !== undefined) {
+        if (!PORTRAIT_IDS.includes(body.avatarPortraitId)) return json({ error: "未知的內建形象，請從圖庫選擇" }, 400);
+        avatarPortraitId = body.avatarPortraitId;
+      }
+      const key = `account:${username.toLowerCase()}`;
+      if (await env.ACCOUNTS.get(key)) return json({ error: "這個帳號已被使用，請換一個" }, 409);
+      const acct = normalizeAccount({
+        username, displayName, avatarPortraitId,
+        createdAt: now(), lastLoginAt: now(),
+        password: await hashPassword(password),
+        stats: defaultStats(), unlocked: {}, pendingUnlocks: [], history: [], rooms: {}, characters: [],
+      });
+      acct.history.unshift(historyEntry("account-created", "建立帳號", `歡迎來到骰塔編年史，${displayName}。`, null));
+      await env.ACCOUNTS.put(key, JSON.stringify(acct));
+      const cookie = await createAccountSession(env, request, acct);
+      return jsonWithCookie({ account: publicProfile(acct), accountsEnabled: true }, 201, cookie);
+    }
+    if (path === "/api/auth/login" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const username = String(body.username || "").trim();
+      const password = String(body.password || "");
+      const lower = username.toLowerCase();
+      const failKey = `loginfail:${lower}`;
+      let fail = null;
+      try { const rawFail = await env.ACCOUNTS.get(failKey); fail = rawFail ? JSON.parse(rawFail) : null; } catch { fail = null; }
+      if (fail?.lockedUntil && Date.parse(fail.lockedUntil) > Date.now()) {
+        const mins = Math.max(1, Math.ceil((Date.parse(fail.lockedUntil) - Date.now()) / 60000));
+        return json({ error: `登入失敗次數過多，帳號已暫時鎖定，請 ${mins} 分鐘後再試` }, 429);
+      }
+      const raw = USERNAME_RE.test(username) ? await env.ACCOUNTS.get(`account:${lower}`) : null;
+      const acct = raw ? normalizeAccount(JSON.parse(raw)) : null;
+      const ok = acct ? await verifyPassword(password, acct.password) : false;
+      if (!ok) {
+        const count = (fail?.lockedUntil && Date.parse(fail.lockedUntil) <= Date.now() ? 0 : (fail?.count || 0)) + 1;
+        if (count >= 5) {
+          const lockedUntil = new Date(Date.now() + 15 * 60000).toISOString();
+          await env.ACCOUNTS.put(failKey, JSON.stringify({ count, lockedUntil }), { expirationTtl: 900 });
+          return json({ error: "登入失敗次數過多，帳號已暫時鎖定，請 15 分鐘後再試" }, 429);
+        }
+        await env.ACCOUNTS.put(failKey, JSON.stringify({ count, lockedUntil: null }), { expirationTtl: 900 });
+        return json({ error: "帳號或密碼不正確" }, 401);
+      }
+      await env.ACCOUNTS.delete(failKey).catch(() => {});
+      acct.lastLoginAt = now();
+      await env.ACCOUNTS.put(`account:${lower}`, JSON.stringify(acct));
+      const cookie = await createAccountSession(env, request, acct);
+      return jsonWithCookie({ account: publicProfile(acct), accountsEnabled: true }, 200, cookie);
+    }
+    if (path === "/api/auth/logout" && request.method === "POST") {
+      const token = sessionTokenFromRequest(request);
+      if (token) await env.ACCOUNTS.delete(`session:${await sha256(token)}`).catch(() => {});
+      return jsonWithCookie({ ok: true, accountsEnabled: true }, 200, sessionCookie(request, "", 0));
+    }
+    if (path === "/api/auth/me" && request.method === "GET") {
+      const auth = await resolveAccount(request, env);
+      if (!auth) return json({ error: "尚未登入", accountsEnabled: true }, 401);
+      return json({ account: publicProfile(auth.account), accountsEnabled: true });
+    }
+    if (path === "/api/auth/profile" && request.method === "POST") {
+      const auth = await resolveAccount(request, env);
+      if (!auth) return json({ error: "尚未登入", accountsEnabled: true }, 401);
+      const body = await request.json().catch(() => ({}));
+      const acct = auth.account;
+      if (body.displayName !== undefined) {
+        const displayName = clampStr(String(body.displayName).trim(), 30);
+        if (!displayName) return json({ error: "顯示名稱不能是空的" }, 400);
+        acct.displayName = displayName;
+      }
+      if (body.avatarPortraitId !== undefined) {
+        if (!PORTRAIT_IDS.includes(body.avatarPortraitId)) return json({ error: "未知的內建形象，請從圖庫選擇" }, 400);
+        acct.avatarPortraitId = body.avatarPortraitId;
+      }
+      acct.updatedAt = now();
+      await env.ACCOUNTS.put(`account:${acct.username.toLowerCase()}`, JSON.stringify(acct));
+      return json({ account: publicProfile(acct), accountsEnabled: true });
+    }
+    if (path === "/api/auth/ack-unlocks" && request.method === "POST") {
+      const auth = await resolveAccount(request, env);
+      if (!auth) return json({ error: "尚未登入", accountsEnabled: true }, 401);
+      const acct = auth.account;
+      acct.pendingUnlocks = [];
+      acct.updatedAt = now();
+      await env.ACCOUNTS.put(`account:${acct.username.toLowerCase()}`, JSON.stringify(acct));
+      return json({ ok: true, account: publicProfile(acct), accountsEnabled: true });
+    }
+    return json({ error: "not found", accountsEnabled: true }, 404);
+  } catch {
+    return json({ error: "帳號系統暫時無法使用，請稍後再試；遊戲本身不受影響。", accountsEnabled: true }, 500);
+  }
+}
+
 // ---- 房間操作（純邏輯，DO 與本地 in-memory 共用）----
 export async function handleRoomOp(room, op, body, env, hooks) {
   // room 為 null 表示房間不存在（create 除外）；hooks.persist 供自動推進 claim 時先落盤（DO 去重）
@@ -1159,6 +1551,16 @@ export async function handleRoomOp(room, op, body, env, hooks) {
     r.expiresAt = new Date(Date.now() + ttlDays * 86400_000).toISOString();
     const rawToken = uid();
     r.players[0].tokenHash = await tokenHash(env, rawToken);
+    await recordAccountEvent(env, r.players[0].accountUsername, (acct) => {
+      acct.stats.roomsEntered += 1;
+      acct.stats.roomsCreated += 1;
+      addUnique(acct.stats.scenariosPlayed, r.adventure.id);
+      addUnique(acct.stats.sessionRooms, r.code);
+      if (r.aiDm) addUnique(acct.stats.aiDmSessions, r.code);
+      acct.stats.maxPartySize = Math.max(acct.stats.maxPartySize, r.players.length);
+      touchAccountRoom(acct, r, "host", false);
+      acct.history.unshift(historyEntry("room-created", `建立房間《${r.name}》`, `劇本《${r.adventure.title}》${r.aiDm ? "（AI DM）" : ""}`, r));
+    });
     return { room: r, status: 201, data: { code: r.code, playerId: r.hostId, token: rawToken, room: publicView(r, r.hostId) } };
   }
   if (!room) return { room: null, status: 404, data: { error: "找不到這個房間代碼" } };
@@ -1178,7 +1580,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
     const maxPlayers = clampInt(env.MAX_PLAYERS_PER_ROOM, 2, 50, 12);
     if (room.players.length >= maxPlayers) return { room, status: 403, data: { error: `房間已滿（上限 ${maxPlayers} 人）` } };
     const rawToken = uid();
-    const player = { id: uid(), displayName: clampStr(body.displayName || "冒險者", 30), isHost: false, joinedAt: now(), tokenHash: await tokenHash(env, rawToken) };
+    const player = { id: uid(), displayName: clampStr(body.displayName || "冒險者", 30), isHost: false, joinedAt: now(), tokenHash: await tokenHash(env, rawToken), accountUsername: USERNAME_RE.test(String(body._accountUsername || "")) ? String(body._accountUsername) : null };
     room.players.push(player);
     // 中途加入者成為本回合等待名單；原本停在 dm 的回合回到 waiting 並允許再次自動推進
     if (room.turnFlow.phase === "dm" && !room.combat?.active && !turnAllActed(room)) {
@@ -1188,6 +1590,25 @@ export async function handleRoomOp(room, op, body, env, hooks) {
     }
     room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `${player.displayName} 加入了房間。` });
     room.updatedAt = now();
+    // 加入者計入場次；房主計 friendsInvited；全員更新 maxPartySize（同帳號去重只記一次）
+    const hostUsername = room.players.find((p) => p.isHost)?.accountUsername || null;
+    await recordForLinkedPlayers(env, room, (acct, username) => {
+      acct.stats.maxPartySize = Math.max(acct.stats.maxPartySize, room.players.length);
+      if (username === player.accountUsername) {
+        acct.stats.roomsEntered += 1;
+        acct.stats.roomsJoined += 1;
+        addUnique(acct.stats.scenariosPlayed, room.adventure.id);
+        addUnique(acct.stats.sessionRooms, room.code);
+        if (room.aiDm) addUnique(acct.stats.aiDmSessions, room.code);
+        touchAccountRoom(acct, room, username === hostUsername ? "host" : "player");
+        acct.history.unshift(historyEntry("room-joined", `加入房間《${room.name}》`, `劇本《${room.adventure.title}》`, room));
+      } else {
+        touchAccountRoom(acct, room, username === hostUsername ? "host" : undefined);
+      }
+      if (hostUsername && username === hostUsername && username !== player.accountUsername) {
+        acct.stats.friendsInvited += 1;
+      }
+    });
     return { room, status: 200, data: { code: room.code, playerId: player.id, token: rawToken, room: publicView(room, player.id) } };
   }
 
@@ -1204,6 +1625,11 @@ export async function handleRoomOp(room, op, body, env, hooks) {
     const action = body.action;
     if (action === "export") {
       // 任何成員可匯出自己看得到的版本（DM 筆記僅房主版含）；關閉後仍可匯出
+      await recordAccountEvent(env, player.accountUsername, (acct) => {
+        acct.stats.exports += 1;
+        touchAccountRoom(acct, room, player.isHost ? "host" : undefined);
+        acct.history.unshift(historyEntry("room-exported", `匯出房間《${room.name}》紀錄`, `劇本《${room.adventure.title}》`, room));
+      });
       return { room, status: 200, data: { export: { format: "dicetower-room-export-v1", exportedAt: now(), exportedBy: player.displayName, room: publicView(room, player.id) } } };
     }
     if (!player.isHost) return { room, status: 403, data: { error: "只有房主（DM）可以關閉、重新開啟或刪除房間" } };
@@ -1213,6 +1639,13 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         room.closedAt = now();
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "⚿ 房主已關閉房間。本房間成為唯讀封存：可查看紀錄、角色與提要，但不能發言、擲骰、移動棋子或使用 AI。房主可重新開啟。" });
         room.updatedAt = now();
+        // 結團：全員計封存 + 劇本完成（只在 open→closed 轉換時計一次）
+        await recordForLinkedPlayers(env, room, (acct, username) => {
+          acct.stats.roomsArchived += 1;
+          addUnique(acct.stats.scenariosCompleted, room.adventure.id);
+          touchAccountRoom(acct, room, username === player.accountUsername ? "host" : undefined, true);
+          acct.history.unshift(historyEntry("room-closed", `房間《${room.name}》封存結團`, `完成劇本《${room.adventure.title}》`, room));
+        });
       }
       return { room, status: 200, data: { room: publicView(room, player.id) } };
     }
@@ -1222,6 +1655,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         room.closedAt = null;
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "⚿ 房主已重新開啟房間，可以繼續冒險了。" });
         room.updatedAt = now();
+        await recordForLinkedPlayers(env, room, (acct) => { touchAccountRoom(acct, room, undefined, false); });
       }
       return { room, status: 200, data: { room: publicView(room, player.id) } };
     }
@@ -1284,6 +1718,18 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       };
       if (existing) Object.assign(existing, rec); else room.characters.push(rec);
       touch();
+      // 新角色才計 charactersCreated/classesPlayed（改職業不刷成就）；等級上限一律更新到角色擁有者帳號
+      const ownerUsername = room.players.find((p) => p.id === rec.ownerId)?.accountUsername || null;
+      await recordAccountEvent(env, ownerUsername, (acct) => {
+        if (!existing) {
+          acct.stats.charactersCreated += 1;
+          if (rec.className) addUnique(acct.stats.classesPlayed, rec.className, 50);
+          acct.history.unshift(historyEntry("character-created", `建立角色「${rec.name}」`, `${rec.ancestry} ${rec.className} Lv${rec.level}`.trim(), room));
+        }
+        acct.stats.maxLevel = Math.max(acct.stats.maxLevel, rec.level);
+        upsertAccountCharacter(acct, rec, room.code);
+        touchAccountRoom(acct, room);
+      });
       return { room, status: 200, data: { character: rec, room: publicView(room, player.id) } };
     }
     case "message": {
@@ -1304,6 +1750,16 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         acted = true;
         if (!room.combat?.active) outcome = await runTurnAdvance(room, env, hooks);
       }
+      if (marksActed || outcome?.advanced) {
+        await recordForLinkedPlayers(env, room, (acct, username) => {
+          if (marksActed && username === player.accountUsername) acct.stats.actionsTaken += 1;
+          if (outcome?.advanced) {
+            acct.stats.roundsPlayed += 1;
+            if (room.aiDm) { acct.stats.aiRounds += 1; addUnique(acct.stats.aiDmSessions, room.code); }
+          }
+          touchAccountRoom(acct, room);
+        });
+      }
       touch();
       const view = publicView(room, player.id);
       return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, acted, allActed: view.turnFlow.allActed, advanced: !!outcome?.advanced, autoAdvance: outcome } };
@@ -1319,6 +1775,16 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         characterId: rec.characterId, portraitId: rec.portraitId, portraitUrl: rec.portraitUrl,
       });
       touch();
+      const nat20s = r.sides === 20 ? r.kept.filter((d) => d === 20).length : 0;
+      const nat1s = r.sides === 20 ? r.kept.filter((d) => d === 1).length : 0;
+      await recordAccountEvent(env, player.accountUsername, (acct) => {
+        acct.stats.diceRolls += 1;
+        acct.stats.nat20 += nat20s;
+        acct.stats.nat1 += nat1s;
+        if (nat20s) acct.history.unshift(historyEntry("nat20", "擲出自然 20！", `${rec.author}${rec.label ? `（${rec.label}）` : ""}大成功`, room));
+        if (nat1s) acct.history.unshift(historyEntry("nat1", "擲出自然 1……", `${rec.author}${rec.label ? `（${rec.label}）` : ""}大失敗`, room));
+        touchAccountRoom(acct, room);
+      });
       return { room, status: 200, data: { roll: rec, room: publicView(room, player.id) } };
     }
     case "combat": {
@@ -1334,6 +1800,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
             hp: clampInt(e.hp, 0, 999, 10), maxHp: clampInt(e.maxHp, 1, 999, 10),
             ac: clampInt(e.ac, 0, 30, 10), conditions: clampStr(e.conditions, 120), isNpc: !!e.isNpc,
             characterId: ch?.id || null, portraitId, portraitUrl: checked.ok ? (checked.url || ch?.portraitUrl || null) : null,
+            cr: Math.min(30, Math.max(0, parseFloat(e.cr) || 0)), monsterId: e.monsterId ? clampStr(e.monsterId, 60) : null,
           };
         }).sort((a, b) => b.initiative - a.initiative);
         room.combat = { active: true, round: 1, turnIndex: 0, entries };
@@ -1356,6 +1823,13 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         if (body.hp !== undefined) e.hp = clampInt(body.hp, 0, 999, e.hp);
         if (body.conditions !== undefined) e.conditions = clampStr(body.conditions, 120);
       } else if (action === "end") {
+        // 結束前判定勝負：NPC 全倒（且至少一位 NPC）= 勝；PC 全站著 = 無傷勝
+        const entriesBefore = room.combat.entries || [];
+        const npcs = entriesBefore.filter((e) => e.isNpc);
+        const pcs = entriesBefore.filter((e) => !e.isNpc);
+        const combatWon = npcs.length >= 1 && npcs.every((e) => e.hp <= 0);
+        const noDeath = combatWon && pcs.length >= 1 && pcs.every((e) => e.hp > 0);
+        const maxCr = combatWon ? Math.max(0, ...npcs.map((e) => parseFloat(e.cr) || 0)) : 0;
         if (room.combat.round) room.turnFlow.round = room.combat.round;
         room.combat = { active: false, round: 0, turnIndex: 0, entries: [] };
         room.turnFlow.actedPlayerIds = [];
@@ -1363,6 +1837,15 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         room.turnFlow.notifiedRound = 0;
         syncCombatTurn(room);
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "戰鬥結束。" });
+        if (combatWon) {
+          await recordForLinkedPlayers(env, room, (acct) => {
+            acct.stats.combatWins += 1;
+            if (noDeath) acct.stats.combatNoDeathWins += 1;
+            acct.stats.maxCrDefeated = Math.max(acct.stats.maxCrDefeated, maxCr);
+            touchAccountRoom(acct, room);
+            acct.history.unshift(historyEntry("combat-win", "贏得一場戰鬥", `${noDeath ? "全員站著獲勝" : "險勝"}${maxCr ? `，最高 CR ${maxCr}` : ""}`, room));
+          });
+        }
       } else {
         return { room, status: 400, data: { error: "未知的戰鬥操作" } };
       }
@@ -1392,6 +1875,8 @@ export async function handleRoomOp(room, op, body, env, hooks) {
     }
     case "settings": {
       if (!isHost) return { room, status: 403, data: { error: "只有房主能改房間設定" } };
+      const prevScenarioId = room.adventure?.id;
+      const prevAiDm = room.aiDm;
       if (body.aiDm !== undefined) room.aiDm = !!body.aiDm;
       if (body.discordUrl !== undefined) {
         const checked = validateDiscordUrl(body.discordUrl);
@@ -1420,6 +1905,22 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       } else if (room.turnFlow.phase === "dm" && !room.combat?.active && !turnAllActed(room)) {
         room.turnFlow.phase = "waiting";
       }
+      const scenarioSwitched = body.scenarioId !== undefined && room.adventure.id !== prevScenarioId;
+      const aiDmTurnedOn = !prevAiDm && room.aiDm;
+      if (scenarioSwitched || aiDmTurnedOn || outcome?.advanced) {
+        await recordForLinkedPlayers(env, room, (acct, username) => {
+          if (scenarioSwitched && username === player.accountUsername) {
+            addUnique(acct.stats.scenariosPlayed, room.adventure.id);
+            acct.history.unshift(historyEntry("scenario-switched", `切換劇本《${room.adventure.title}》`, `房間《${room.name}》`, room));
+          }
+          if (aiDmTurnedOn) addUnique(acct.stats.aiDmSessions, room.code);
+          if (outcome?.advanced) {
+            acct.stats.roundsPlayed += 1;
+            if (room.aiDm) { acct.stats.aiRounds += 1; addUnique(acct.stats.aiDmSessions, room.code); }
+          }
+          touchAccountRoom(acct, room, username === player.accountUsername ? "host" : undefined);
+        });
+      }
       touch();
       const view = publicView(room, player.id);
       return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, advanced: !!outcome?.advanced, autoAdvance: outcome } };
@@ -1431,6 +1932,12 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       const res = await aiTurn(room, env, mode, clampStr(body.prompt || "請推進劇情", 500));
       if (!res.ok) {
         return { room, status: res.status, data: { error: res.error, ...(res.aiConfigured === false ? { aiConfigured: false } : {}) } };
+      }
+      if (mode === "dm") {
+        await recordForLinkedPlayers(env, room, (acct) => {
+          addUnique(acct.stats.aiDmSessions, room.code);
+          touchAccountRoom(acct, room);
+        });
       }
       touch();
       return { room, status: 200, data: { text: res.text, room: publicView(room, player.id) } };
@@ -1502,7 +2009,15 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         if (!text) return { room, status: 400, data: { error: "提要不能是空的" } };
         const existing = room.recaps.find((x) => x.id === body.recapId);
         if (existing) { existing.text = text; existing.title = clampStr(body.title || existing.title, 80); existing.updatedAt = now(); }
-        else room.recaps.push({ id: uid(), at: now(), title: clampStr(body.title || `第 ${room.recaps.length + 1} 場提要`, 80), text, source: "manual" });
+        else {
+          const recap = { id: uid(), at: now(), title: clampStr(body.title || `第 ${room.recaps.length + 1} 場提要`, 80), text, source: "manual" };
+          room.recaps.push(recap);
+          await recordAccountEvent(env, player.accountUsername, (acct) => {
+            acct.stats.recapsCreated += 1;
+            touchAccountRoom(acct, room, "host");
+            acct.history.unshift(historyEntry("recap-created", `建立提要《${recap.title}》`, `房間《${room.name}》`, room));
+          });
+        }
         room.storyMemory = {
           summary: clampStr(body.summary ?? room.storyMemory.summary, 2000),
           threads: clampStr(body.threads ?? room.storyMemory.threads, 2000),
@@ -1524,6 +2039,11 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         room.recaps.push(recap);
         room.storyMemory.summary = text.slice(0, 2000);
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `❧ AI 產生了 session 提要：《${recap.title}》（DM 可編輯）。` });
+        await recordAccountEvent(env, player.accountUsername, (acct) => {
+          acct.stats.recapsCreated += 1;
+          touchAccountRoom(acct, room, "host");
+          acct.history.unshift(historyEntry("recap-created", `AI 產生提要《${recap.title}》`, `房間《${room.name}》`, room));
+        });
         touch();
         return { room, status: 200, data: { recap, room: publicView(room, player.id) } };
       } else if (body.action === "delete") {
@@ -1536,6 +2056,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       const ch = room.characters.find((x) => x.id === body.characterId && (isHost || x.ownerId === player.id));
       if (!ch) return { room, status: 404, data: { error: "找不到角色或無權操作" } };
       Object.assign(ch, sanitizeCharacterDepth({}, ch));
+      const prevLevel = ch.level || 1;
       const act = body.action;
       const say = (text) => room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text, characterId: ch.id, portraitId: ch.portraitId, portraitUrl: ch.portraitUrl });
       if (act === "shortRest") {
@@ -1588,6 +2109,17 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         for (const k of ["pp","gp","ep","sp","cp"]) if (body.delta?.[k] !== undefined) ch.currency[k] = Math.max(0, ch.currency[k] + clampInt(body.delta[k], -999999, 999999, 0));
       } else return { room, status: 400, data: { error: "未知的角色操作" } };
       ch.updatedAt = now();
+      if (act === "xp" || act === "levelUp") {
+        const ownerUsername = room.players.find((p) => p.id === ch.ownerId)?.accountUsername || null;
+        await recordAccountEvent(env, ownerUsername, (acct) => {
+          acct.stats.maxLevel = Math.max(acct.stats.maxLevel, ch.level);
+          upsertAccountCharacter(acct, ch, room.code);
+          if (ch.level > prevLevel) {
+            acct.history.unshift(historyEntry("level-up", `「${ch.name}」升級到 ${ch.level} 級`, `${ch.ancestry || ""} ${ch.className || ""}`.trim(), room));
+          }
+          touchAccountRoom(acct, room);
+        });
+      }
       touch();
       return { room, status: 200, data: { character: ch, room: publicView(room, player.id) } };
     }
@@ -1662,6 +2194,10 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         if (action === "skip") systemMsg(room, `⏭ ${cur.name} 跳過本回合。`);
         moveCombatNext(room);
         const chain = resolveNpcChain(room);
+        await recordAccountEvent(env, (owner || player).accountUsername, (acct) => {
+          acct.stats.actionsTaken += 1;
+          touchAccountRoom(acct, room);
+        });
         touch();
         const view = publicView(room, player.id);
         return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, acted: true, allActed: false, advanced: true, autoAdvance: { triggered: true, advanced: true, reason: "combat-advanced", resolvedNpc: chain.resolved, guard: chain.guard } } };
@@ -1675,6 +2211,14 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         if (action === "skip") systemMsg(room, `⏭ ${playerTurnLabel(room, player).name} 跳過本回合。`);
       }
       const outcome = await runTurnAdvance(room, env, hooks);
+      await recordForLinkedPlayers(env, room, (acct, username) => {
+        if (!already && username === player.accountUsername) acct.stats.actionsTaken += 1;
+        if (outcome?.advanced) {
+          acct.stats.roundsPlayed += 1;
+          if (room.aiDm) { acct.stats.aiRounds += 1; addUnique(acct.stats.aiDmSessions, room.code); }
+        }
+        touchAccountRoom(acct, room);
+      });
       touch();
       const view = publicView(room, player.id);
       return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, acted: true, alreadyActed: already, allActed: view.turnFlow.allActed, advanced: !!outcome.advanced, autoAdvance: outcome } };
@@ -1690,6 +2234,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       if (turnedOn && !room.combat?.active && turnAllActed(room)) {
         outcome = await runTurnAdvance(room, env, hooks, { retry: true });
       }
+      await recordTurnAdvance(env, room, outcome);
       touch();
       const view = publicView(room, player.id);
       return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, advanced: !!outcome?.advanced, autoAdvance: outcome } };
@@ -1714,6 +2259,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, acted: true, allActed: false, advanced: true, autoAdvance: { triggered: true, advanced: true, reason: "combat-advanced", resolvedNpc: chain.resolved, guard: chain.guard } } };
       }
       const outcome = await runTurnAdvance(room, env, hooks, { manual: true, force: body.force === true });
+      await recordTurnAdvance(env, room, outcome);
       touch();
       const view = publicView(room, player.id);
       return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, allActed: view.turnFlow.allActed, advanced: !!outcome.advanced, autoAdvance: outcome } };
@@ -1769,11 +2315,11 @@ export default {
     const allowed = String(env.ALLOWED_ORIGINS || "").split(",").map((x) => x.trim()).filter(Boolean);
     const corsOrigin = origin && (allowed.includes(origin) || allowed.includes("*")) ? origin : null;
     if (request.method === "OPTIONS" && corsOrigin) {
-      return new Response(null, { headers: { "access-control-allow-origin": corsOrigin, "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type,x-player-token" } });
+      return new Response(null, { headers: { "access-control-allow-origin": corsOrigin, "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type,x-player-token,authorization", "access-control-allow-credentials": "true" } });
     }
     const withCors = (res) => {
       if (!corsOrigin) return res;
-      const h = new Headers(res.headers); h.set("access-control-allow-origin", corsOrigin);
+      const h = new Headers(res.headers); h.set("access-control-allow-origin", corsOrigin); h.set("access-control-allow-credentials", "true");
       return new Response(res.body, { status: res.status, headers: h });
     };
     const res = await route(request, env, url, path);
@@ -1790,8 +2336,9 @@ async function route(request, env, url, path) {
     if (path === "/icon-maskable.svg") return textRes(LOGO_MASKABLE_SVG, "image/svg+xml; charset=utf-8");
     if (path === "/icon-192.png" || path === "/apple-touch-icon.png") return new Response(await iconPng(192), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
     if (path === "/icon-512.png") return new Response(await iconPng(512), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
-    if (path === "/api/health") return json({ ok: true, aiConfigured: aiConfigured(env), ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), storage: env.ROOMS ? "durable-object" : "memory-dev-only" });
-    if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: aiProvider(env), ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), publicBaseUrl: env.PUBLIC_BASE_URL || null, turnAutoMinIntervalMs: turnMinIntervalMs(env), scenarios: scenarioCatalog(), portraitIds: PORTRAIT_IDS, builtinMaps: BUILTIN_MAPS, spells: SPELLS, monsters: MONSTERS, characterPresets: CLASS_PRESETS });
+    if (path === "/api/health") return json({ ok: true, aiConfigured: aiConfigured(env), ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), accountsEnabled: accountsEnabled(env), storage: env.ROOMS ? "durable-object" : "memory-dev-only" });
+    if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: aiProvider(env), ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), accountsEnabled: accountsEnabled(env), achievements: achievementCatalog(), publicBaseUrl: env.PUBLIC_BASE_URL || null, turnAutoMinIntervalMs: turnMinIntervalMs(env), scenarios: scenarioCatalog(), portraitIds: PORTRAIT_IDS, builtinMaps: BUILTIN_MAPS, spells: SPELLS, monsters: MONSTERS, characterPresets: CLASS_PRESETS });
+    if (path.startsWith("/api/auth/")) return handleAuth(request, env, path);
 
     if (path === "/api/tts" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
@@ -1814,6 +2361,10 @@ async function route(request, env, url, path) {
       const body = await request.json().catch(() => ({}));
       if (body.password) body.passwordHash = await sha256(clampStr(body.password, 100));
       delete body.password;
+      // 帳號連結由伺服器 session 決定，client 傳的 _accountUsername 一律剝除
+      delete body._accountUsername;
+      const auth = await resolveAccount(request, env);
+      if (auth) body._accountUsername = auth.username;
       // 先產生代碼決定 DO，再建立；碰撞時重試
       for (let i = 0; i < 5; i++) {
         const code = roomCode();
@@ -1839,6 +2390,9 @@ async function route(request, env, url, path) {
       }
       if (request.method === "POST" && (sub || turnSub)) {
         const body = await request.json().catch(() => ({}));
+        delete body._accountUsername;
+        const auth = await resolveAccount(request, env);
+        if (auth) body._accountUsername = auth.username;
         const opMap = { join: "join", characters: "character", messages: "message", roll: "roll", combat: "combat", tokens: "token", settings: "settings", ai: "ai", map: "map", handouts: "handout", recap: "recap", "character-actions": "characterAction", encounters: "encounter", lifecycle: "lifecycle" };
         const turnOpMap = { end: "turnEnd", settings: "turnSettings", advance: "turnAdvance" };
         return dispatch(env, code, turnSub ? turnOpMap[turnSub] : opMap[sub], body);

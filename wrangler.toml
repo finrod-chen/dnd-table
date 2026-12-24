@@ -13,10 +13,25 @@ keep_vars = true
 directory = "./public"
 binding = "ASSETS"
 
-# 房間狀態：每房一個 Durable Object（SQLite-backed）。這是唯一的 storage binding。
+# 房間狀態：每房一個 Durable Object（SQLite-backed）。
 [[durable_objects.bindings]]
 name = "ROOMS"
 class_name = "RoomDO"
+
+# 帳號 / 玩家歷史 / 成就：Cloudflare KV，binding 名稱 ACCOUNTS，
+# namespace 為 Finrod 已在 Dashboard 建立並綁定的 dnd-table-accounts。
+# 重要：wrangler.toml 是部署的 source of truth；keep_vars = true 只保留
+# Dashboard 的 plain vars，不保留未寫在設定檔裡的 bindings。Git 部署時
+# 若這裡沒有 [[kv_namespaces]]，Dashboard 手動綁的 ACCOUNTS 可能被移除；
+# 若只寫 binding 不寫 id，automatic provisioning 會另外建立新 namespace，
+# 不是既有的 dnd-table-accounts。因此必須把既有 namespace id 寫在這裡，
+# 之後每次 Git 部署都會綁回同一個 namespace，帳號資料不中斷。
+# 本地 wrangler dev 若要帳號功能，另外加 preview_id。
+# 若暫時不啟用帳號：可整段 [[kv_namespaces]] 註解掉，遊戲照常運作，
+# /api/config 會回 accountsEnabled:false、auth 端點回 501（但下次部署會移除綁定）。
+[[kv_namespaces]]
+binding = "ACCOUNTS"
+id = "abdcc31d3036489e8ca491a099f9630d"
 
 [[migrations]]
 tag = "v1"

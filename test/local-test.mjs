@@ -11,7 +11,7 @@ async function call(env, method, path, body, headers = {}) {
     method, headers: { "content-type": "application/json", ...headers },
     body: body ? JSON.stringify(body) : undefined,
   }), env);
-  return { status: res.status, data: await res.json().catch(() => ({})) };
+  return { status: res.status, data: await res.json().catch(() => ({})), headers: res.headers };
 }
 
 const env = { SESSION_SECRET: "test-secret", MAX_PLAYERS_PER_ROOM: "12", ROOM_TTL_DAYS: "30" };
@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v9", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v9"));
+check("service worker served v10", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v10"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -566,7 +566,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   const html3 = fs3.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   check("房內精簡頂欄 CSS", html3.includes("body.in-room header{display:flex") && html3.includes("body.in-room header") && html3.includes("body.in-room header .subtitle,body.in-room .header-orn{display:none}"));
   check("設定集中設定分頁（房間選單已移除）", !html3.includes('id="roomMenu"') && html3.includes('id="tab-settings"') && html3.includes('data-tab="settings"') && html3.includes('id="copyLink"') && html3.includes('id="settingsActions"') && html3.includes('id="discordArea"') && html3.includes('id="menuGuide"'));
-  check("底部 tab 精簡七分頁", html3.includes("nav.tabs button{padding:6px 1px 7px") && (html3.match(/data-tab=/g) || []).length === 7);
+  check("底部 tab 精簡八分頁", html3.includes("nav.tabs button{padding:6px 1px 7px") && (html3.match(/data-tab=/g) || []).length === 8);
   check("建角範本 UI 與進階收合", html3.includes('id="presetGrid"') && html3.includes('id="presetSummary"') && html3.includes('id="presetCreate"') && html3.includes("一鍵建立並開始") && html3.includes('<details class="advanced" id="advancedChar">') && html3.includes("自訂進階設定（熟悉後再改動）"));
   check("狀態欄 safe-area 保留", html3.includes("env(safe-area-inset-top") && html3.includes("viewport-fit=cover"));
 }
@@ -646,7 +646,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
   check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  check("SW 快取 v9", sw.includes("dicetower-shell-v9"));
+  check("SW 快取 v10", sw.includes("dicetower-shell-v10"));
 }
 
 // ---- 自動回合流程 turnFlow 狀態機 ----
@@ -955,7 +955,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   }
   check("設定頁自動推進開關文案", html.includes("全員行動後自動推進") && html.includes("AI 隊友每回合自動行動") && html.includes('id="setAutoAdvance"') && html.includes('id="setAutoCompanion"'));
   check("設定頁 AI DM/隊友開關", html.includes('id="toggleAiDm"') && html.includes('id="addCompanion"'));
-  check("七分頁順序", [...html.matchAll(/data-tab="(\w+)"/g)].map(m => m[1]).join() === "table,characters,combat,adventure,rules,guide,settings");
+  check("八分頁順序", [...html.matchAll(/data-tab="(\w+)"/g)].map(m => m[1]).join() === "table,characters,combat,adventure,rules,guide,profile,settings");
   // 回合 UI 與 API 串接
   check("回合 chips 等待/已行動/全員", html.includes("⏳ 等待中") && html.includes("✓ 已行動") && html.includes("全員已行動") && html.includes("自動推進中") && html.includes("turn-chip"));
   check("我的回合高亮", html.includes("my-turn") && html.includes("輪到你了"));
@@ -982,7 +982,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("發言身分輪詢保留+頂欄不換行", html.includes("speakPrev") && html.includes(".room-slim{flex-wrap:nowrap"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v9 前後端一致", sw.includes("dicetower-shell-v9") && workerSrc.includes("dicetower-shell-v9") && !sw.includes("dicetower-shell-v8"));
+  check("SW v10 前後端一致", sw.includes("dicetower-shell-v10") && workerSrc.includes("dicetower-shell-v10") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1016,7 +1016,76 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("手動朗讀走 speakText", html.includes("await speakText(m.text,m.id)") && html.includes('data-speak='));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v9 前後端一致", sw.includes("dicetower-shell-v9") && workerSrc.includes("dicetower-shell-v9") && !sw.includes("dicetower-shell-v8"));
+  check("SW v10 前後端一致", sw.includes("dicetower-shell-v10") && workerSrc.includes("dicetower-shell-v10") && !sw.includes("dicetower-shell-v8"));
+}
+
+
+// ---- 登入系統 / 玩家歷程 / 成就（KV mock）----
+{
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const wrangler = fs.readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  check("前端帳號卡/個人分頁/成就 toast", html.includes('id="accountCard"') && html.includes('id="tab-profile"') && html.includes('data-tab="profile"') && html.includes("成就解鎖") && html.includes("/api/auth/me") && html.includes('credentials:"same-origin"'));
+  check("wrangler ACCOUNTS 綁既有 namespace id + keep_vars", wrangler.includes('binding = "ACCOUNTS"') && wrangler.includes('id = "abdcc31d3036489e8ca491a099f9630d"') && wrangler.includes("keep_vars = true") && !/^\[vars\]/m.test(wrangler));
+  // 無 KV：降級
+  let a = await call(env, "GET", "/api/config");
+  check("無 KV config accountsEnabled false + 成就目錄", a.data.accountsEnabled === false && a.data.achievements.length >= 24);
+  a = await call(env, "POST", "/api/auth/register", { username: "finrod", password: "secret1" });
+  check("無 KV auth 501 誠實降級", a.status === 501 && a.data.accountsEnabled === false);
+  // in-memory KV mock（含 TTL）
+  const store = new Map();
+  const kv = {
+    async get(k) { const v = store.get(k); if (!v) return null; if (v.exp && v.exp < Date.now()) { store.delete(k); return null; } return v.value; },
+    async put(k, value, opts = {}) { store.set(k, { value, exp: opts.expirationTtl ? Date.now() + opts.expirationTtl * 1000 : null }); },
+    async delete(k) { store.delete(k); },
+  };
+  const envKv = { ...env, ACCOUNTS: kv };
+  a = await call(envKv, "POST", "/api/auth/register", { username: "Finrod", password: "secret1", displayName: "Finrod" });
+  const cookie = (a.headers.get("set-cookie") || "").split(";")[0];
+  check("註冊 201 + HttpOnly cookie", a.status === 201 && a.data.account.username === "Finrod" && cookie.startsWith("dnd_account_session=") && (a.headers.get("set-cookie") || "").includes("HttpOnly"), JSON.stringify(a.data));
+  const stored = JSON.parse(store.get("account:finrod").value);
+  check("密碼 PBKDF2 雜湊不存明文", stored.password.algo.includes("PBKDF2") && stored.password.iterations >= 100000 && !!stored.password.salt && !JSON.stringify(stored).includes("secret1"));
+  check("session 以雜湊存 KV", [...store.keys()].some(k => k.startsWith("session:") && !k.includes(cookie.split("=")[1])));
+  a = await call(envKv, "POST", "/api/auth/register", { username: "finrod", password: "secret1" });
+  check("重複帳號 409（大小寫不分）", a.status === 409);
+  a = await call(envKv, "GET", "/api/auth/me", null, { cookie });
+  check("cookie me 取得 profile", a.status === 200 && a.data.account.displayName === "Finrod" && a.data.account.totalAchievements >= 24);
+  // 登入失敗鎖定
+  for (let i = 0; i < 4; i++) a = await call(envKv, "POST", "/api/auth/login", { username: "finrod", password: "wrong-pass" });
+  check("登入失敗 401 通用錯誤", a.status === 401);
+  a = await call(envKv, "POST", "/api/auth/login", { username: "finrod", password: "wrong-pass" });
+  check("第 5 次失敗鎖定 429", a.status === 429);
+  // 登入玩家開團/建角/擲骰/戰鬥/封存 -> 歷程與成就
+  a = await call(envKv, "POST", "/api/rooms", { name: "成就團", hostName: "Finrod", aiDm: true, scenarioId: "mistbell-harbor", _accountUsername: "spoofed" }, { cookie });
+  check("登入開團成功且偽造 _accountUsername 被剝除", a.status === 201 && a.data.room.players[0].accountLinked === true && !JSON.stringify(a.data).includes("spoofed") && !JSON.stringify(a.data).includes("accountUsername"));
+  const aCode = a.data.code, aHost = a.data.token;
+  a = await call(envKv, "POST", `/api/rooms/${aCode}/characters`, { token: aHost, character: { presetClass: "戰士", name: "阿嵐" } }, { cookie });
+  check("登入建角（範本）", a.status === 200 && a.data.character.className === "戰士");
+  for (let i = 0; i < 12; i++) a = await call(envKv, "POST", `/api/rooms/${aCode}/roll`, { token: aHost, sides: 20, label: "檢定" }, { cookie });
+  a = await call(envKv, "POST", `/api/rooms/${aCode}/combat`, { token: aHost, action: "start", entries: [{ name: "阿嵐", initiative: 18, hp: 12, maxHp: 12, ac: 18 }, { name: "巨魔", initiative: 10, hp: 0, maxHp: 84, ac: 15, isNpc: true, cr: 5, monsterId: "troll" }] }, { cookie });
+  a = await call(envKv, "POST", `/api/rooms/${aCode}/combat`, { token: aHost, action: "end" }, { cookie });
+  a = await call(envKv, "POST", `/api/rooms/${aCode}/lifecycle`, { token: aHost, action: "export" }, { cookie });
+  a = await call(envKv, "POST", `/api/rooms/${aCode}/lifecycle`, { token: aHost, action: "close" }, { cookie });
+  a = await call(envKv, "GET", "/api/auth/me", null, { cookie });
+  const acct = a.data.account;
+  check("歷程統計記錄", acct.stats.roomsCreated === 1 && acct.stats.charactersCreated === 1 && acct.stats.diceRolls === 12 && acct.stats.combatWins === 1 && acct.stats.maxCrDefeated >= 5 && acct.stats.exports === 1 && acct.stats.roomsArchived === 1, JSON.stringify(acct.stats));
+  check("房間/角色/歷史清單", acct.rooms.some(x => x.code === aCode && x.completed) && acct.characters.some(x => x.name === "阿嵐") && acct.history.length >= 5);
+  const unlockedIds = acct.achievements.filter(x => x.unlocked).map(x => x.id);
+  check("成就解鎖（初入江湖/開團/建角/擲骰/戰鬥/屠巨/封存）", acct.unlockedCount >= 7 && acct.pendingUnlocks.length >= 7 && unlockedIds.length === acct.unlockedCount, JSON.stringify(unlockedIds));
+  check("成就進度欄位", acct.achievements.every(x => x.progress <= x.target && x.tier && x.category && x.icon));
+  a = await call(envKv, "POST", "/api/auth/ack-unlocks", {}, { cookie });
+  check("ack-unlocks 清除待通知", a.status === 200 && a.data.account.pendingUnlocks.length === 0);
+  a = await call(envKv, "POST", "/api/auth/profile", { displayName: "Finrod Chen", avatarPortraitId: "human-fighter" }, { cookie });
+  check("更新顯示名稱/頭像", a.status === 200 && a.data.account.displayName === "Finrod Chen" && a.data.account.avatarPortraitId === "human-fighter");
+  a = await call(envKv, "POST", "/api/auth/profile", { avatarPortraitId: "not-a-portrait" }, { cookie });
+  check("非法頭像被拒", a.status === 400);
+  a = await call(envKv, "POST", "/api/auth/logout", {}, { cookie });
+  check("登出清 cookie", a.status === 200 && (a.headers.get("set-cookie") || "").includes("Max-Age=0"));
+  a = await call(envKv, "GET", "/api/auth/me", null, { cookie });
+  check("登出後 session 失效 401", a.status === 401);
+  // 訪客不受影響
+  a = await call(envKv, "POST", "/api/rooms", { name: "訪客團", hostName: "訪客", aiDm: false });
+  check("訪客仍可開團（不需帳號）", a.status === 201 && a.data.room.players[0].accountLinked === false);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

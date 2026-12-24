@@ -425,6 +425,75 @@ nav.tabs button .ic{display:block;font-size:15px;margin:0;line-height:1.15}
  nav.tabs button{font-size:11.5px;letter-spacing:0}.sticky-chips{top:54px}}
 .room-slim{flex-wrap:nowrap;overflow:hidden}.room-slim .badge{white-space:nowrap}.room-slim .badge:first-child{max-width:36vw;overflow:hidden;text-overflow:ellipsis}
 #charActionsWrap{flex:1 1 100%}#charActionsWrap>summary{cursor:pointer;font-weight:700;color:var(--burgundy);font-size:13.5px}
+
+/* ---- 帳號／個人檔案／成就牆／解鎖 toast ---- */
+nav.tabs button{min-width:0}
+@media(max-width:430px){nav.tabs button{font-size:11px;letter-spacing:0;padding:5px 0 6px}nav.tabs button .ic{font-size:14px}}
+.acct-card{margin-top:0}
+.acct-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.acct-head .acct-id{min-width:0;flex:1}
+.acct-name{font-family:var(--display);font-size:20px;font-weight:900;color:var(--burgundy);line-height:1.3;overflow-wrap:anywhere}
+.acct-user{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+.acct-actions{display:flex;gap:8px;flex-wrap:wrap}
+.acct-actions button{margin:0}
+.acct-note{font-size:13.5px;color:var(--ink2)}
+.acct-error{color:var(--red2);font-weight:700;min-height:20px;margin-top:8px}
+.acct-notice{border:1.5px dashed var(--gold2);background:rgba(255,250,238,.6);padding:10px 14px;border-radius:4px}
+.auth-toggle{display:flex;gap:8px;margin:10px 0 2px}
+.auth-toggle button{flex:1;margin:0}
+.auth-grid{display:grid;grid-template-columns:1fr;gap:0 12px}
+@media(min-width:640px){.auth-grid{grid-template-columns:1fr 1fr}.auth-grid .auth-wide{grid-column:1/-1}}
+.profile-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:4px}
+.profile-top button{margin:0}
+.profile-top .spacer{flex:1}
+.profile-msg{font-size:13.5px;font-weight:700;color:var(--burgundy);min-height:20px;margin-top:6px}
+.acct-avatar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px;margin-top:8px}
+.acct-avatar-option{margin:0;padding:5px 2px 3px;background:linear-gradient(180deg,#fdf6e3,#f3e3bc);border:1px solid var(--gold2);border-radius:2px;text-align:center}
+.acct-avatar-option .portrait{width:42px;height:42px}
+.acct-avatar-option span{display:block;font-size:10.5px;color:var(--burgundy);font-weight:700;line-height:1.3}
+.acct-avatar-option.selected{outline:3px solid var(--red);outline-offset:-3px}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-top:10px}
+.stat-card{text-align:center;border:1px solid var(--gold2);border-radius:4px;padding:12px 6px 9px;background:linear-gradient(180deg,#fff8e6,#f3e3bc);box-shadow:0 2px 7px rgba(88,24,13,.12)}
+.stat-card .st-ic{display:block;font-size:20px;color:var(--red);line-height:1.2}
+.stat-card .st-num{display:block;font-family:var(--display);font-size:24px;font-weight:900;color:var(--burgundy);line-height:1.25}
+.stat-card .st-label{display:block;font-size:12.5px;color:var(--muted);letter-spacing:.08em}
+.ach-overall{margin:8px 0 4px}
+.ach-bar{height:9px;border:1px solid var(--gold2);border-radius:999px;background:rgba(120,85,35,.18);overflow:hidden;margin-top:5px}
+.ach-bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--gold2),var(--gold),var(--goldlight));border-radius:999px;transition:width .4s}
+.ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px;margin-top:8px}
+.ach-card{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--gold2);border-radius:4px;padding:11px 12px;background:linear-gradient(180deg,#fff8e6,#f7ead0);box-shadow:0 2px 7px rgba(88,24,13,.12)}
+.ach-medallion{flex:0 0 auto;width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;color:#fff8e6;text-shadow:0 1px 3px rgba(0,0,0,.55);border:2px solid rgba(255,248,230,.85);box-shadow:0 0 0 2px var(--gold2),inset 0 -6px 12px rgba(0,0,0,.35),inset 0 5px 9px rgba(255,255,255,.35),0 3px 8px rgba(60,25,8,.35)}
+.ach-medallion.bronze{background:radial-gradient(circle at 35% 30%,#d99a63,#a05a2c 62%,#6e3a18)}
+.ach-medallion.silver{background:radial-gradient(circle at 35% 30%,#f2f2ee,#b9bcbc 62%,#7e8383)}
+.ach-medallion.gold{background:radial-gradient(circle at 35% 30%,#f6dd8f,#c9a13a 62%,#8a6414)}
+.ach-card.locked{background:linear-gradient(180deg,rgba(240,232,214,.75),rgba(228,216,190,.6))}
+.ach-card.locked .ach-medallion{filter:grayscale(1) brightness(.72);opacity:.6}
+.ach-card.locked .ach-name{color:var(--muted)}
+.ach-body{flex:1;min-width:0}
+.ach-name{font-family:var(--display);font-weight:900;color:var(--burgundy);line-height:1.35;overflow-wrap:anywhere}
+.ach-desc{font-size:12.5px;color:var(--ink2);line-height:1.5;overflow-wrap:anywhere}
+.ach-meta{font-size:12px;color:var(--muted);margin-top:3px}
+.ach-tier{font-weight:700}
+.ach-tier.bronze{color:#8a4f24}.ach-tier.silver{color:#6d7272}.ach-tier.gold{color:#96700f}
+.hist-list{list-style:none;margin:10px 0 0;padding:0 0 0 18px;position:relative}
+.hist-list::before{content:"";position:absolute;left:5px;top:8px;bottom:8px;width:2px;background:linear-gradient(180deg,var(--gold2),var(--red),var(--gold2));opacity:.5}
+.hist-item{position:relative;padding:7px 0 9px;border-bottom:1px solid rgba(168,137,74,.4)}
+.hist-item:last-child{border-bottom:none}
+.hist-item::before{content:"✦";position:absolute;left:-18px;top:7px;font-size:11px;color:var(--gold2)}
+.hist-title{font-weight:700;color:var(--burgundy);overflow-wrap:anywhere}
+.hist-detail{font-size:13.5px;color:var(--ink2);overflow-wrap:anywhere}
+.hist-meta{font-size:12px;color:var(--muted)}
+.profile-rows{display:flex;flex-direction:column}
+.profile-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid rgba(168,137,74,.45)}
+.profile-row:last-child{border-bottom:none}
+.profile-row .pr-main{flex:1;min-width:min(100%,220px)}
+.profile-row button{margin:0}
+#toastStack{position:fixed;left:12px;right:12px;bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom,0px) + 14px);z-index:45;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.toast{pointer-events:auto;cursor:pointer;max-width:min(520px,100%);text-align:center;color:var(--goldlight);background:linear-gradient(180deg,var(--accent2),var(--accent) 60%,var(--deep));border:1.5px solid var(--gold);border-radius:6px;padding:11px 20px;box-shadow:0 8px 26px rgba(0,0,0,.5);animation:toastIn .3s ease-out}
+.toast .toast-title{font-family:var(--display);font-weight:900;letter-spacing:.05em;font-size:16px;overflow-wrap:anywhere}
+.toast .toast-sub{font-size:12.5px;color:#e6cf9e}
+.toast.out{opacity:0;transform:translateY(8px);transition:opacity .3s,transform .3s}
+@keyframes toastIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
@@ -438,6 +507,7 @@ nav.tabs button .ic{display:block;font-size:15px;margin:0;line-height:1.15}
 
   <!-- 入口 -->
   <section id="entry">
+    <div class="card acct-card" id="accountCard" aria-live="polite"><p class="muted">載入帳號狀態…</p></div>
     <div class="card" id="joinCard">
       <h2><span class="chap">Chapter I · 入團</span>加入房間</h2>
       <p class="step-hint">① 代碼／連結 → ② 顯示名稱 → ③ 加入。朋友貼的連結會自動帶代碼。</p><div id="joinInfo" class="muted">輸入房間代碼，或直接開啟朋友貼給你的連結。</div>
@@ -652,7 +722,7 @@ nav.tabs button .ic{display:block;font-size:15px;margin:0;line-height:1.15}
         <li class="step"><span class="step-icon" aria-hidden="true"><img data-guide-icon="recap-archive" class="loading" alt="" loading="lazy" decoding="async"></span><span class="step-body"><b>提要／封存</b><span>產生本場提要與劇情記憶，匯出備份後關閉房間。</span></span></li>
       </ol>
       <nav class="sticky-chips" id="guideToc" aria-label="說明目錄">
-        <a href="#guide-prep">開團準備</a><a href="#guide-join">加入</a><a href="#guide-character">建角</a><a href="#guide-opening">開場</a><a href="#guide-explore">探索回合</a><a href="#guide-combat">戰鬥</a><a href="#guide-rest">休息升級</a><a href="#guide-ai">AI／自動推進</a><a href="#guide-end">結束封存</a><a href="#guide-faq">常見問題</a><a href="#guide-pwa">安裝 App</a><a href="#guide-roles">權限表</a>
+        <a href="#guide-prep">開團準備</a><a href="#guide-join">加入</a><a href="#guide-character">建角</a><a href="#guide-opening">開場</a><a href="#guide-explore">探索回合</a><a href="#guide-combat">戰鬥</a><a href="#guide-rest">休息升級</a><a href="#guide-ai">AI／自動推進</a><a href="#guide-end">結束封存</a><a href="#guide-account">帳號／成就</a><a href="#guide-faq">常見問題</a><a href="#guide-pwa">安裝 App</a><a href="#guide-roles">權限表</a>
       </nav>
     </div>
 
@@ -743,11 +813,28 @@ nav.tabs button .ic{display:block;font-size:15px;margin:0;line-height:1.15}
         <li>永久刪除在「設定」分頁按「✕ 永久刪除房間」，輸入房間代碼確認；刪除後資料移除、代碼失效，先匯出備份。</li>
       </ol></div>
 
+    <div class="card" id="guide-account"><h2><span class="chap">Account · History · Achievements</span>登入、歷程與成就（可選）</h2>
+      <p class="dropcap">登入完全是可選的：不登入也能開團、加入、建角、擲骰與使用 AI，玩法和以前一樣。登入只是多一本屬於你的冒險者檔案，跨房間、跨裝置記錄你走過的路。</p>
+      <ol>
+        <li><b>在哪裡登入／註冊：</b>首頁最上方的「冒險者帳號」卡片。切換「登入／註冊」，填帳號與密碼（註冊時再填顯示名稱）即可；登入後加入／開團的顯示名稱會自動預填你的帳號顯示名稱。已經在房間裡也可以切到下方「個人」分頁登入，不用離開房間。</li>
+        <li><b>個人檔案：</b>下方「個人」分頁（說明與設定之間）就是你的檔案：可換頭像與顯示名稱，看統計卡（房間、角色、回合、擲骰、nat 20、戰鬥勝利、AI 場次、玩過的劇本）。</li>
+        <li><b>成就牆：</b>成就依分類陳列，獎章分銅、銀、金三級；已解鎖的是彩色並標日期，未解鎖的是灰色剪影，會顯示說明提示與進度條（目前進度／目標），照著提示玩就能慢慢點亮。</li>
+        <li><b>歷程時間軸：</b>開團、加入房間、建角、重要擲骰、戰鬥勝利、AI 場次等事件會依時間記在個人檔案，下方還有你去過的房間與建立過的角色清單。</li>
+        <li><b>解鎖通知：</b>達成成就時畫面下方會跳出「✦ 成就解鎖」通知；錯過也沒關係，成就牆上永遠看得到。</li>
+        <li><b>換裝置：</b>在新手機／電腦用同一組帳號登入，歷程與成就就會跟著你。登入狀態以 cookie 保存在這台裝置，按「登出」即清除。</li>
+      </ol>
+      <p class="muted">訪客（未登入）遊玩不會被記錄到任何帳號；之後註冊也不會回溯補登之前的訪客紀錄，想累積成就就先登入再開玩。</p>
+    </div>
+
     <div class="card" id="guide-faq"><h2><span class="chap">FAQ</span>常見問題</h2>
       <h3>AI 顯示未設定或沒回覆</h3><p>請站長檢查 Worker 後台 <code>AI_PROVIDER</code>、<code>AI_API_KEY</code>／<code>AI_BASE_URL</code>／<code>AI_MODEL</code>，或 n8n webhook 是否有回應；Dashboard 改完會自動生效，不需重新部署；變數不要寫進 wrangler.toml。真人 DM 不受影響。</p>
       <h3>語音沒聲音</h3><p>到「設定」分頁語音區按「♪ 測試聲音」：有聽到代表語音正常，再開自動朗讀；沒聽到請確認裝置不是靜音模式、音量已開，並換一個瀏覽器聲音再測。iPhone 需先在設定頁親手開一次自動朗讀或按測試聲音解鎖語音，之後新的 AI 訊息才會自動唸；自動朗讀只唸開啟後的新訊息，不唸歷史紀錄。若顯示「朗讀中」卻沒聲音，按「■ 停止朗讀」再按測試聲音即可重置。</p>
       <h3>朋友進不來</h3><p>確認代碼 6 碼、密碼正確、房間未關閉、未達人數上限；連結直接貼給朋友最穩。</p>
       <h3>Fog 限制</h3><p>Fog 是桌面揭露工具：未揭露區的他人棋子會被伺服器過濾，但地圖圖片是外連網址，直接開啟圖片連結可能看全圖。怕劇透就用內建底圖或裁切過的地圖。</p>
+      <h3>不登入能玩嗎？登入有什麼好處？</h3><p>能，訪客玩法完整保留。登入多的是跨房間的個人檔案：歷程時間軸、成就牆與統計，換裝置登入同一帳號就接得上。見上方「登入、歷程與成就」。</p>
+      <h3>顯示「登入尚未啟用（站長需設定 KV）」</h3><p>代表站長還沒在伺服器設定帳號儲存（KV），登入功能暫時關閉；這不影響訪客開團與加入，等站長設定好後首頁帳號卡就會出現登入／註冊表單。</p>
+      <h3>成就解鎖了但沒看到通知</h3><p>到「個人」分頁按「重新整理」，成就牆會顯示最新狀態；通知只在解鎖當下跳一次，紀錄本身不會消失。</p>
+      <h3>登出會被踢出目前房間嗎？</h3><p>不會。帳號登入與房間身分是分開的，登出只清除帳號狀態，你在房間裡的角色與紀錄不受影響。</p>
       <h3>權限差異</h3><p>見下方權限表。簡單記：房主管房間、劇本、地圖、handout、戰鬥、AI 與自動推進開關（都在設定分頁）；玩家管自己的角色、行動／場外聊天、擲骰與棋子。</p>
     </div>
 
@@ -775,9 +862,17 @@ nav.tabs button .ic{display:block;font-size:15px;margin:0;line-height:1.15}
       <p class="muted">規則摘要依 SRD 5.1（CC-BY 4.0）撰寫；本站劇本與形象為原創內容。</p>
     </div>
   </section>
+  <!-- 個人：帳號檔案／統計／成就牆／歷程（登入可選；房間關閉時仍可操作） -->
+  <section id="tab-profile" class="hidden">
+    <div id="profileRoot" aria-live="polite"><div class="card"><p class="muted">載入個人檔案…</p></div></div>
+  </section>
   <!-- 設定：所有設定集中在此；遊戲頁只留當下需要的按鈕 -->
   <section id="tab-settings" class="hidden">
     <div class="settings-grid">
+    <div class="card">
+      <h2><span class="chap">Settings · Account</span>帳號與成就</h2>
+      <div id="settingsAccount"><p class="muted">載入帳號狀態…</p></div>
+    </div>
     <div class="card">
       <h2><span class="chap">Settings · Room</span>房間與邀請</h2>
       <div id="settingsRoomInfo" class="room-info"></div>
@@ -839,6 +934,7 @@ nav.tabs button .ic{display:block;font-size:15px;margin:0;line-height:1.15}
 </main>
 
 <div id="handoutModal" class="modal hidden"></div>
+<div id="toastStack" aria-live="polite"></div>
 <nav class="tabs hidden" id="tabs">
   <button data-tab="table" class="on"><span class="ic">⚜</span>桌面</button>
   <button data-tab="characters"><span class="ic">♞</span>角色</button>
@@ -846,12 +942,13 @@ nav.tabs button .ic{display:block;font-size:15px;margin:0;line-height:1.15}
   <button data-tab="adventure"><span class="ic">✦</span>劇本</button>
   <button data-tab="rules"><span class="ic">❦</span>規則</button>
   <button data-tab="guide"><span class="ic">❧</span>說明</button>
+  <button data-tab="profile"><span class="ic">♟</span>個人</button>
   <button data-tab="settings"><span class="ic">⚙</span>設定</button>
 </nav>
 
 <script>
 const $=id=>document.getElementById(id);
-const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false};
+const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set()};
 const ABIL=[["str","力量"],["dex","敏捷"],["con","體質"],["int","智力"],["wis","感知"],["cha","魅力"]];
 $("abilityRow").innerHTML=ABIL.map(([k,n])=>`<div><label>${n}</label><input id="ab-${k}" type="number" value="10" min="1" max="30"></div>`).join("");
 $("spellSlotRow").innerHTML=[1,2,3,4,5].map(lv=>`<div><label>${lv} 環法術位上限</label><input id="slot-${lv}" type="number" value="0" min="0" max="20"></div>`).join("");
@@ -1162,7 +1259,7 @@ async function speakServer(text,seq){
   const chunks=chunkSpeechText(text,700);
   for(const chunk of chunks){
     if(seq!==speakSeq)return;
-    const res=await fetch("/api/tts",{method:"POST",headers:{"content-type":"application/json","x-player-token":state.token||""},
+    const res=await fetch("/api/tts",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json","x-player-token":state.token||""},
       body:JSON.stringify({code:state.code,token:state.token,text:chunk})});
     if(!res.ok){
       const d=await res.json().catch(()=>({}));
@@ -1256,9 +1353,9 @@ function updateVoiceState(){
 }
 function err(t){$("err").textContent=t||""}
 async function api(path,opts={}){
-  const res=await fetch(path,{method:opts.method||"GET",headers:{"content-type":"application/json",...(state.token?{"x-player-token":state.token}:{})},body:opts.body?JSON.stringify(opts.body):undefined});
+  const res=await fetch(path,{method:opts.method||"GET",credentials:"same-origin",headers:{"content-type":"application/json",...(state.token?{"x-player-token":state.token}:{})},body:opts.body?JSON.stringify(opts.body):undefined});
   const data=await res.json().catch(()=>({}));
-  if(!res.ok)throw new Error(data.error||("請求失敗 "+res.status));
+  if(!res.ok){const e=new Error(data.error||("請求失敗 "+res.status));e.status=res.status;e.data=data;throw e;}
   return data;
 }
 function saveSession(){localStorage.setItem("dnd-session",JSON.stringify({code:state.code,token:state.token,playerId:state.playerId}))}
@@ -1266,14 +1363,16 @@ function enterRoom(data){
   state.code=data.code;state.token=data.token;state.playerId=data.playerId;state.room=data.room;
   saveSession();
   history.replaceState(null,"","?room="+state.code);
+  state.profileStandalone=false;switchTab("table");
   render();
+  scheduleMeCheck(); // 開團／加入也可能解鎖成就
 }
 function exitToEntry(message){
   state.code=null;state.token=null;state.playerId=null;state.room=null;state.myCharacterId=null;state.formLoadedFor=null;
   try{localStorage.removeItem("dnd-session")}catch(_){}
   history.replaceState(null,"",location.pathname);
   $("tabs").classList.add("hidden");
-  ["table","characters","combat","adventure","rules","guide","settings"].forEach(x=>$("tab-"+x).classList.add("hidden"));
+  ["table","characters","combat","adventure","rules","guide","profile","settings"].forEach(x=>$("tab-"+x).classList.add("hidden"));state.profileStandalone=false;syncAccountUI();
   $("entry").classList.remove("hidden");
   document.querySelectorAll("main button, main input, main textarea, main select").forEach(el=>{el.disabled=false});
   document.body.classList.remove("in-room");state.ooc=false;state.turnBusy=false;state.currentTab="table";state.presetInitializedFor=null;state.logRenderedOnce=false;state.lastLogMsgId=null;state.forceLogBottom=false;$("logNewBtn")?.classList.add("hidden");$("roomBar").textContent="貼連結給朋友就能加入，不需要帳號。";applyTheme(state.scenarioId);
@@ -1298,7 +1397,7 @@ $("joinBtn").onclick=async()=>{err("");
   try{const d=await api("/api/rooms/"+code+"/join",{method:"POST",body:{displayName:$("joinName").value,password:$("joinPassword").value}});
   enterRoom(d)}catch(e){err(e.message)}};
 
-async function post(sub,body){err("");if(sub==="messages"||sub==="ai"||sub==="roll"||sub.startsWith("turn/"))state.forceLogBottom=true;try{const d=await api(`/api/rooms/${state.code}/${sub}`,{method:"POST",body:{token:state.token,...body}});if(d.room){state.room=d.room;render()}if(d.autoAdvance)showTurnOutcome(d.autoAdvance);return d}catch(e){state.forceLogBottom=false;err(e.message);throw e}}
+async function post(sub,body){err("");if(sub==="messages"||sub==="ai"||sub==="roll"||sub.startsWith("turn/"))state.forceLogBottom=true;try{const d=await api(`/api/rooms/${state.code}/${sub}`,{method:"POST",body:{token:state.token,...body}});if(d.room){state.room=d.room;render()}if(d.autoAdvance)showTurnOutcome(d.autoAdvance);scheduleMeCheck();return d}catch(e){state.forceLogBottom=false;err(e.message);throw e}}
 const TURN_REASON_TEXT={advanced:"✓ 全員已行動，AI DM 已自動推進到下一回合。","dm-advance":"✓ 已推進到下一回合。",forced:"✓ 已強制換到下一回合。","combat-advanced":"✓ 已換到下一位先攻（NPC 回合自動結算）。","waiting-dm":"✦ 全員已行動，等待 DM 推進。","auto-advance-off":"✦ 全員已行動；自動推進已關閉，等待 DM 推進。","ai-not-configured":"✦ 全員已行動，但 AI 尚未設定，無法自動推進；請房主手動推進。","hourly-limit":"✦ 全員已行動，但 AI 已達每小時上限；請房主手動推進或稍後再試。","rate-limited":"✦ 全員已行動，但自動推進太頻繁；請房主手動推進或稍後再試。","already-attempted":"✦ 本回合已嘗試自動推進，請房主手動推進。","in-flight":"◌ 正在自動推進中，請稍候…",waiting:"等待其他玩家行動…",combat:"戰鬥中：依先攻順序行動，結束回合換下一位。"};
 function showTurnOutcome(outcome){const el=$("dockStatus");if(!el||!outcome)return;const t=TURN_REASON_TEXT[outcome.reason];if(t)el.textContent=t}
 function syncOocUI(){const on=state.ooc;$("oocToggle").setAttribute("aria-pressed",String(on));$("actionDock").classList.toggle("ooc",on);
@@ -1386,7 +1485,7 @@ $("aiDmBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="❦ 
 $("aiCompanionBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="☾ AI 隊友思考中…";
   try{await post("ai",{mode:"companion",prompt:$("aiPrompt").value})}catch(_){}e.target.disabled=false;e.target.textContent="☾ 請 AI 隊友行動"};
 
-const TABS=["table","characters","combat","adventure","rules","guide","settings"];
+const TABS=["table","characters","combat","adventure","rules","guide","profile","settings"];
 function switchTab(t){
   state.currentTab=t;
   document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
@@ -1395,6 +1494,7 @@ function switchTab(t){
   const slot=t==="combat"?$("combatMapSlot"):$("gameMapSlot"),card=$("mapCard");
   if(slot&&card&&card.parentNode!==slot)slot.appendChild(card);
   if(t==="guide")hydrateGuideIcons($("tab-guide"));
+  if(t==="profile"){state.profileStandalone=false;renderProfile();if(state.accountsEnabled===true)fetchMe({silent:true}).catch(()=>{});}
   window.scrollTo({top:0,behavior:"smooth"});
 }
 // 規則搜尋＋分類 chips
@@ -1412,6 +1512,464 @@ $("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 // AI 訊息 Markdown 粗體：先 escape HTML 再轉 **粗體**，避免注入
 function mdBold(s){return esc(s).replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")}
+
+// ---- 帳號／歷程／成就：登入可選，訪客照常玩；所有帳號錯誤都不影響遊戲 ----
+function extractAccount(d){
+  if(!d||typeof d!=="object")return null;
+  const c=d.account||d.profile||d.user||d.me||(d.username?d:null);
+  return c&&typeof c==="object"&&c.username?c:null;
+}
+function fmtDate(iso,withTime){
+  if(!iso)return"";
+  const d=new Date(iso);
+  if(isNaN(d))return String(iso).slice(0,10);
+  return d.toLocaleDateString("zh-TW",{year:"numeric",month:"numeric",day:"numeric"})
+    +(withTime?" "+d.toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit",hour12:false}):"");
+}
+function tierInfo(t){
+  const v=String(t??"").toLowerCase();
+  if(v==="gold"||v==="金"||v==="3")return{cls:"gold",label:"金"};
+  if(v==="silver"||v==="銀"||v==="2")return{cls:"silver",label:"銀"};
+  if(v==="bronze"||v==="銅"||v==="1")return{cls:"bronze",label:"銅"};
+  return{cls:"bronze",label:t?String(t):"銅"};
+}
+const ACH_CAT_LABEL={general:"一般",exploration:"探索",explore:"探索",combat:"戰鬥",battle:"戰鬥",social:"社交",dice:"擲骰",roll:"擲骰",ai:"AI 夥伴",story:"劇本",scenario:"劇本",collection:"收藏",milestone:"里程碑",character:"角色",room:"房間",host:"開團",adventure:"冒險"};
+function achIcon(a){const i=String((a&&a.icon)||"").trim();return i&&i.length<=4?i:"✦";}
+function mergedAchievements(acc){
+  const catalog=state.achievementsCatalog||[];
+  const byId=Object.fromEntries(catalog.map(a=>[a.id,a]));
+  const list=(acc&&Array.isArray(acc.achievements)&&acc.achievements.length)
+    ?acc.achievements:catalog.map(a=>({...a,progress:0,unlocked:false}));
+  return list.map(a=>({...byId[a.id],...a}));
+}
+function achievementCounts(acc){
+  const list=mergedAchievements(acc);
+  const done=(acc&&typeof acc.unlockedCount==="number")?acc.unlockedCount:list.filter(a=>a.unlocked).length;
+  const total=(acc&&typeof acc.totalAchievements==="number"&&acc.totalAchievements>0)?acc.totalAchievements:list.length;
+  return{done,total};
+}
+function pickStat(stats,keys,fallback){
+  for(const k of keys){const v=stats?stats[k]:undefined;
+    if(typeof v==="number"&&isFinite(v))return v;
+    if(typeof v==="string"&&v.trim()!==""&&isFinite(+v))return +v;}
+  return fallback??0;
+}
+function showToast(title,sub){
+  const stack=$("toastStack");if(!stack)return;
+  const el=document.createElement("div");el.className="toast";el.setAttribute("role","status");
+  el.innerHTML=`<div class="toast-title">${esc(title)}</div>${sub?`<div class="toast-sub">${esc(sub)}</div>`:""}`;
+  const dismiss=()=>{el.classList.add("out");setTimeout(()=>el.remove(),320);};
+  el.onclick=dismiss;stack.appendChild(el);setTimeout(dismiss,5400);
+}
+// 登入表單草稿：重繪帳號卡／個人頁時不吃掉正在打的字
+function captureAuthDraft(prefix){
+  // 入口與個人頁各有一份表單：只擷取正在操作的那份，避免另一份舊值覆寫輸入
+  if(!prefix){
+    const id=(document.activeElement&&document.activeElement.id)||"";
+    if(id.startsWith("pAuth"))prefix="pAuth";
+    else if(id.startsWith("auth"))prefix="auth";
+    else if(!state.authDraft.username&&!state.authDraft.password&&!state.authDraft.displayName){
+      for(const p of["auth","pAuth"]){const u=$(p+"Username");
+        if(u&&(u.value||($(p+"Password")||{}).value)){prefix=p;break;}}
+    }
+    if(!prefix)return;
+  }
+  const u=$(prefix+"Username");if(!u)return;
+  state.authDraft={username:u.value,displayName:($(prefix+"DisplayName")||{}).value||"",password:($(prefix+"Password")||{}).value||""};
+}
+function restoreAuthDraft(){
+  for(const p of["auth","pAuth"]){
+    const u=$(p+"Username");if(!u)continue;
+    u.value=state.authDraft.username||"";
+    const dn=$(p+"DisplayName");if(dn)dn.value=state.authDraft.displayName||"";
+    const pw=$(p+"Password");if(pw)pw.value=state.authDraft.password||"";
+  }
+}
+function clearAuthPasswords(){["authPassword","pAuthPassword"].forEach(id=>{const el=$(id);if(el)el.value="";});state.authDraft.password="";}
+function authFormHTML(prefix){
+  const reg=state.authMode==="register";
+  return `<div class="auth-toggle" role="group" aria-label="登入或註冊">
+      <button type="button" class="ghost small ${reg?"":"selected"}" data-auth-mode="login" data-auth-prefix="${prefix}" aria-pressed="${!reg}">登入</button>
+      <button type="button" class="ghost small ${reg?"selected":""}" data-auth-mode="register" data-auth-prefix="${prefix}" aria-pressed="${reg}">註冊</button>
+    </div>
+    <div class="auth-grid">
+      <div><label for="${prefix}Username">帳號</label><input id="${prefix}Username" maxlength="40" autocomplete="username" placeholder="你的帳號名稱"></div>
+      <div><label for="${prefix}Password">密碼</label><input id="${prefix}Password" type="password" maxlength="100" autocomplete="${reg?"new-password":"current-password"}" placeholder="密碼"></div>
+      ${reg?`<div class="auth-wide"><label for="${prefix}DisplayName">顯示名稱</label><input id="${prefix}DisplayName" maxlength="30" autocomplete="nickname" placeholder="朋友看到的名字（可留空，用帳號名）"></div>`:""}
+    </div>
+    <button type="button" data-auth-submit="${prefix}" ${state.authBusy?"disabled":""}>${state.authBusy?"處理中…":(reg?"註冊並登入 →":"登入 →")}</button>
+    <div class="acct-error" role="alert">${esc(state.authError||"")}</div>`;
+}
+function accountSummaryHTML(acc,compact){
+  const{done,total}=achievementCounts(acc);
+  return `<div class="acct-head">${portraitHTML(acc.avatarPortraitId,null,compact?"md":"lg")}
+    <div class="acct-id"><div class="acct-name">${esc(acc.displayName||acc.username)}</div>
+    <div class="acct-user">@${esc(acc.username)}${total?` · ✦ 成就 ${done}／${total}`:""}</div></div>
+    <div class="acct-actions">
+      <button type="button" class="small" data-acct-action="profile" data-profile-keep>♟ 個人檔案</button>
+      <button type="button" class="small ghost" data-acct-action="logout" data-profile-keep>登出</button>
+    </div></div>`;
+}
+function renderAccountCard(){
+  const el=$("accountCard");if(!el)return;
+  captureAuthDraft();
+  if(state.accountsEnabled===null){
+    el.innerHTML=`<h2><span class="chap">Adventurer Account</span>冒險者帳號</h2>
+      <p class="acct-note">${state.configFailed?"目前無法連線確認登入狀態；不登入也能玩，請直接加入或開新團。":"載入帳號狀態…"}</p>`;
+  }else if(state.accountsEnabled===false){
+    el.innerHTML=`<h2><span class="chap">Adventurer Account</span>冒險者帳號</h2>
+      <div class="acct-notice"><b>登入尚未啟用（站長需設定 KV）。</b><br>
+      <span class="acct-note">不登入也能玩，訪客遊玩完全不受影響；站長設定好後，這裡會出現登入／註冊，登入可記錄歷程與成就。</span></div>
+      ${(state.achievementsCatalog||[]).length?'<p style="margin-top:10px"><button type="button" class="small ghost" data-acct-action="profile">✦ 先看成就目錄</button></p>':""}`;
+  }else if(state.account){
+    el.innerHTML=`<h2><span class="chap">Adventurer Account</span>冒險者帳號</h2>${accountSummaryHTML(state.account,false)}
+      <p class="acct-note">歷程與成就會記在你的個人檔案；加入／開團的顯示名稱已預填。</p>`;
+  }else{
+    el.innerHTML=`<h2><span class="chap">Adventurer Account</span>冒險者帳號（可選）</h2>
+      <p class="acct-note">不登入也能玩，登入可記錄歷程與成就，換裝置也接得上。</p>${authFormHTML("auth")}`;
+  }
+  restoreAuthDraft();
+}
+function renderSettingsAccount(){
+  const el=$("settingsAccount");if(!el)return;
+  if(state.accountsEnabled===null){el.innerHTML='<p class="muted">載入帳號狀態…</p>';return;}
+  if(state.accountsEnabled===false){
+    el.innerHTML='<p class="muted">登入尚未啟用（站長需設定 KV），訪客遊玩不受影響。</p>'
+      +'<button type="button" class="small ghost" data-settings-action="profile" data-profile-keep>✦ 查看成就目錄</button>';
+    return;
+  }
+  if(state.account){
+    const{done,total}=achievementCounts(state.account);
+    el.innerHTML=`<div class="acct-head">${portraitHTML(state.account.avatarPortraitId,null,"md")}
+      <div class="acct-id"><div class="acct-name">${esc(state.account.displayName||state.account.username)}</div>
+      <div class="acct-user">@${esc(state.account.username)}${total?` · ✦ 成就 ${done}／${total}`:""}</div></div></div>
+      <p style="margin-top:10px"><button type="button" class="small" data-settings-action="profile" data-profile-keep>♟ 前往個人檔案</button></p>`;
+  }else{
+    el.innerHTML='<p class="muted">目前是訪客模式。不登入也能玩，登入可記錄歷程與成就。</p>'
+      +'<button type="button" class="small" data-settings-action="profile" data-profile-keep>♟ 前往個人檔案登入</button>';
+  }
+}
+function statsHTML(acc){
+  const st=acc.stats||{},rooms=Array.isArray(acc.rooms)?acc.rooms:[],chars=Array.isArray(acc.characters)?acc.characters:[];
+  const uniqScenarios=new Set(rooms.map(r=>r.scenarioId).filter(Boolean)).size;
+  const items=[
+    ["⚜","房間",pickStat(st,["rooms","roomCount","roomsTotal","roomsJoined","joinedRooms"],rooms.length)],
+    ["♞","角色",pickStat(st,["characters","charactersCreated","characterCount","charsCreated"],chars.length)],
+    ["⟳","回合",pickStat(st,["turns","turnCount","turnsPlayed","rounds","roundsPlayed","actions","actionsTaken"],0)],
+    ["⚄","擲骰",pickStat(st,["rolls","diceRolls","rollCount","rollsTotal","diceRolled"],0)],
+    ["✦","nat 20",pickStat(st,["nat20","nat20s","natural20","natural20s","criticalHits","crits"],0)],
+    ["⚔","戰鬥勝利",pickStat(st,["combatWins","combatVictories","victories","wins","battlesWon","combatsWon"],0)],
+    ["☾","AI 場次",pickStat(st,["aiSessions","aiTurns","aiCalls","aiInteractions","aiCount"],0)],
+    ["❦","劇本",pickStat(st,["scenarios","scenariosPlayed","scenarioCount","scenariosCompleted","completedScenarios"],uniqScenarios)]];
+  return `<div class="card"><h2><span class="chap">Chronicle Stats</span>冒險統計</h2>
+    <div class="stat-grid">${items.map(([ic,label,n])=>`<div class="stat-card"><span class="st-ic" aria-hidden="true">${ic}</span><span class="st-num">${esc(n)}</span><span class="st-label">${label}</span></div>`).join("")}</div></div>`;
+}
+function achievementWallHTML(acc){
+  const list=mergedAchievements(acc);
+  if(!list.length)return `<div class="card"><h2><span class="chap">Hall of Achievements</span>成就牆</h2><p class="muted">成就目錄尚未載入，稍後重新整理再看。</p></div>`;
+  const{done,total}=achievementCounts(acc);
+  const pct=total?Math.min(100,Math.round(done/total*100)):0;
+  const groups=new Map();
+  list.forEach(a=>{
+    const cat=ACH_CAT_LABEL[String(a.category||"general").toLowerCase()]||a.category||"一般";
+    if(!groups.has(cat))groups.set(cat,[]);
+    groups.get(cat).push(a);
+  });
+  const card=a=>{
+    const tier=tierInfo(a.tier),target=+a.target||0,prog=+a.progress||0;
+    const barPct=a.unlocked?100:(target?Math.min(100,Math.round(prog/target*100)):0);
+    const progText=target?`${a.unlocked?target:Math.min(prog,target)}／${target}`:(prog?String(prog):"");
+    return `<div class="ach-card ${a.unlocked?"unlocked":"locked"}">
+      <div class="ach-medallion ${tier.cls}" aria-hidden="true">${esc(achIcon(a))}</div>
+      <div class="ach-body"><div class="ach-name">${esc(a.name||a.id||"成就")}</div>
+      ${a.desc?`<div class="ach-desc">${esc(a.desc)}</div>`:""}
+      <div class="ach-meta"><span class="ach-tier ${tier.cls}">${esc(tier.label)}級</span>
+      ${a.unlocked?` · ✓ 已解鎖${a.unlockedAt?" · "+esc(fmtDate(a.unlockedAt)):""}`:` · 未解鎖${progText?" · 進度 "+esc(progText):""}`}</div>
+      ${target?`<div class="ach-bar" role="progressbar" aria-valuenow="${barPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${barPct}%"></i></div>`:""}
+      </div></div>`;
+  };
+  return `<div class="card"><h2><span class="chap">Hall of Achievements</span>成就牆</h2>
+    <p class="acct-note">已解鎖 <b>${done}／${total}</b>（${pct}%）。灰色獎章是尚未解鎖的成就，照說明提示與進度條慢慢點亮。</p>
+    <div class="ach-bar ach-overall"><i style="width:${pct}%"></i></div>
+    ${[...groups.entries()].map(([cat,items])=>`<h3>${esc(cat)}</h3><div class="ach-grid">${items.map(card).join("")}</div>`).join("")}
+    </div>`;
+}
+const HISTORY_TYPE_LABEL={register:"註冊帳號",login:"登入",room_created:"開團",create_room:"開團",room_joined:"加入房間",join_room:"加入房間",character_created:"建立角色",create_character:"建立角色",roll:"擲骰",dice_roll:"擲骰",nat20:"擲出 nat 20",combat_win:"戰鬥勝利",combat_victory:"戰鬥勝利",ai_session:"AI 場次",ai_turn:"AI 回合",scenario_completed:"完成劇本",complete_scenario:"完成劇本",achievement:"成就解鎖",achievement_unlocked:"成就解鎖",turn:"回合",level_up:"升級",room_closed:"關閉房間",room_completed:"完成房間"};
+function historyHTML(acc){
+  const list=(Array.isArray(acc.history)?acc.history.slice():[])
+    .sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")));
+  if(!list.length)return `<div class="card"><h2><span class="chap">History</span>歷程時間軸</h2><p class="muted">還沒有紀錄。開一團、建個角色或擲一顆骰，歷程就會從這裡開始寫。</p></div>`;
+  return `<div class="card"><h2><span class="chap">History</span>歷程時間軸</h2>
+    <ol class="hist-list">${list.map(h=>`<li class="hist-item">
+      <div class="hist-title">${esc(h.title||HISTORY_TYPE_LABEL[h.type]||h.type||"事件")}</div>
+      ${h.detail?`<div class="hist-detail">${esc(h.detail)}</div>`:""}
+      <div class="hist-meta">${esc(fmtDate(h.at,true))}${h.roomCode?` · 房間 ${esc(h.roomCode)}`:""}${h.scenarioId?` · ${esc((state.scenarios.find(x=>x.id===h.scenarioId)||{}).title||h.scenarioId)}`:""}</div>
+      </li>`).join("")}</ol></div>`;
+}
+const ROLE_LABEL={host:"房主",dm:"DM",player:"玩家",member:"玩家",guest:"訪客"};
+function roomsHTML(acc){
+  const list=Array.isArray(acc.rooms)?acc.rooms:[];
+  if(!list.length)return `<div class="card"><h2><span class="chap">Rooms</span>去過的房間</h2><p class="muted">還沒有房間紀錄；登入狀態下開團或加入，房間就會記在這裡。</p></div>`;
+  return `<div class="card"><h2><span class="chap">Rooms</span>去過的房間</h2><div class="profile-rows">
+    ${list.map(r=>`<div class="profile-row"><div class="pr-main">
+      <b>${esc(r.name||"房間")}</b> <span class="badge">${esc(r.code||"")}</span>
+      ${r.completed?'<span class="badge">✓ 已完成</span>':""}
+      <div class="muted">${esc(ROLE_LABEL[String(r.role||"").toLowerCase()]||r.role||"玩家")}${r.scenarioTitle||r.scenarioId?` · 《${esc(r.scenarioTitle||(state.scenarios.find(x=>x.id===r.scenarioId)||{}).title||r.scenarioId)}》`:""}
+      ${r.joinedAt?` · 加入 ${esc(fmtDate(r.joinedAt))}`:""}${r.lastSeenAt?` · 最後出現 ${esc(fmtDate(r.lastSeenAt))}`:""}</div></div>
+      ${!state.room&&r.code?`<button type="button" class="small ghost" data-room-fill="${esc(r.code)}">填入加入代碼</button>`:""}
+      </div>`).join("")}</div></div>`;
+}
+function charactersHTML(acc){
+  const list=Array.isArray(acc.characters)?acc.characters:[];
+  if(!list.length)return `<div class="card"><h2><span class="chap">Characters</span>建立過的角色</h2><p class="muted">還沒有角色紀錄；登入狀態下建角，角色就會記在這裡。</p></div>`;
+  return `<div class="card"><h2><span class="chap">Characters</span>建立過的角色</h2><div class="profile-rows">
+    ${list.map(c=>`<div class="profile-row">${portraitHTML(CLASS_PORTRAIT[c.className]||"human-fighter",null,"md")}
+      <div class="pr-main"><b>${esc(c.name||"角色")}</b>
+      <div class="muted">${esc(c.ancestry||"")} ${esc(c.className||"")}${c.level?` · ${esc(c.level)} 級`:""}${c.roomCode?` · 房間 ${esc(c.roomCode)}`:""}${c.createdAt?` · 建立 ${esc(fmtDate(c.createdAt))}`:""}</div></div>
+      </div>`).join("")}</div></div>`;
+}
+function profileTopHTML(){
+  return `<div class="profile-top">
+    ${state.profileStandalone?'<button type="button" class="small ghost" data-profile-action="back">← 返回首頁</button>':""}
+    <span class="spacer"></span>
+    ${state.accountsEnabled===true?'<button type="button" class="small ghost" data-profile-action="refresh">⟳ 重新整理</button>':""}
+    ${state.account?'<button type="button" class="small ghost" data-profile-action="logout">登出</button>':""}
+    </div>
+    ${state.profileMsg?`<div class="profile-msg" role="status">${esc(state.profileMsg)}</div>`:""}`;
+}
+function renderProfile(){
+  const root=$("profileRoot");if(!root)return;
+  captureAuthDraft();
+  const visible=!$("tab-profile").classList.contains("hidden");
+  const scrollY=visible?window.scrollY:null;
+  let html=profileTopHTML();
+  if(state.accountsEnabled===null){
+    html+=`<div class="card"><h2><span class="chap">Adventurer Profile</span>個人檔案</h2>
+      <p class="acct-note">${state.configFailed?"目前無法連線確認登入狀態；不登入也能玩。":"載入帳號狀態…"}</p></div>`;
+  }else if(state.accountsEnabled===false){
+    html+=`<div class="card"><h2><span class="chap">Adventurer Profile</span>個人檔案</h2>
+      <div class="acct-notice"><b>登入尚未啟用（站長需設定 KV）。</b><br>
+      <span class="acct-note">訪客遊玩完全不受影響；啟用後這裡會記錄你的歷程、統計與成就。先看看成就目錄，之後照著解鎖。</span></div></div>`
+      +achievementWallHTML(null);
+  }else if(!state.account){
+    html+=`<div class="card"><h2><span class="chap">Adventurer Profile</span>個人檔案</h2>
+      <p class="acct-note">不登入也能玩，登入可記錄歷程與成就。登入後這裡會出現你的統計、成就牆、歷程時間軸、房間與角色。</p>
+      ${authFormHTML("pAuth")}</div>`+achievementWallHTML(null);
+  }else{
+    const acc=state.account;
+    const avatarDraft=state.profileAvatarDraft??acc.avatarPortraitId??null;
+    const nameDraft=state.profileNameDraft??acc.displayName??"";
+    const{done,total}=achievementCounts(acc);
+    html+=`<div class="card"><h2><span class="chap">Adventurer Profile</span>個人檔案</h2>
+      <div class="acct-head">${portraitHTML(avatarDraft,null,"lg")}
+        <div class="acct-id"><div class="acct-name">${esc(acc.displayName||acc.username)}</div>
+        <div class="acct-user">@${esc(acc.username)}${total?` · ✦ 成就 ${done}／${total}`:""}</div>
+        <div class="acct-user">${acc.createdAt?"加入 "+esc(fmtDate(acc.createdAt)):""}${acc.lastLoginAt?" · 上次登入 "+esc(fmtDate(acc.lastLoginAt,true)):""}</div></div></div>
+      <label for="profileDisplayName">顯示名稱</label>
+      <div class="row"><input id="profileDisplayName" maxlength="30" value="${esc(nameDraft)}" autocomplete="nickname">
+      <button type="button" data-profile-action="save" ${state.profileSaving?"disabled":""}>${state.profileSaving?"儲存中…":"儲存個人檔案"}</button></div>
+      <label>選擇頭像（選好後按「儲存個人檔案」套用）</label>
+      <div class="acct-avatar-grid">${PORTRAITS.filter(p=>!p[0].startsWith("ai-")).map(p=>`<button type="button" class="acct-avatar-option ${avatarDraft===p[0]?"selected":""}" data-avatar-pick="${p[0]}" aria-pressed="${avatarDraft===p[0]}">${portraitHTML(p[0],null,"sm")}<span>${esc(p[1])}</span></button>`).join("")}</div>
+      </div>`
+      +statsHTML(acc)+achievementWallHTML(acc)+historyHTML(acc)+roomsHTML(acc)+charactersHTML(acc);
+  }
+  root.innerHTML=html;
+  restoreAuthDraft();
+  if(scrollY!==null)window.scrollTo(0,scrollY);
+}
+function syncAccountUI(){renderAccountCard();renderSettingsAccount();renderProfile();}
+function prefillNames(){
+  const acc=state.account;if(!acc||!acc.displayName)return;
+  for(const id of["joinName","createHost"]){
+    const el=$(id);
+    if(el&&(!el.value.trim()||el.value===state.lastPrefilledName))el.value=acc.displayName;
+  }
+  state.lastPrefilledName=acc.displayName;
+}
+function setAccount(acc){
+  const prev=state.account;state.account=acc||null;
+  if(!acc||!prev||prev.username!==acc.username){state.profileAvatarDraft=null;state.profileNameDraft=null;state.profileMsg="";}
+  if(acc&&state.profileAvatarDraft===(acc.avatarPortraitId||null))state.profileAvatarDraft=null;
+  if(acc&&state.profileNameDraft===acc.displayName)state.profileNameDraft=null;
+  prefillNames();syncAccountUI();
+  if(acc)handlePendingUnlocks(acc);
+}
+async function fetchMe(opts={}){
+  if(state.accountsEnabled!==true)return null;
+  if(state.meInFlight)return state.meInFlight;
+  if(!opts.force&&Date.now()-state.lastMeCheck<3000)return state.account;
+  state.lastMeCheck=Date.now();
+  state.meInFlight=(async()=>{
+    try{
+      const d=await api("/api/auth/me");
+      const acc=extractAccount(d);setAccount(acc);return acc;
+    }catch(e){
+      if(e.status===501){state.accountsEnabled=false;setAccount(null);}
+      else if(e.status===401){if(state.account)setAccount(null);else syncAccountUI();}
+      else if(!opts.silent)throw e;
+      return state.account;
+    }finally{state.meInFlight=null;}
+  })();
+  return state.meInFlight;
+}
+// 遊戲動作後靜默查一次 /me 抓成就解鎖（節流，不打擾遊戲）
+function scheduleMeCheck(){
+  if(state.accountsEnabled!==true||!state.account)return;
+  clearTimeout(state.meTimer);
+  const wait=Math.max(700,3500-(Date.now()-state.lastMeCheck));
+  state.meTimer=setTimeout(()=>{fetchMe({silent:true}).catch(()=>{});},wait);
+}
+async function handlePendingUnlocks(acc){
+  const pending=Array.isArray(acc.pendingUnlocks)?acc.pendingUnlocks:[];
+  if(!pending.length||state.ackInFlight)return;
+  const byId=Object.fromEntries(mergedAchievements(acc).map(a=>[a.id,a]));
+  const resolved=pending.map(p=>typeof p==="string"?{...(byId[p]||{}),id:p}:{...(byId[p.id]||{}),...p})
+    .filter(p=>p.id||p.name);
+  resolved.forEach((p,i)=>{
+    const key=p.id||p.name;
+    if(state.shownUnlockIds.has(key))return;
+    state.shownUnlockIds.add(key);
+    setTimeout(()=>showToast("✦ 成就解鎖："+(p.name||p.id),
+      tierInfo(p.tier).label+"級成就"+(p.icon?" · "+achIcon(p):"")),i*650);
+  });
+  state.ackInFlight=true;
+  try{
+    const d=await api("/api/auth/ack-unlocks",{method:"POST",body:{}});
+    const fresh=extractAccount(d);
+    if(fresh&&!(fresh.pendingUnlocks||[]).length){state.account=fresh;syncAccountUI();}
+    else if(state.account){state.account={...state.account,pendingUnlocks:[]};syncAccountUI();}
+  }catch(_){/* 確認失敗下次載入再試，toast 本次不重複 */}
+  finally{state.ackInFlight=false;}
+}
+async function submitAuth(prefix){
+  if(state.authBusy)return;
+  captureAuthDraft(prefix);
+  const username=(state.authDraft.username||"").trim();
+  const password=state.authDraft.password||"";
+  const displayName=(state.authDraft.displayName||"").trim();
+  if(!username||!password){state.authError="請填帳號與密碼。";syncAccountUI();return;}
+  state.authBusy=true;state.authError="";syncAccountUI();
+  try{
+    const reg=state.authMode==="register";
+    const d=await api(reg?"/api/auth/register":"/api/auth/login",
+      {method:"POST",body:reg?{username,password,displayName:displayName||username}:{username,password}});
+    clearAuthPasswords();
+    state.authDraft={username,displayName:"",password:""};
+    let acc=extractAccount(d);
+    if(!acc)acc=await fetchMe({force:true,silent:true});
+    if(acc){
+      setAccount(acc);
+      showToast(reg?"✦ 註冊成功，歡迎加入冒險":"✦ 歡迎回來，"+(acc.displayName||acc.username),
+        "歷程與成就會記錄在個人檔案");
+    }else{state.authError="登入狀態確認失敗，請重新整理再試。";syncAccountUI();}
+  }catch(e){
+    if(e.status===501){state.accountsEnabled=false;state.account=null;}
+    state.authError=e.message||"登入失敗，請再試一次。";syncAccountUI();
+  }finally{state.authBusy=false;syncAccountUI();}
+}
+async function logoutAccount(){
+  if(state.authBusy)return;
+  state.authBusy=true;
+  try{await api("/api/auth/logout",{method:"POST",body:{}});}
+  catch(e){
+    if(e.status===501)state.accountsEnabled=false;
+    else if(e.status!==401){state.authBusy=false;err("登出失敗："+e.message);syncAccountUI();return;}
+  }
+  state.authBusy=false;clearAuthPasswords();state.shownUnlockIds.clear();state.authError="";
+  setAccount(null);
+  showToast("已登出","訪客模式照常可以玩，房間不受影響");
+}
+async function saveProfile(){
+  const acc=state.account;if(!acc||state.profileSaving)return;
+  const nameEl=$("profileDisplayName");
+  const displayName=(nameEl?nameEl.value:(acc.displayName||"")).trim();
+  if(!displayName){state.profileMsg="顯示名稱不能空白。";renderProfile();return;}
+  state.profileSaving=true;state.profileMsg="儲存中…";renderProfile();
+  try{
+    const d=await api("/api/auth/profile",{method:"POST",
+      body:{displayName,avatarPortraitId:state.profileAvatarDraft??acc.avatarPortraitId??null}});
+    state.profileNameDraft=null;state.profileAvatarDraft=null;
+    let fresh=extractAccount(d);
+    if(!fresh)fresh=await fetchMe({force:true,silent:true});
+    state.profileMsg="✓ 已儲存個人檔案。";
+    if(fresh)setAccount(fresh);else syncAccountUI();
+  }catch(e){
+    if(e.status===501)state.accountsEnabled=false;
+    state.profileMsg="儲存失敗："+e.message;renderProfile();
+  }finally{state.profileSaving=false;renderProfile();}
+}
+async function refreshProfile(){
+  state.profileMsg="重新整理中…";renderProfile();
+  try{
+    await fetchMe({force:true});
+    state.profileMsg=state.account?"✓ 已更新。":"尚未登入。";
+  }catch(e){state.profileMsg="更新失敗："+e.message;}
+  renderProfile();
+}
+function openProfile(){
+  if(state.room){switchTab("profile");return;}
+  state.profileStandalone=true;state.currentTab="profile";
+  $("entry").classList.add("hidden");
+  $("tab-guide").classList.add("hidden");$("guideOpenEntry").textContent="❧ 系統說明";
+  TABS.forEach(x=>$("tab-"+x).classList.toggle("hidden",x!=="profile"));
+  renderProfile();
+  window.scrollTo({top:0,behavior:"smooth"});
+  if(state.accountsEnabled===true)fetchMe({silent:true}).catch(()=>{});
+}
+function closeProfileStandalone(){
+  state.profileStandalone=false;
+  $("tab-profile").classList.add("hidden");
+  if(!state.room)$("entry").classList.remove("hidden");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function handleAuthClick(e){
+  const modeBtn=e.target.closest("[data-auth-mode]");
+  if(modeBtn){captureAuthDraft(modeBtn.dataset.authPrefix);state.authMode=modeBtn.dataset.authMode;state.authError="";syncAccountUI();return true;}
+  const sub=e.target.closest("[data-auth-submit]");
+  if(sub){submitAuth(sub.dataset.authSubmit);return true;}
+  return false;
+}
+$("accountCard").addEventListener("click",e=>{
+  if(handleAuthClick(e))return;
+  const act=e.target.closest("[data-acct-action]");if(!act)return;
+  if(act.dataset.acctAction==="profile")openProfile();
+  else if(act.dataset.acctAction==="logout")logoutAccount();
+});
+$("accountCard").addEventListener("input",()=>captureAuthDraft("auth"));
+$("accountCard").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&e.target.matches("input")){e.preventDefault();submitAuth("auth");}
+});
+$("settingsAccount").addEventListener("click",e=>{
+  const act=e.target.closest("[data-settings-action]");if(!act)return;
+  if(act.dataset.settingsAction==="profile")switchTab("profile");
+});
+$("profileRoot").addEventListener("click",e=>{
+  if(handleAuthClick(e))return;
+  const pick=e.target.closest("[data-avatar-pick]");
+  if(pick){state.profileAvatarDraft=pick.dataset.avatarPick;state.profileMsg="已選頭像，按「儲存個人檔案」套用。";renderProfile();return;}
+  const fill=e.target.closest("[data-room-fill]");
+  if(fill){
+    $("joinCode").value=fill.dataset.roomFill;
+    closeProfileStandalone();
+    showToast("房間代碼已填入","填顯示名稱與密碼（若有）即可加入");
+    $("joinName").focus();return;
+  }
+  const act=e.target.closest("[data-profile-action]");if(!act)return;
+  const a=act.dataset.profileAction;
+  if(a==="back")closeProfileStandalone();
+  else if(a==="refresh")refreshProfile();
+  else if(a==="logout")logoutAccount();
+  else if(a==="save")saveProfile();
+});
+$("profileRoot").addEventListener("input",e=>{
+  if(e.target.id==="profileDisplayName")state.profileNameDraft=e.target.value;
+  else captureAuthDraft("pAuth");
+});
+$("profileRoot").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&e.target.id==="profileDisplayName"){e.preventDefault();saveProfile();}
+  else if(e.key==="Enter"&&e.target.matches("input")){e.preventDefault();submitAuth("pAuth");}
+});
+
 // 冒險紀錄捲動：輪詢重繪保留位置；只有原本接近底部（120px 內）或自己剛送出/觸發 AI 才自動到底
 const LOG_NEAR_BOTTOM_PX=120;
 function logNearBottom(el){return el.scrollHeight-el.scrollTop-el.clientHeight<=LOG_NEAR_BOTTOM_PX}
@@ -1681,6 +2239,9 @@ function render(){
   const r=state.room;if(!r)return;
   applyTheme(r.adventure&&r.adventure.id);
   $("entry").classList.add("hidden");$("tabs").classList.remove("hidden");
+  if(state.profileStandalone){state.profileStandalone=false;state.currentTab="table";
+    document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab==="table"));
+    TABS.forEach(x=>$("tab-"+x).classList.toggle("hidden",x!=="table"));}
   if($("tab-table").classList.contains("hidden")&&![...document.querySelectorAll("main section")].some(s=>s.id.startsWith("tab-")&&!s.classList.contains("hidden")))$("tab-table").classList.remove("hidden");
   document.body.classList.add("in-room");
   const link=location.origin+location.pathname+"?room="+r.code;
@@ -1841,6 +2402,7 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
   if(closed){
     const keep=new Set(["copyLink","menuGuide","inviteLink","exportRoom","reopenRoom","deleteRoom","voiceAuto","voiceTest","voiceStop","voiceSelect","voiceRate","voicePitch","rulesSearch"]);
     document.querySelectorAll("main section[id^='tab-'] button, main section[id^='tab-'] input, main section[id^='tab-'] textarea, main section[id^='tab-'] select").forEach(el=>{
+      if(el.closest("#tab-profile")||el.hasAttribute("data-profile-keep"))return; // 個人檔案與房間狀態無關，關閉時仍可登入／編輯
       if(keep.has(el.id)||el.hasAttribute("data-speak")||el.hasAttribute("data-handout-open")||el.hasAttribute("data-rule-cat"))return;
       el.disabled=true;
     });
@@ -1852,12 +2414,14 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
 
 // 啟動：連結代碼 / 還原 session / AI 設定狀態
 (async()=>{
-  renderScenarioGrid();renderPortraitGrid();initVoiceControls();
+  renderScenarioGrid();renderPortraitGrid();initVoiceControls();syncAccountUI();
   try{const cfg=await api("/api/config");state.aiConfigured=cfg.aiConfigured;state.ttsProvider=cfg.ttsProvider||"browser";state.ttsConfigured=!!cfg.ttsConfigured;updateVoiceState();
+    state.accountsEnabled=!!cfg.accountsEnabled;state.achievementsCatalog=Array.isArray(cfg.achievements)?cfg.achievements:[];syncAccountUI();
+    if(state.accountsEnabled)fetchMe({silent:true}).catch(()=>{});
     if(cfg.scenarios&&cfg.scenarios.length){state.scenarios=cfg.scenarios;renderScenarioGrid();}
     state.monsters=cfg.monsters||[];state.spells=cfg.spells||[];state.builtinMaps=cfg.builtinMaps||[];state.presets=cfg.characterPresets||[];renderPresetGrid();if(state.room)render();
     $("spellPicker").innerHTML=state.spells.length?("SRD 法術速選："+state.spells.map(sp=>`<button type="button" class="chip" data-spell="${esc(sp.name)}" title="${esc(sp.level===0?"戲法":sp.level+"環")} ${esc(sp.school)} ${esc(sp.summary)}">${esc(sp.name)}</button>`).join("")):"";
-    $("spellPicker").querySelectorAll("[data-spell]").forEach(b=>b.onclick=()=>{const cur=$("chSpellsKnown").value;if(!cur.includes(b.dataset.spell))$("chSpellsKnown").value=(cur?cur+"、":"")+b.dataset.spell;});}catch(_){}
+    $("spellPicker").querySelectorAll("[data-spell]").forEach(b=>b.onclick=()=>{const cur=$("chSpellsKnown").value;if(!cur.includes(b.dataset.spell))$("chSpellsKnown").value=(cur?cur+"、":"")+b.dataset.spell;});}catch(_){if(state.accountsEnabled===null){state.configFailed=true;syncAccountUI();}}
   const params=new URLSearchParams(location.search);
   const code=(params.get("room")||"").toUpperCase();
   if(code){$("joinCode").value=code;
