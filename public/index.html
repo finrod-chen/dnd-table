@@ -270,6 +270,14 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
 .chip{display:inline-block;border:1px solid var(--gold2);border-radius:999px;padding:1px 8px;margin:2px;font-size:12px;background:#fff8e6}
 .slot-pip{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid var(--burgundy);margin:1px;vertical-align:middle}
 .slot-pip.used{background:var(--burgundy)}
+.rarity-普通{color:var(--muted)}.rarity-非普通{color:#2e6b6e;font-weight:700}.rarity-稀有{color:#42569c;font-weight:700}.rarity-非常稀有{color:#7a2a5e;font-weight:700}.rarity-傳說{color:#b06a1e;font-weight:900}
+.loot-row,.npc-row{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding:7px 0}
+.npc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.npc-card{border:1px solid var(--gold2);border-radius:4px;padding:8px;background:#fdf6e3;text-align:left;width:100%}
+.npc-card.on{outline:2px solid var(--accent)}
+.disp-meter{letter-spacing:2px}
+.msg.scene img,.scene-img{max-width:100%;border:2px solid var(--gold2);border-radius:4px;margin-top:6px}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
 .monster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 
 /* system guide */
@@ -588,6 +596,14 @@ nav.tabs button{min-width:0}
           <p class="muted" id="handoutManageHint"></p>
         </div>
         <div class="card">
+          <h2><span class="chap">NPC Dialogue</span>NPC 對話</h2>
+          <div id="npcView"></div>
+        </div>
+        <div class="card">
+          <h2><span class="chap">Loot</span>戰利品池</h2>
+          <div id="lootView"></div>
+        </div>
+        <div class="card">
           <h2><span class="chap">Session Recap</span>上回提要與劇情記憶</h2>
           <div id="recapView"></div>
         </div>
@@ -658,6 +674,7 @@ nav.tabs button{min-width:0}
       <button id="chSave" type="button" class="ghost">儲存角色</button>
       <details id="charActionsWrap"><summary>角色快速操作（休息／死亡豁免／法術位）</summary><div id="charActions"></div></details>
     </div>
+    <div class="card"><h2><span class="chap">Inventory · Loot · Shop</span>背包、戰利品與商店</h2><div id="lootShopView"></div></div>
     <div class="card"><h2><span class="chap">The Party</span>隊伍</h2><div id="party"></div></div>
   </section>
 
@@ -722,7 +739,7 @@ nav.tabs button{min-width:0}
         <li class="step"><span class="step-icon" aria-hidden="true"><img data-guide-icon="recap-archive" class="loading" alt="" loading="lazy" decoding="async"></span><span class="step-body"><b>提要／封存</b><span>產生本場提要與劇情記憶，匯出備份後關閉房間。</span></span></li>
       </ol>
       <nav class="sticky-chips" id="guideToc" aria-label="說明目錄">
-        <a href="#guide-prep">開團準備</a><a href="#guide-join">加入</a><a href="#guide-character">建角</a><a href="#guide-opening">開場</a><a href="#guide-explore">探索回合</a><a href="#guide-combat">戰鬥</a><a href="#guide-rest">休息升級</a><a href="#guide-ai">AI／自動推進</a><a href="#guide-end">結束封存</a><a href="#guide-account">帳號／成就</a><a href="#guide-faq">常見問題</a><a href="#guide-pwa">安裝 App</a><a href="#guide-roles">權限表</a>
+        <a href="#guide-prep">開團準備</a><a href="#guide-join">加入</a><a href="#guide-character">建角</a><a href="#guide-opening">開場</a><a href="#guide-explore">探索回合</a><a href="#guide-combat">戰鬥</a><a href="#guide-rest">休息升級</a><a href="#guide-ai">AI／自動推進</a><a href="#guide-end">結束封存</a><a href="#guide-account">帳號／成就</a><a href="#guide-features">場景圖／NPC／戰利品</a><a href="#guide-faq">常見問題</a><a href="#guide-pwa">安裝 App</a><a href="#guide-roles">權限表</a>
       </nav>
     </div>
 
@@ -826,6 +843,14 @@ nav.tabs button{min-width:0}
       <p class="muted">訪客（未登入）遊玩不會被記錄到任何帳號；之後註冊也不會回溯補登之前的訪客紀錄，想累積成就就先登入再開玩。</p>
     </div>
 
+    <div class="card" id="guide-features"><h2><span class="chap">Scene · NPC · Loot</span>場景圖、NPC 對話與戰利品</h2>
+      <ol>
+        <li><b>生成場景圖／戰棋地圖：</b>DM 在「設定」分頁「DM 內容管理」填場景描述（可留空依最近紀錄），按「✦ 生成場景圖」展示給全團，或「✦ 生成戰棋地圖並套用」直接換地圖底圖。站長設定圖片 API（<code>IMAGE_PROVIDER=openai-compatible</code>、<code>IMAGE_BASE_URL</code>、<code>IMAGE_MODEL</code>、<code>IMAGE_API_KEY</code>）後為 AI 生成；未設定或失敗時自動改用依劇本主題的程序生成圖，圖上與說明都會誠實標示「非 AI 生成」。每房每小時上限 10 次。</li>
+        <li><b>AI DM 自動場景圖：</b>房主在「設定」開啟後，每次 AI DM 推進自動配一張場景圖；預設關閉省成本。</li>
+        <li><b>NPC 對話：</b>桌面側欄「NPC 對話」點一位 NPC（劇本人物與 NPC 庫，含肖像），以角色身分打字送出；AI 會依性格與對話記憶回覆，好感度（−5 到 +5）隨言行增減，台詞可按「♪ 朗讀」，也可勾選同步貼到冒險紀錄。AI 未設定時 DM 可按「DM 以 NPC 回覆」手動扮演，並可手動調整好感。</li>
+        <li><b>戰利品：</b>戰鬥勝利自動依敵人 CR 擲戰利品進隊伍池（金幣、藥水、裝備、稀有奇物）；DM 也可在桌面／角色頁手動擲或發放。玩家按「領取」進自己背包／金幣，稀有物品會計入成就。</li>
+        <li><b>商店：</b>城鎮場景由 DM 在「設定」開啟商店，玩家在「角色」分頁背包區用金幣買補給、賣物品（半價）。</li>
+      </ol></div>
     <div class="card" id="guide-faq"><h2><span class="chap">FAQ</span>常見問題</h2>
       <h3>AI 顯示未設定或沒回覆</h3><p>請站長檢查 Worker 後台 <code>AI_PROVIDER</code>、<code>AI_API_KEY</code>／<code>AI_BASE_URL</code>／<code>AI_MODEL</code>，或 n8n webhook 是否有回應；Dashboard 改完會自動生效，不需重新部署；變數不要寫進 wrangler.toml。真人 DM 不受影響。</p>
       <h3>語音沒聲音</h3><p>到「設定」分頁語音區按「♪ 測試聲音」：有聽到代表語音正常，再開自動朗讀；沒聽到請確認裝置不是靜音模式、音量已開，並換一個瀏覽器聲音再測。iPhone 需先在設定頁親手開一次自動朗讀或按測試聲音解鎖語音，之後新的 AI 訊息才會自動唸；自動朗讀只唸開啟後的新訊息，不唸歷史紀錄。若顯示「朗讀中」卻沒聲音，按「■ 停止朗讀」再按測試聲音即可重置。</p>
@@ -854,7 +879,7 @@ nav.tabs button{min-width:0}
       <div class="check"><h3>房主快速清單</h3><ol>
         <li>選劇本 → 設密碼 → 選真人或 AI DM → 建立房間</li><li>設定分頁複製邀請連結、貼 Discord、確認自動推進開關</li>
         <li>等全員建角，展示開場 handout／地圖</li><li>全員行動後自動推進；真人 DM 按 dock「推進回合」</li>
-        <li>戰鬥用怪物庫入先攻，結束後給 XP／戰利品</li><li>產生提要與劇情記憶，匯出備份，關閉或保留房間</li></ol></div>
+        <li>戰鬥用怪物庫入先攻，勝利自動擲戰利品，結束後給 XP</li><li>產生提要與劇情記憶，匯出備份，關閉或保留房間</li></ol></div>
       <div class="check"><h3>玩家快速清單</h3><ol>
         <li>開連結 → 填名稱與密碼 → 加入房間</li><li>角色分頁選職業範本，一鍵建立</li>
         <li>桌面 dock 行動送出（閒聊切場外聊天），依 DM 指示擲骰</li><li>戰鬥依先攻移動、攻擊，輪到自己按結束回合</li>
@@ -949,7 +974,7 @@ nav.tabs button{min-width:0}
 
 <script>
 const $=id=>document.getElementById(id);
-const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,ttsVoices:[],presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set()};
+const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,ttsVoices:[],presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set(),npcSelected:null,imageConfigured:false,sceneBusy:false};
 const ABIL=[["str","力量"],["dex","敏捷"],["con","體質"],["int","智力"],["wis","感知"],["cha","魅力"]];
 $("abilityRow").innerHTML=ABIL.map(([k,n])=>`<div><label>${n}</label><input id="ab-${k}" type="number" value="10" min="1" max="30"></div>`).join("");
 $("spellSlotRow").innerHTML=[1,2,3,4,5].map(lv=>`<div><label>${lv} 環法術位上限</label><input id="slot-${lv}" type="number" value="0" min="0" max="20"></div>`).join("");
@@ -2011,6 +2036,13 @@ function renderTop5(r){
       <div class="row"><button class="small" id="hoReveal">展示給全團</button><button class="small ghost" id="hoDraft">存為草稿</button></div>`;
     const createHo=revealed=>post("handouts",{action:"create",title:$("hoTitle").value,imageUrl:$("hoUrl").value.trim()||undefined,caption:$("hoCaption").value,revealed}).catch(()=>{});
     $("hoReveal").onclick=()=>createHo(true);$("hoDraft").onclick=()=>createHo(false);
+    $("handoutHost").insertAdjacentHTML("beforeend",`<h3>✦ 生成場景圖／戰棋地圖</h3>
+      <p class="muted">${state.imageConfigured?"圖片 API 已設定，將以 AI 生成。":"圖片 API 未設定（IMAGE_PROVIDER=openai-compatible + IMAGE_BASE_URL/IMAGE_MODEL/IMAGE_API_KEY），將使用程序生成圖並誠實標示。"}</p>
+      <label>場景描述（可留空，依最近紀錄）</label><textarea id="scenePrompt" maxlength="600" placeholder="例如：霧中的碼頭，燈塔光往海裡照"></textarea>
+      <div class="row"><button class="small" id="sceneGen" ${state.sceneBusy?"disabled":""}>${state.sceneBusy?"生成中…":"✦ 生成場景圖"}</button>
+      <button class="small ghost" id="mapGen" ${state.sceneBusy?"disabled":""}>✦ 生成戰棋地圖並套用</button></div>`);
+    const genScene=async kind=>{state.sceneBusy=true;render();try{await post("scene",{kind,prompt:$("scenePrompt")?.value||"",setMap:kind==="map"});err(kind==="map"?"戰棋地圖已生成並套用。":"場景圖已展示給全團。")}catch(_){}state.sceneBusy=false;render()};
+    $("sceneGen").onclick=()=>genScene("scene");$("mapGen").onclick=()=>genScene("map");
   } else $("handoutHost").innerHTML="";
   // Recap / story memory
   const recaps=r.recaps||[], mem=r.storyMemory||{};
@@ -2110,6 +2142,60 @@ function renderTop5(r){
   }
 }
 
+
+function dispText(d){const n=Math.max(-5,Math.min(5,d||0));return `<span class="disp-meter" title="好感度 ${n}">${"♥".repeat(Math.max(0,n))}${"♡".repeat(Math.max(0,5-Math.abs(n)))}${n<0?"✕".repeat(-n):""}</span> <span class="muted">好感 ${n>0?"+"+n:n}</span>`}
+function renderFeatures(r){
+  const npcs=r.npcs||[];
+  if(!state.npcSelected||!npcs.some(n=>n.id===state.npcSelected))state.npcSelected=npcs[0]?.id||null;
+  const npc=npcs.find(n=>n.id===state.npcSelected);
+  const thread=npc?(r.npcDialogues||{})[npc.id]:null;
+  const npcPrev=$("npcText")?.value||"";
+  $("npcView").innerHTML=npcs.length?`
+    <div class="npc-grid">${npcs.map(n=>{const t=(r.npcDialogues||{})[n.id];return `<button type="button" class="npc-card ${n.id===state.npcSelected?"on":""}" data-npc-pick="${esc(n.id)}">${portraitHTML(n.portraitId,n.portraitUrl,"md")}<b>${esc(n.name)}</b><br><span class="muted">${esc(n.player||"")}</span>${t?`<br>${dispText(t.disposition)}`:""}</button>`}).join("")}</div>
+    ${npc?`<div style="margin-top:10px"><b>與 ${esc(npc.name)} 對話</b> ${dispText(thread?.disposition||0)}
+      <div>${(thread?.messages||[]).slice(-12).map(m=>`<p class="sb-line"><b>${esc(m.author)}：</b>${mdBold(m.text)}${m.from==="npc"?` <button type="button" class="small ghost" data-npc-speak="${esc(m.id)}">♪ 朗讀</button>`:""}</p>`).join("")||'<p class="muted">還沒聊過。打招呼、打聽消息，或試著說服他。</p>'}</div>
+      <label>你說的話</label><textarea id="npcText" maxlength="1000" placeholder="以角色身分對 ${esc(npc.name)} 說…">${esc(npcPrev)}</textarea>
+      <label><input type="checkbox" id="npcPostLog" style="width:auto"> 同步貼到冒險紀錄</label>
+      <div class="row"><button type="button" class="small" id="npcTalk">❧ 送出對話</button>
+      ${r.isHost?`<button type="button" class="small ghost" id="npcDmReply">DM 以 NPC 回覆</button>
+      <button type="button" class="small ghost" id="npcDispDown">好感 −1</button><button type="button" class="small ghost" id="npcDispUp">好感 +1</button>`:""}</div>
+      <p class="muted">${state.aiConfigured?"AI 會以 NPC 性格與對話記憶回覆，好感度隨言行變化。":"AI 未設定時 NPC 不會自動回覆，DM 可手動以 NPC 回覆。"}</p></div>`:""}`
+    :'<p class="muted">本劇本尚無 NPC。</p>';
+  $("npcView").querySelectorAll("[data-npc-pick]").forEach(b=>b.onclick=()=>{state.npcSelected=b.dataset.npcPick;render()});
+  $("npcView").querySelectorAll("[data-npc-speak]").forEach(b=>b.onclick=()=>{const m=(thread?.messages||[]).find(x=>x.id===b.dataset.npcSpeak);if(m)speakText(m.text,m.id)});
+  if(npc){
+    $("npcTalk").onclick=async e=>{e.target.disabled=true;e.target.textContent="NPC 回覆中…";try{await post("npc-dialogue",{action:"talk",npcId:npc.id,text:$("npcText").value,postToLog:$("npcPostLog").checked})}catch(_){render()}};
+    if(r.isHost){
+      $("npcDmReply").onclick=()=>post("npc-dialogue",{action:"dmReply",npcId:npc.id,text:$("npcText").value,postToLog:$("npcPostLog").checked}).catch(()=>{});
+      $("npcDispUp").onclick=()=>post("npc-dialogue",{action:"setDisposition",npcId:npc.id,disposition:(thread?.disposition||0)+1}).catch(()=>{});
+      $("npcDispDown").onclick=()=>post("npc-dialogue",{action:"setDisposition",npcId:npc.id,disposition:(thread?.disposition||0)-1}).catch(()=>{});
+    }
+  }
+  const pool=r.lootPool||[];
+  const lootHtml=pool.length?pool.map(it=>`<div class="loot-row"><span><b>${esc(it.kind==="貨幣"?it.qty+" gp":it.name)}</b> <span class="rarity-${esc(it.rarity)}">${esc(it.rarity)}</span> <span class="muted">${esc(it.kind)}${it.notes?" · "+esc(it.notes):""}</span></span>
+    <span><button type="button" class="small" data-loot-claim="${esc(it.id)}">領取</button>${r.isHost?`<button type="button" class="small ghost" data-loot-remove="${esc(it.id)}">移除</button>`:""}</span></div>`).join("")
+    :'<p class="muted">戰利品池是空的。戰鬥勝利會自動擲戰利品，DM 也可手動擲／發放。</p>';
+  const dmLoot=r.isHost?`<div class="row"><div><label>依 CR 擲戰利品</label><input class="lootCr" type="number" step="0.25" value="1" min="0" max="30"></div>
+    <button type="button" class="small ghost" class="small ghost lootRoll">⚖ 擲戰利品</button></div>
+    <div class="row"><div><label>發放物品名稱</label><input class="grantName" maxlength="60" placeholder="例如：潮汐圖"></div>
+    <div><label>稀有度</label><select class="grantRarity"><option>普通</option><option>非普通</option><option>稀有</option><option>非常稀有</option><option>傳說</option></select></div>
+    <button type="button" class="small ghost" class="small ghost lootGrant">發放到池</button></div>`:"";
+  $("lootView").innerHTML=lootHtml+dmLoot;
+  const mine=r.characters.find(c=>c.ownerId===state.playerId);
+  $("lootShopView").innerHTML=`
+    <h3>我的背包 ${mine?`（${esc(mine.name)} · ${mine.currency?.gp||0} gp）`:""}</h3>
+    ${mine?((mine.equipmentItems||[]).length?mine.equipmentItems.map(it=>`<div class="loot-row"><span><b>${esc(it.name)}</b> x${it.qty} <span class="muted">${esc(it.notes||"")}</span></span>${r.shopOpen||r.isHost?`<button type="button" class="small ghost" data-shop-sell="${esc(it.name)}">賣掉（半價）</button>`:""}</div>`).join(""):'<p class="muted">背包是空的，去領戰利品或逛商店。</p>'):'<p class="muted">先建立角色，才能領戰利品與購物。</p>'}
+    <h3>隊伍戰利品池</h3>${lootHtml}
+    <h3>商店 ${r.shopOpen?'<span class="badge">開啟中</span>':'<span class="badge">未開啟（DM 在設定開啟，城鎮場景）</span>'}</h3>
+    <div class="shop-grid">${(r.shopItems||[]).map(g=>`<div class="handout-card"><b>${esc(g.name)}</b> <span class="rarity-${esc(g.rarity)}">${esc(g.rarity)}</span><p class="muted">${esc(g.kind)} · ${esc(g.notes||"")}</p><p><b>${g.price} gp</b></p><button type="button" class="small" data-shop-buy="${esc(g.id)}" ${(!r.shopOpen&&!r.isHost)||!mine?"disabled":""}>購買</button></div>`).join("")}</div>
+    ${dmLoot}`;
+  document.querySelectorAll("[data-loot-claim]").forEach(b=>b.onclick=()=>post("loot",{action:"claim",itemId:b.dataset.lootClaim}).then(()=>{state.formLoadedFor=null}).catch(()=>{}));
+  document.querySelectorAll("[data-loot-remove]").forEach(b=>b.onclick=()=>post("loot",{action:"remove",itemId:b.dataset.lootRemove}).catch(()=>{}));
+  document.querySelectorAll("[data-shop-buy]").forEach(b=>b.onclick=()=>post("loot",{action:"buy",shopItemId:b.dataset.shopBuy}).then(()=>{state.formLoadedFor=null}).catch(()=>{}));
+  document.querySelectorAll("[data-shop-sell]").forEach(b=>b.onclick=()=>post("loot",{action:"sell",name:b.dataset.shopSell}).then(()=>{state.formLoadedFor=null}).catch(()=>{}));
+  document.querySelectorAll(".lootRoll").forEach(b=>b.onclick=()=>post("loot",{action:"roll",cr:+b.closest(".card")?.querySelector(".lootCr")?.value||1}).catch(()=>{}));
+  document.querySelectorAll(".lootGrant").forEach(b=>b.onclick=()=>post("loot",{action:"grant",name:b.closest(".card")?.querySelector(".grantName")?.value||"",rarity:b.closest(".card")?.querySelector(".grantRarity")?.value||"普通"}).catch(()=>{}));
+}
 // ---- 回合狀態列 + 行動 dock + 戰鬥 dock（自動推進 UI）----
 function turnPhaseText(tf,r){
   if(tf.combatActive)return tf.isNpcTurn?`⚔ 第 ${tf.round} 輪 · NPC 回合（自動結算）`:`⚔ 第 ${tf.round} 輪 · 輪到 ${tf.currentTurnName||"—"}`;
@@ -2260,7 +2346,7 @@ function render(){
   const closed=r.closed||r.status==="closed";
   // 輪詢重繪保留正在輸入的欄位（值+焦點+游標），避免打字被 3 秒輪詢吃掉
   const focusEl=document.activeElement;
-  const focusSnap=focusEl&&focusEl.id&&/^(discordUrl|combatEntries|hpValue|encName|cm\w+|ho\w+|recap\w+|mem\w+|scenarioSwitch|tokenLabel)$/.test(focusEl.id)
+  const focusSnap=focusEl&&focusEl.id&&/^(discordUrl|combatEntries|hpValue|encName|cm\w+|ho\w+|recap\w+|mem\w+|scenarioSwitch|tokenLabel|npcText|scenePrompt|loot\w+|grant\w+)$/.test(focusEl.id)
     ?{id:focusEl.id,value:focusEl.value,sel:[focusEl.selectionStart,focusEl.selectionEnd]}:null;
   const tf0=r.turnFlow||{};
   $("roomBar").innerHTML=`
@@ -2279,7 +2365,7 @@ function render(){
   const prevLastMsgId=state.lastLogMsgId;
   const newLastMsgId=r.messages.length?r.messages[r.messages.length-1].id:null;
   const hasNewMessages=!!(prevLastMsgId&&newLastMsgId&&newLastMsgId!==prevLastMsgId);
-  logEl.innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)} ${state.speakingId===m.id?"speaking":""}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span>${m.kind==="ai"?`<button type="button" class="small ghost speak-btn" data-speak="${esc(m.id)}" aria-label="朗讀這則 AI 訊息">${state.speakingId===m.id?"■ 停止":"♪ 朗讀"}</button>`:""} ${mdBold(m.text)}</div></div>`).join("");
+  logEl.innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)} ${state.speakingId===m.id?"speaking":""}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span>${(m.kind==="ai"||m.kind==="npc")?`<button type="button" class="small ghost speak-btn" data-speak="${esc(m.id)}" aria-label="朗讀這則訊息">${state.speakingId===m.id?"■ 停止":"♪ 朗讀"}</button>`:""} ${mdBold(m.text)}${m.imageUrl?`<br><img class="scene-img" src="${esc(m.imageUrl)}" alt="場景圖" loading="lazy" referrerpolicy="no-referrer">`:""}</div></div>`).join("");
   logEl.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>{
     const m=r.messages.find(x=>x.id===b.dataset.speak);
     if(m)speakMessage(m);
@@ -2333,10 +2419,16 @@ function render(){
     <label class="toggle-row"><input type="checkbox" id="toggleAiDm" ${r.aiDm?"checked":""}>
       <span><b>AI DM</b><span class="muted">開啟後全員行動完由 AI 自動敘事推進；關閉則由你（真人 DM）主持推進。</span></span></label>
     <label class="toggle-row"><input type="checkbox" id="addCompanion" ${r.aiCompanion?"checked":""}>
-      <span><b>AI 隊友（霧子・遊俠）</b><span class="muted">加入後每回合在 DM 推進前自動行動一次（可在上方關閉自動行動）。</span></span></label>`:"";
+      <span><b>AI 隊友（霧子・遊俠）</b><span class="muted">加入後每回合在 DM 推進前自動行動一次（可在上方關閉自動行動）。</span></span></label>
+    <label class="toggle-row"><input type="checkbox" id="setAutoScene" ${r.featureSettings?.autoSceneImage?"checked":""}>
+      <span><b>AI DM 自動場景圖</b><span class="muted">每次 AI DM 推進後自動生成場景圖（預設關閉省成本；圖片 API 未設定時用程序生成圖並誠實標示）。</span></span></label>
+    <label class="toggle-row"><input type="checkbox" id="setShopOpen" ${r.shopOpen?"checked":""}>
+      <span><b>開啟商店</b><span class="muted">城鎮場景開啟後，玩家可在角色頁用金幣買賣。</span></span></label>`:"";
   if(r.isHost){
     $("toggleAiDm").onchange=e=>post("settings",{aiDm:e.target.checked}).catch(()=>render());
     $("addCompanion").onchange=e=>post("settings",{aiCompanion:e.target.checked?{name:"霧子",className:"遊俠",personality:"沉穩、好奇心強，說話簡短"}:null}).catch(()=>render());
+    $("setAutoScene").onchange=e=>post("settings",{autoSceneImage:e.target.checked}).catch(()=>render());
+    $("setShopOpen").onchange=e=>post("settings",{shopOpen:e.target.checked}).catch(()=>render());
   }
   // 棋盤（地圖圖片/內建底圖 + fog）
   const map=r.map||{cols:10,rows:8,revealed:[],fogEnabled:false,builtin:"parchment-grid"};
@@ -2409,6 +2501,7 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
   if(r.isHost){$("scenarioSwitch").onchange=()=>applyTheme($("scenarioSwitch").value);
   $("scenarioSwitchBtn").onclick=()=>post("settings",{scenarioId:$("scenarioSwitch").value}).catch(()=>applyTheme(r.adventure.id));}
   renderTop5(r);
+  renderFeatures(r);
   if(!closed)document.querySelectorAll("main section[id^='tab-'] button, main section[id^='tab-'] input, main section[id^='tab-'] textarea, main section[id^='tab-'] select").forEach(el=>{el.disabled=false});
   // 關閉後唯讀：停用所有變更操作，保留分頁、朗讀、handout 放大、匯出與房主生命週期按鈕
   if(closed){
@@ -2427,7 +2520,7 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
 // 啟動：連結代碼 / 還原 session / AI 設定狀態
 (async()=>{
   renderScenarioGrid();renderPortraitGrid();initVoiceControls();syncAccountUI();
-  try{const cfg=await api("/api/config");state.aiConfigured=cfg.aiConfigured;state.ttsProvider=cfg.ttsProvider||"browser";state.ttsConfigured=!!cfg.ttsConfigured;state.ttsVoices=cfg.ttsVoices||[];updateVoiceState();populateEdgeVoices();
+  try{const cfg=await api("/api/config");state.aiConfigured=cfg.aiConfigured;state.imageConfigured=!!cfg.imageConfigured;state.ttsProvider=cfg.ttsProvider||"browser";state.ttsConfigured=!!cfg.ttsConfigured;state.ttsVoices=cfg.ttsVoices||[];updateVoiceState();populateEdgeVoices();
     state.accountsEnabled=!!cfg.accountsEnabled;state.achievementsCatalog=Array.isArray(cfg.achievements)?cfg.achievements:[];syncAccountUI();
     if(state.accountsEnabled)fetchMe({silent:true}).catch(()=>{});
     if(cfg.scenarios&&cfg.scenarios.length){state.scenarios=cfg.scenarios;renderScenarioGrid();}

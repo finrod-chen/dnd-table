@@ -1,5 +1,5 @@
 // 本地雙人模擬測試：直接呼叫 Worker fetch（in-memory fallback，不需 wrangler）
-import worker, { handleRoomOp, edgeSecMsGec, buildEdgeSsml, edgeVoice, EDGE_TTS_VOICES } from "../src/worker.js";
+import worker, { handleRoomOp, edgeSecMsGec, buildEdgeSsml, edgeVoice, EDGE_TTS_VOICES, proceduralSceneSvg, rollLootItems, imageConfigured } from "../src/worker.js";
 
 let pass = 0, fail = 0;
 function check(name, cond, extra = "") {
@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v11", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v11"));
+check("service worker served v12", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v12"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -646,7 +646,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
   check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  check("SW 快取 v11", sw.includes("dicetower-shell-v11"));
+  check("SW 快取 v12", sw.includes("dicetower-shell-v12"));
 }
 
 // ---- 自動回合流程 turnFlow 狀態機 ----
@@ -982,7 +982,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("發言身分輪詢保留+頂欄不換行", html.includes("speakPrev") && html.includes(".room-slim{flex-wrap:nowrap"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v11 前後端一致", sw.includes("dicetower-shell-v11") && workerSrc.includes("dicetower-shell-v11") && !sw.includes("dicetower-shell-v8"));
+  check("SW v12 前後端一致", sw.includes("dicetower-shell-v12") && workerSrc.includes("dicetower-shell-v12") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1016,7 +1016,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("手動朗讀走 speakText", html.includes("await speakText(m.text,m.id)") && html.includes('data-speak='));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v11 前後端一致", sw.includes("dicetower-shell-v11") && workerSrc.includes("dicetower-shell-v11") && !sw.includes("dicetower-shell-v8"));
+  check("SW v12 前後端一致", sw.includes("dicetower-shell-v12") && workerSrc.includes("dicetower-shell-v12") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1138,6 +1138,82 @@ edgeMock = mockEdgeWs({ failFirst: true });
 raw = await callRaw(envEdge, "POST", "/api/tts", { code, token: hostToken, text: "鐘聲迴盪。", voice: "zh-TW-YunJheNeural" });
 check("edge 雲哲失敗備援雲希", raw.status === 200 && edgeMock.calls() === 2 && edgeMock.sent.some((m) => m.includes("zh-CN-YunxiNeural")));
 globalThis.fetch = realFetch;
+
+// ---- Top 3：場景生成 / NPC 對話 / 戰利品商店 ----
+check("程序場景 SVG data URI + 誠實標示", proceduralSceneSvg("mistbell-harbor","scene","霧港").startsWith("data:image/svg+xml") && decodeURIComponent(proceduralSceneSvg("mistbell-harbor","map","x")).includes("非 AI 生成"));
+check("rollLoot 含金幣與稀有度", (()=>{const l=rollLootItems({cr:3,scenarioId:"x",rng:()=>0.99});return l[0].kind==="貨幣"&&l.some(i=>["稀有","非常稀有"].includes(i.rarity))})());
+check("imageConfigured 需三件套", !imageConfigured({IMAGE_PROVIDER:"openai-compatible",IMAGE_BASE_URL:"https://x/v1"}) && imageConfigured({IMAGE_PROVIDER:"openai-compatible",IMAGE_BASE_URL:"https://x/v1",IMAGE_MODEL:"m",IMAGE_API_KEY:"k"}));
+// 新房間跑 Top3 流程
+r = await call(env, "POST", "/api/rooms", { name: "Top3 測試團", hostName: "DM", aiDm: false });
+const code3 = r.data.code, host3 = r.data.token;
+r = await call(env, "POST", `/api/rooms/${code3}/join`, { displayName: "小明" });
+const friend3 = r.data.token;
+check("publicView 含 NPC 目錄/戰利品池/商店", r.data.room.npcs.length >= 7 && Array.isArray(r.data.room.lootPool) && r.data.room.shopItems.length >= 8 && r.data.room.featureSettings.autoSceneImage === false);
+check("玩家 NPC 目錄不含 DM 筆記", r.data.room.npcs.every(n=>n.dm===undefined));
+r = await call(env, "POST", `/api/rooms/${code3}/characters`, { token: friend3, character: { name: "阿嵐", ancestry: "精靈", className: "遊俠", level: 1, abilities: { str:10,dex:15,con:12,int:13,wis:14,cha:8 }, hp: 11, maxHp: 11, ac: 14, speed: 30, currency:{gp:100,sp:0,cp:0} } });
+const char3 = r.data.character.id;
+// 場景生成：玩家被拒、DM 程序生成 fallback
+r = await call(env, "POST", `/api/rooms/${code3}/scene`, { token: friend3, kind: "scene", prompt: "霧港" });
+check("玩家生成場景被拒 403", r.status === 403);
+r = await call(env, "POST", `/api/rooms/${code3}/scene`, { token: host3, kind: "scene", prompt: "霧中的碼頭" });
+check("DM 程序生成場景 + handout + log", r.status === 200 && r.data.source === "procedural" && r.data.imageConfigured === false && r.data.room.sceneImages.length === 1 && r.data.room.handouts.some(h=>h.sceneImageId) && r.data.room.messages.at(-1).kind === "scene");
+r = await call(env, "POST", `/api/rooms/${code3}/scene`, { token: host3, kind: "map", prompt: "碼頭戰鬥" });
+check("生成地圖並套用底圖", r.status === 200 && String(r.data.room.map.imageUrl).startsWith("data:image/svg+xml"));
+// 圖片 API mock
+globalThis.fetch = async (url, opts) => {
+  check("圖片 API 打 /images/generations", String(url).endsWith("/images/generations") && JSON.parse(opts.body).model === "img-model");
+  return new Response(JSON.stringify({ data: [{ url: "https://example.com/scene.png" }] }), { headers: { "content-type": "application/json" } });
+};
+const envImg = { ...env, IMAGE_PROVIDER: "openai-compatible", IMAGE_BASE_URL: "https://img.example/v1", IMAGE_MODEL: "img-model", IMAGE_API_KEY: "k" };
+r = await call(envImg, "POST", `/api/rooms/${code3}/scene`, { token: host3, kind: "scene", prompt: "燈塔" });
+check("AI 圖片生成 source=ai", r.status === 200 && r.data.source === "ai" && r.data.scene.imageUrl === "https://example.com/scene.png");
+globalThis.fetch = realFetch;
+// NPC 對話：AI 未設定誠實 + DM 手動回覆
+const npcId = r.data.room.npcs[0].id;
+r = await call(env, "POST", `/api/rooms/${code3}/npc-dialogue`, { token: friend3, action: "talk", npcId, text: "老陶去哪了？" });
+check("NPC 對話 AI 未設定誠實提示", r.status === 200 && r.data.aiConfigured === false && r.data.dialogue.messages.length === 2);
+r = await call(env, "POST", `/api/rooms/${code3}/npc-dialogue`, { token: friend3, action: "dmReply", npcId, text: "冒充" });
+check("玩家冒充 NPC 被拒", r.status === 403);
+r = await call(env, "POST", `/api/rooms/${code3}/npc-dialogue`, { token: host3, action: "dmReply", npcId, text: "他在燈塔裡。", postToLog: true });
+check("DM 以 NPC 回覆並貼 log", r.status === 200 && r.data.room.messages.at(-1).kind === "npc");
+// NPC AI 回覆 + 好感解析
+globalThis.fetch = async () => new Response(JSON.stringify({ text: "DISPOSITION:+1\n好孩子，薑茶先喝了再說。" }), { headers: { "content-type": "application/json" } });
+r = await call(envAi, "POST", `/api/rooms/${code3}/npc-dialogue`, { token: friend3, action: "talk", npcId, text: "謝謝你的薑茶，我講個外地故事給你聽。" });
+check("NPC AI 回覆 + 好感 +1", r.status === 200 && r.data.reply.includes("薑茶") && r.data.dialogue.disposition === 1, JSON.stringify(r.data).slice(0,200));
+globalThis.fetch = realFetch;
+// 戰利品：擲、領取、發放稀有、商店買賣
+r = await call(env, "POST", `/api/rooms/${code3}/loot`, { token: friend3, action: "roll", cr: 1 });
+check("玩家擲戰利品被拒", r.status === 403);
+r = await call(env, "POST", `/api/rooms/${code3}/loot`, { token: host3, action: "roll", cr: 3 });
+check("DM 擲戰利品入池", r.status === 200 && r.data.room.lootPool.length >= 3);
+const goldItem = r.data.room.lootPool.find(i=>i.kind==="貨幣");
+const gpBefore = r.data.room.characters.find(c=>c.id===char3).currency.gp;
+r = await call(env, "POST", `/api/rooms/${code3}/loot`, { token: friend3, action: "claim", itemId: goldItem.id });
+check("領取金幣入角色", r.status === 200 && r.data.room.characters.find(c=>c.id===char3).currency.gp === gpBefore + goldItem.qty && !r.data.room.lootPool.some(i=>i.id===goldItem.id));
+r = await call(env, "POST", `/api/rooms/${code3}/loot`, { token: host3, action: "grant", name: "守護戒指", kind: "奇物", rarity: "稀有" });
+const rareItem = r.data.room.lootPool.find(i=>i.name==="守護戒指");
+r = await call(env, "POST", `/api/rooms/${code3}/loot`, { token: friend3, action: "claim", itemId: rareItem.id });
+check("領取稀有物品入背包", r.data.room.characters.find(c=>c.id===char3).equipmentItems.some(i=>i.name==="守護戒指"));
+r = await call(env, "POST", `/api/rooms/${code3}/loot`, { token: friend3, action: "buy", shopItemId: "rations" });
+check("商店未開啟買被拒", r.status === 400);
+r = await call(env, "POST", `/api/rooms/${code3}/settings`, { token: host3, shopOpen: true, autoSceneImage: true });
+check("設定開啟商店+自動場景圖", r.data.room.shopOpen === true && r.data.room.featureSettings.autoSceneImage === true);
+const gp2 = r.data.room.characters.find(c=>c.id===char3).currency.gp;
+r = await call(env, "POST", `/api/rooms/${code3}/loot`, { token: friend3, action: "buy", shopItemId: "rations" });
+check("商店購買扣金入背包", r.status === 200 && r.data.room.characters.find(c=>c.id===char3).currency.gp === gp2 - 5 && r.data.room.characters.find(c=>c.id===char3).equipmentItems.some(i=>i.name==="旅行口糧"));
+r = await call(env, "POST", `/api/rooms/${code3}/loot`, { token: friend3, action: "sell", name: "旅行口糧" });
+check("商店賣出半價", r.status === 200 && r.data.room.characters.find(c=>c.id===char3).currency.gp === gp2 - 5 + 2);
+// 戰鬥勝利自動戰利品
+r = await call(env, "POST", `/api/rooms/${code3}/combat`, { token: host3, action: "start", entries: [{ name: "阿嵐", initiative: 18, hp: 11, maxHp: 11, ac: 14 }, { name: "霧鰻", initiative: 12, hp: 0, maxHp: 11, ac: 12, isNpc: true, cr: 1 }] });
+const poolBefore = r.data.room.lootPool.length;
+r = await call(env, "POST", `/api/rooms/${code3}/combat`, { token: host3, action: "end" });
+check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore && r.data.room.messages.some(m=>m.kind==="loot"));
+// 前端 Top3 UI 存在
+{
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  check("前端 NPC/戰利品/商店/場景 UI", html.includes("NPC 對話") && html.includes("戰利品池") && html.includes("生成場景圖") && html.includes("AI DM 自動場景圖") && html.includes("renderFeatures") && html.includes("npc-dialogue"));
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
