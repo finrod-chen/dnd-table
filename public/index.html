@@ -307,7 +307,7 @@ body.in-room header .crest>svg:first-child{display:none}
 body.in-room header .crest svg{width:26px;height:26px}
 body.in-room h1{font-size:17px;letter-spacing:.1em}
 body.in-room header .subtitle,body.in-room .header-orn{display:none}
-body.in-room main{margin-top:8px;padding-top:16px;padding-bottom:78px}
+body.in-room main{margin-top:8px;padding-top:16px;padding-bottom:88px}
 body.in-room #guideEntryWrap{display:none}
 #roomBar{position:relative}
 .room-slim{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
@@ -323,7 +323,7 @@ body.in-room #guideEntryWrap{display:none}
 body.in-room .closed-banner{margin:6px 0 0;padding:6px 10px;font-size:13px}
 nav.tabs button{padding:5px 2px 6px;font-size:12.5px;letter-spacing:.14em}
 nav.tabs button .ic{display:inline;font-size:14px;margin:0 3px 0 0}
-@media(max-width:520px){body.in-room main{padding:14px 12px 72px}nav.tabs button{font-size:12px;letter-spacing:.05em}}
+@media(max-width:520px){body.in-room main{padding:14px 12px 82px}nav.tabs button{font-size:12px;letter-spacing:.05em}}
 /* ---- preset character builds ---- */
 .preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:9px;margin:10px 0}
 .preset-card{margin:0;padding:9px 6px 7px;text-align:center;color:var(--ink);font-family:var(--serif);letter-spacing:0;background:linear-gradient(180deg,#fdf6e3,#f3e3bc);border:1px solid var(--gold2)}
@@ -336,7 +336,7 @@ details.advanced{border:1px dashed var(--gold2);padding:10px 14px;margin:14px 0;
 details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:700;letter-spacing:.08em;color:var(--burgundy);padding:4px 0}
 
 /* ===== UX 自動化流程版面：狀態列→訊息河道→行動 dock；設定集中設定頁 ===== */
-:root{--tabs-h:52px}
+:root{--tabs-h:62px}
 body.in-room main{max-width:1240px}
 .slim-guide{margin:4px 0;text-align:center}
 .slim-guide button{padding:5px 14px;font-size:12.5px;margin:0 4px}
@@ -429,7 +429,7 @@ details.drawer>summary{cursor:pointer;font-family:var(--display);font-weight:700
 .dm-note details summary{cursor:pointer;font-weight:700;color:var(--burgundy)}
 nav.tabs button{padding:6px 1px 7px;font-size:12px;letter-spacing:.06em}
 nav.tabs button .ic{display:block;font-size:15px;margin:0;line-height:1.15}
-@media(max-width:520px){.game-main{height:calc(100dvh - 146px);min-height:440px;padding:8px}.dock-row #sendBtn{padding:0 13px;font-size:15px}
+@media(max-width:520px){.game-main{height:calc(100dvh - 156px);min-height:440px;padding:8px}.dock-row #sendBtn{padding:0 13px;font-size:15px}
  nav.tabs button{font-size:11.5px;letter-spacing:0}.sticky-chips{top:54px}}
 .room-slim{flex-wrap:nowrap;overflow:hidden}.room-slim .badge{white-space:nowrap}.room-slim .badge:first-child{max-width:36vw;overflow:hidden;text-overflow:ellipsis}
 #charActionsWrap{flex:1 1 100%}#charActionsWrap>summary{cursor:pointer;font-weight:700;color:var(--burgundy);font-size:13.5px}
@@ -437,6 +437,13 @@ nav.tabs button .ic{display:block;font-size:15px;margin:0;line-height:1.15}
 /* ---- 帳號／個人檔案／成就牆／解鎖 toast ---- */
 nav.tabs button{min-width:0}
 @media(max-width:430px){nav.tabs button{font-size:11px;letter-spacing:0;padding:5px 0 6px}nav.tabs button .ic{font-size:14px}}
+/* 底部導覽統一油畫金箔徽章圖示（public/nav-icons/） */
+nav.tabs button .ic{display:flex;justify-content:center;margin:0 0 2px;line-height:0}
+nav.tabs button .ic img{width:28px;height:28px;border-radius:50%;object-fit:cover;display:block;
+border:1.5px solid rgba(201,173,106,.55);box-shadow:0 1px 4px rgba(0,0,0,.45);
+opacity:.62;filter:saturate(.82) brightness(.92);transition:opacity .2s,filter .2s,box-shadow .2s,border-color .2s}
+nav.tabs button.on .ic img{opacity:1;filter:none;border-color:var(--goldlight);
+box-shadow:0 0 0 2px rgba(230,221,174,.55),0 0 12px rgba(201,173,106,.75)}
 .acct-card{margin-top:0}
 .acct-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .acct-head .acct-id{min-width:0;flex:1}
@@ -962,14 +969,14 @@ nav.tabs button{min-width:0}
 <div id="handoutModal" class="modal hidden"></div>
 <div id="toastStack" aria-live="polite"></div>
 <nav class="tabs hidden" id="tabs">
-  <button data-tab="table" class="on"><span class="ic">⚜</span>桌面</button>
-  <button data-tab="characters"><span class="ic">♞</span>角色</button>
-  <button data-tab="combat"><span class="ic">⚔</span>戰鬥</button>
-  <button data-tab="adventure"><span class="ic">✦</span>劇本</button>
-  <button data-tab="rules"><span class="ic">❦</span>規則</button>
-  <button data-tab="guide"><span class="ic">❧</span>說明</button>
-  <button data-tab="profile"><span class="ic">♟</span>個人</button>
-  <button data-tab="settings"><span class="ic">⚙</span>設定</button>
+  <button data-tab="table" class="on"><span class="ic"><img data-nav-icon="table" alt="" aria-hidden="true" width="28" height="28"></span>桌面</button>
+  <button data-tab="characters"><span class="ic"><img data-nav-icon="characters" alt="" aria-hidden="true" width="28" height="28"></span>角色</button>
+  <button data-tab="combat"><span class="ic"><img data-nav-icon="combat" alt="" aria-hidden="true" width="28" height="28"></span>戰鬥</button>
+  <button data-tab="adventure"><span class="ic"><img data-nav-icon="adventure" alt="" aria-hidden="true" width="28" height="28"></span>劇本</button>
+  <button data-tab="rules"><span class="ic"><img data-nav-icon="rules" alt="" aria-hidden="true" width="28" height="28"></span>規則</button>
+  <button data-tab="guide"><span class="ic"><img data-nav-icon="guide" alt="" aria-hidden="true" width="28" height="28"></span>說明</button>
+  <button data-tab="profile"><span class="ic"><img data-nav-icon="profile" alt="" aria-hidden="true" width="28" height="28"></span>個人</button>
+  <button data-tab="settings"><span class="ic"><img data-nav-icon="settings" alt="" aria-hidden="true" width="28" height="28"></span>設定</button>
 </nav>
 
 <script>
@@ -1064,6 +1071,26 @@ function hydrateGuideIcons(root){
     else loadGuideIcon(img.dataset.guideIcon).then(src=>{if(src){img.src=src;img.classList.remove("loading");}});
   });
 }
+// 底部導覽徽章圖示：base64 模組懶載入（public/nav-icons/<id>.js）
+window.NAV_ICON_ART=window.NAV_ICON_ART||{};
+const navIconLoading={};
+function loadNavIcon(id){
+  if(window.NAV_ICON_ART[id])return Promise.resolve(window.NAV_ICON_ART[id]);
+  if(navIconLoading[id])return navIconLoading[id];
+  navIconLoading[id]=new Promise(resolve=>{
+    const sc=document.createElement("script");sc.src=`/nav-icons/${id}.js`;sc.async=true;
+    sc.onload=()=>resolve(window.NAV_ICON_ART[id]||"");
+    sc.onerror=()=>resolve("");
+    document.head.appendChild(sc);
+  });
+  return navIconLoading[id];
+}
+function hydrateNavIcons(){
+  document.querySelectorAll("img[data-nav-icon]").forEach(img=>{
+    loadNavIcon(img.dataset.navIcon).then(src=>{if(src)img.src=src;});
+  });
+}
+hydrateNavIcons();
 function renderScenarioGrid(){
   $("scenarioGrid").innerHTML=state.scenarios.map(sc=>{const t=themeOf(sc);return `<button type="button" class="scenario-card ${sc.id===state.scenarioId?"selected":""}" data-scenario="${sc.id}" style="--sc-accent:${t.accent}">${scenarioArt(sc.id)}<span class="sc-theme">${esc(t.name)}主題</span><div class="sc-title">《${esc(sc.title)}》</div><div class="sc-meta">${esc(sc.genre)} · ${esc(sc.level)} · ${esc(sc.party)} · ${esc(sc.duration)}</div><div class="sc-desc">${esc(sc.playerHandout)}</div><div class="sc-meta">氛圍：${esc(sc.tone)}</div></button>`}).join("");
   $("scenarioGrid").querySelectorAll("[data-scenario]").forEach(b=>{

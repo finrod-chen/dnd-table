@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v14", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v14"));
+check("service worker served v15", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v15"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -646,7 +646,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
   check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  check("SW 快取 v14", sw.includes("dicetower-shell-v14"));
+  check("SW 快取 v15", sw.includes("dicetower-shell-v15"));
 }
 
 // ---- 自動回合流程 turnFlow 狀態機 ----
@@ -982,7 +982,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("發言身分輪詢保留+頂欄不換行", html.includes("speakPrev") && html.includes(".room-slim{flex-wrap:nowrap"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v14 前後端一致", sw.includes("dicetower-shell-v14") && workerSrc.includes("dicetower-shell-v14") && !sw.includes("dicetower-shell-v8"));
+  check("SW v15 前後端一致", sw.includes("dicetower-shell-v15") && workerSrc.includes("dicetower-shell-v15") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1021,7 +1021,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("手動朗讀走 speakText", html.includes("await speakText(m.text,m.id)") && html.includes('data-speak='));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v14 前後端一致", sw.includes("dicetower-shell-v14") && workerSrc.includes("dicetower-shell-v14") && !sw.includes("dicetower-shell-v8"));
+  check("SW v15 前後端一致", sw.includes("dicetower-shell-v15") && workerSrc.includes("dicetower-shell-v15") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1266,6 +1266,27 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   const fs = await import("node:fs");
   const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   check("前端 NPC/戰利品/商店/場景 UI", html.includes("NPC 對話") && html.includes("戰利品池") && html.includes("生成場景圖") && html.includes("AI DM 自動場景圖") && html.includes("renderFeatures") && html.includes("npc-dialogue"));
+}
+
+
+// ---- 底部導覽統一油畫徽章圖示 ----
+{
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const navStart = html.indexOf('<nav class="tabs'); const nav = html.slice(navStart, html.indexOf("</nav>", navStart));
+  check("底部 nav 八枚徽章圖示無 emoji 符號", (nav.match(/data-nav-icon=/g)||[]).length===8 && !/[⚜♞⚔✦❦❧♟⚙]/.test(nav));
+  check("nav 圖示統一 28px 圓形", html.includes("nav.tabs button .ic img{width:28px;height:28px;border-radius:50%"));
+  check("nav active 金環光暈/非 active 變暗", html.includes("nav.tabs button.on .ic img{opacity:1") && html.includes("opacity:.62;filter:saturate(.82)"));
+  check("nav 圖示懶載入", html.includes("loadNavIcon") && html.includes("/nav-icons/${id}.js") && html.includes("hydrateNavIcons();"));
+  for (const id of ["table","characters","combat","adventure","rules","guide","profile","settings"]) {
+    const js = fs.readFileSync(new URL(`../public/nav-icons/${id}.js`, import.meta.url), "utf8");
+    const b64 = (js.match(/base64,([A-Za-z0-9+/=]+)/) || [])[1] || "";
+    const buf = Buffer.from(b64, "base64");
+    check(`nav 圖示 ${id} WebP<=25KB`, js.includes(`NAV_ICON_ART["${id}"]`) && buf.subarray(0,4).toString() === "RIFF" && buf.subarray(8,12).toString() === "WEBP" && buf.length <= 25600);
+  }
+  const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
+  check("SW v15 前後端一致", sw.includes("dicetower-shell-v15") && workerSrc.includes("dicetower-shell-v15"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
