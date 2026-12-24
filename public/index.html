@@ -316,6 +316,105 @@ nav.tabs button .ic{display:inline;font-size:14px;margin:0 3px 0 0}
 .preset-summary{border:1px solid var(--gold2);background:rgba(255,250,238,.65);padding:12px 14px;margin:10px 0}
 details.advanced{border:1px dashed var(--gold2);padding:10px 14px;margin:14px 0;background:rgba(255,250,238,.45)}
 details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:700;letter-spacing:.08em;color:var(--burgundy);padding:4px 0}
+
+/* ===== UX 自動化流程版面：狀態列→訊息河道→行動 dock；設定集中設定頁 ===== */
+:root{--tabs-h:52px}
+body.in-room main{max-width:1240px}
+.slim-guide{margin:4px 0;text-align:center}
+.slim-guide button{padding:5px 14px;font-size:12.5px;margin:0 4px}
+.step-hint{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+.sticky-cta{position:sticky;bottom:14px;z-index:6;width:100%;margin:14px 0 4px;padding:14px;font-size:17px}
+body.in-room .sticky-cta{bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom,0px) + 8px)}
+/* 遊戲頁：固定三段式 */
+.game-layout{display:flex;flex-direction:column;gap:0}
+.game-main{display:flex;flex-direction:column;height:calc(100dvh - 158px);min-height:470px;margin:6px 0;padding:10px 12px}
+.game-main .log-wrap{flex:1;min-height:0;display:flex}
+#log{flex:1;max-height:none;min-height:0}
+.turn-bar{flex:0 0 auto;border:1px solid var(--gold2);background:linear-gradient(180deg,rgba(255,250,238,.9),rgba(241,226,192,.75));padding:7px 10px;margin-bottom:8px;border-radius:3px}
+.turn-bar .tb-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.turn-bar .tb-phase{font-family:var(--display);font-weight:900;color:var(--burgundy);letter-spacing:.06em}
+.turn-bar.my-turn{outline:2.5px solid var(--red);outline-offset:-2.5px;background:linear-gradient(180deg,#fff3d0,#f3dfae)}
+.turn-chip{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--gold2);border-radius:999px;padding:0 9px;font-size:12.5px;background:#fff8e6;line-height:1.9}
+.turn-chip.waiting{border-style:dashed;color:var(--ink2)}
+.turn-chip.acted{background:linear-gradient(180deg,#e6efc8,#d3e2a8);border-color:var(--ok);color:#2f4a0c;font-weight:700}
+.turn-chip.me{box-shadow:0 0 0 2px var(--red) inset;font-weight:700}
+.turn-chip.current{background:linear-gradient(180deg,var(--accent2),var(--accent));color:var(--goldlight);font-weight:700}
+.tb-auto{font-size:12px;color:var(--muted)}
+.tb-all{font-weight:700;color:var(--burgundy)}
+.spinner{display:inline-block;width:13px;height:13px;border:2.5px solid var(--gold2);border-top-color:var(--red);border-radius:50%;animation:turnSpin .8s linear infinite;vertical-align:-2px}
+@keyframes turnSpin{to{transform:rotate(360deg)}}
+.action-dock{flex:0 0 auto;border-top:2px solid var(--gold2);padding-top:8px;margin-top:8px;background:linear-gradient(180deg,rgba(253,243,220,.65),rgba(247,234,208,.95))}
+.dock-context{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.dock-context:empty{display:none}
+.dock-context button{margin:0;padding:8px 14px;font-size:13.5px}
+.dock-note{font-size:13px;font-weight:700;color:var(--burgundy)}
+.dock-row{display:flex;gap:6px;align-items:stretch}
+.dock-row textarea{flex:1;min-height:46px;max-height:110px;padding:9px 11px}
+.dock-row #sendBtn{margin:0;flex:0 0 auto;padding:0 18px;font-size:16px}
+.action-dock.ooc textarea{border-style:dashed;background:linear-gradient(180deg,#f4f1e4,#ece5cf)}
+.dock-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.dock-tools button{margin:0;padding:6px 12px;font-size:12.5px}
+.dock-tools select{width:auto;flex:1;min-width:110px;padding:6px 8px;font-size:13.5px}
+#oocToggle[aria-pressed="true"]{background:linear-gradient(180deg,var(--accent2),var(--accent));color:var(--goldlight)}
+.dice-panel{margin-top:6px;border:1px dashed var(--gold2);padding:8px 10px;background:rgba(255,250,238,.6)}
+.dice-panel .dice{margin-top:6px}
+.dice-panel .dice button{width:50px;height:46px;font-size:14px}
+.dice-panel label{margin:4px 0 2px}
+.ai-manual{margin-top:6px;border:1px dashed var(--gold2);padding:6px 10px;background:rgba(255,250,238,.5)}
+.ai-manual summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--burgundy)}
+.ai-manual textarea{min-height:44px}
+.ai-manual button{margin:8px 6px 2px 0;padding:8px 14px;font-size:13.5px}
+#dockStatus{font-size:12.5px;color:var(--muted);min-height:18px;margin-top:4px}
+.msg.ooc,.msg.chat{opacity:.78;font-style:italic}
+.msg.action{border-left:4px solid var(--gold2)}
+.game-side .card{margin:14px 0}
+.side-party-row{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid rgba(168,137,74,.4);font-size:14px}
+@media(min-width:1024px){
+ .game-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:16px;align-items:start}
+ .game-main{height:calc(100dvh - 140px)}
+ .game-side{max-height:calc(100dvh - 140px);overflow:auto;padding-right:4px;scrollbar-color:var(--gold2) transparent}
+ .game-side .card:first-child{margin-top:6px}
+}
+/* 通用 sticky dock（角色/戰鬥） */
+.sticky-dock{position:sticky;bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom,0px) + 6px);z-index:8;
+ display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;margin:14px 0;
+ background:linear-gradient(180deg,#fdf6e3,#f1dfb2);border:1.5px solid var(--gold2);border-radius:4px;box-shadow:0 -4px 16px rgba(60,35,10,.28)}
+.sticky-dock button{margin:0;flex:1;min-width:130px;padding:12px 10px}
+.sticky-dock .dock-note{flex:1 1 100%}
+#charActions{flex:1 1 100%}
+#charActions h3{margin:2px 0 4px;font-size:14px}
+#charActions .row{gap:6px}#charActions button{padding:8px 6px;font-size:12.5px;min-width:0}
+#charActions label{margin:4px 0 2px}
+.initiative-strip{display:flex;gap:6px;overflow-x:auto;padding:8px 2px;scrollbar-width:thin}
+.init-chip{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:1px;border:1px solid var(--gold2);border-radius:4px;padding:6px 9px;background:#fff8e6;font-size:12.5px;min-width:74px;text-align:center}
+.init-chip.current{outline:2.5px solid var(--red);background:linear-gradient(180deg,#fff3d0,#f3dfae);font-weight:700}
+.init-chip.down{opacity:.5}
+details.drawer{border:1px dashed var(--gold2);padding:10px 14px;margin:14px 0;background:rgba(255,250,238,.45)}
+details.drawer>summary{cursor:pointer;font-family:var(--display);font-weight:700;letter-spacing:.06em;color:var(--burgundy);padding:4px 0}
+/* 設定頁 */
+.settings-grid{display:grid;grid-template-columns:1fr;gap:0}
+@media(min-width:860px){.settings-grid{grid-template-columns:1fr 1fr;gap:0 16px}.settings-grid .wide{grid-column:1/-1}}
+.toggle-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid rgba(168,137,74,.45)}
+.toggle-row input[type=checkbox]{width:22px;height:22px;flex:0 0 auto;margin-top:3px;accent-color:var(--red)}
+.toggle-row b{color:var(--burgundy)}
+.toggle-row .muted{display:block}
+.settings-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.settings-actions button,.settings-actions a button{width:100%;margin:0}
+.room-info{font-size:14.5px}.room-info b{color:var(--burgundy)}
+/* 規則/說明 sticky 導覽 */
+.sticky-chips{position:sticky;top:58px;z-index:9;display:flex;gap:6px;overflow-x:auto;padding:8px 2px;
+ background:linear-gradient(180deg,var(--parchment2),rgba(247,234,208,.92));scrollbar-width:thin}
+.sticky-chips button,.sticky-chips a{flex:0 0 auto;margin:0;padding:6px 13px;font-size:13px;border:1px solid var(--red);border-radius:999px;
+ background:linear-gradient(180deg,#fdf3dc,#f1e2c0);color:var(--burgundy);font-family:var(--display);font-weight:700;text-decoration:none}
+.sticky-chips button.on{background:linear-gradient(180deg,var(--accent2),var(--accent));color:var(--goldlight)}
+.rules-search{margin:6px 0 4px}
+.dm-note details summary{cursor:pointer;font-weight:700;color:var(--burgundy)}
+nav.tabs button{padding:6px 1px 7px;font-size:12px;letter-spacing:.06em}
+nav.tabs button .ic{display:block;font-size:15px;margin:0;line-height:1.15}
+@media(max-width:520px){.game-main{height:calc(100dvh - 146px);min-height:440px;padding:8px}.dock-row #sendBtn{padding:0 13px;font-size:15px}
+ nav.tabs button{font-size:11.5px;letter-spacing:0}.sticky-chips{top:54px}}
+.room-slim{flex-wrap:nowrap;overflow:hidden}.room-slim .badge{white-space:nowrap}.room-slim .badge:first-child{max-width:36vw;overflow:hidden;text-overflow:ellipsis}
+#charActionsWrap{flex:1 1 100%}#charActionsWrap>summary{cursor:pointer;font-weight:700;color:var(--burgundy);font-size:13.5px}
 </style>
 </head>
 <body>
@@ -325,21 +424,21 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
 </header>
 <main>
   <div id="err" class="err" role="alert"></div>
-  <p style="text-align:center" id="guideEntryWrap"><button type="button" class="ghost" id="guideOpenEntry">❧ 系統說明：整輪遊戲操作流程</button><button type="button" class="ghost hidden" id="installBtn">✦ 安裝 App</button></p><p class="muted" id="installHint" style="text-align:center"></p>
+  <p class="slim-guide" id="guideEntryWrap"><button type="button" class="ghost" id="guideOpenEntry">❧ 系統說明</button><button type="button" class="ghost hidden" id="installBtn">✦ 安裝 App</button></p><p class="muted" id="installHint" style="text-align:center"></p>
 
   <!-- 入口 -->
   <section id="entry">
     <div class="card" id="joinCard">
       <h2><span class="chap">Chapter I · 入團</span>加入房間</h2>
-      <div id="joinInfo" class="muted">輸入房間代碼，或直接開啟朋友貼給你的連結。</div>
+      <p class="step-hint">① 代碼／連結 → ② 顯示名稱 → ③ 加入。朋友貼的連結會自動帶代碼。</p><div id="joinInfo" class="muted">輸入房間代碼，或直接開啟朋友貼給你的連結。</div>
       <label>房間代碼</label><input id="joinCode" maxlength="6" style="text-transform:uppercase" placeholder="例如 HSH5A6">
       <label>你的顯示名稱</label><input id="joinName" maxlength="30" placeholder="朋友怎麼稱呼你">
       <label>房間密碼（若有）</label><input id="joinPassword" type="password" maxlength="100">
-      <button id="joinBtn">加入房間</button>
+      <button id="joinBtn" class="sticky-cta">加入房間 →</button>
     </div>
     <div class="card">
       <h2><span class="chap">Chapter II · 開團</span>開新團</h2>
-      <label>選擇劇本</label>
+      <p class="step-hint">① 選劇本 → ② 團名與名字 → ③ 選 DM → ④ 建立後到「設定」複製邀請連結。</p><label>選擇劇本</label>
       <div class="scenario-grid" id="scenarioGrid"></div>
       <label>團名</label><input id="createName" maxlength="60" value="霧汐港與沉鐘">
       <label>你的顯示名稱（房主／DM）</label><input id="createHost" maxlength="30" placeholder="你的名字">
@@ -349,79 +448,78 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
         <button type="button" class="ghost" id="dmHuman">⚜ 我當 DM</button>
         <button type="button" class="ghost" id="dmAi">❦ AI 當 DM</button>
       </div>
-      <button id="createBtn">建立房間</button>
+      <button id="createBtn" class="sticky-cta">建立房間 →</button>
     </div>
   </section>
 
-  <!-- 桌面 -->
+  <!-- 桌面（遊戲頁）：回合狀態列 → 訊息河道 → 行動 dock；設定一律在「設定」分頁 -->
   <section id="tab-table" class="hidden">
-    <div class="card">
-      <h2><span class="chap">Chronicle</span>冒險紀錄</h2>
-      <div class="log-wrap"><div id="log"></div><button type="button" id="logNewBtn" class="hidden">↓ 有新訊息</button></div>
-      <label>以角色身分發言（可選）</label><select id="speakAs"><option value="">用顯示名稱</option></select>
-      <label>訊息／行動宣告</label><textarea id="msgText" maxlength="1000" placeholder="例如：我蹲下來檢查碼頭的濕腳印。"></textarea>
-      <button id="sendBtn">送出</button>
-    </div>
-    <div class="card">
-      <h2><span class="chap">Dice</span>擲骰</h2>
-      <label>標籤（例如：察覺檢定）</label><input id="rollLabel" maxlength="60">
-      <div class="row">
-        <div><label>修正值</label><input id="rollMod" type="number" value="0" min="-20" max="20"></div>
-        <div><label>優勢／劣勢（d20）</label>
-          <select id="rollAdv"><option value="">一般</option><option value="adv">優勢</option><option value="dis">劣勢</option></select></div>
-      </div>
-      <div class="dice" id="diceBtns"></div>
-      <div class="muted">所有擲骰公開記錄，全團同步看得到。</div>
-    </div>
-    <div class="card">
-      <h2><span class="chap">Companions</span>AI 隊友與 DM</h2>
-      <div id="aiState" class="muted">檢查 AI 設定中…</div>
-      <div id="aiHostTools"></div>
-      <label>給 AI 的請求</label><textarea id="aiPrompt" maxlength="500" placeholder="例如：我們走進燈塔，請推進劇情。"></textarea>
-      <button id="aiDmBtn">❦ AI DM 推進劇情</button>
-      <button id="aiCompanionBtn" class="ghost">☾ 請 AI 隊友行動</button>
-      <div class="voice-controls" id="voiceControls">
-        <h3>♪ AI 語音朗讀</h3>
-        <p class="muted" id="voiceState">AI DM 與 AI 隊友的訊息旁有「朗讀」按鈕。預設用你的瀏覽器語音，不需設定；站長若設定伺服器 TTS，會自動改用高品質語音，失敗時退回瀏覽器語音。</p>
-        <div class="voice-row">
-          <label><input type="checkbox" id="voiceAuto" style="width:auto"> 新的 AI 訊息自動朗讀</label>
-          <button type="button" class="small ghost" id="voiceStop">■ 停止朗讀</button>
-          <span class="muted" id="voiceStatus"></span>
+    <div class="game-layout">
+      <div class="card game-main" id="gameMain">
+        <div id="turnBar" class="turn-bar" aria-live="polite">載入回合狀態…</div>
+        <div class="log-wrap"><div id="log"></div><button type="button" id="logNewBtn" class="hidden">↓ 有新訊息</button></div>
+        <div class="action-dock" id="actionDock">
+          <div class="dock-context" id="dockContext"></div>
+          <div class="dock-row">
+            <textarea id="msgText" maxlength="1000" placeholder="宣告你的行動…（送出＝本回合已行動）例：我蹲下來檢查碼頭的濕腳印。"></textarea>
+            <button id="sendBtn" type="button">行動送出</button>
+          </div>
+          <div class="dock-tools">
+            <button type="button" class="ghost" id="oocToggle" aria-pressed="false" title="場外聊天不會標記本回合已行動">場外聊天</button>
+            <button type="button" class="ghost" id="diceToggle" aria-expanded="false">⚄ 擲骰</button>
+            <select id="speakAs" aria-label="以角色身分發言"><option value="">用顯示名稱</option></select>
+          </div>
+          <div class="dice-panel hidden" id="dicePanel">
+            <div class="row">
+              <div><label>標籤（例如：察覺檢定）</label><input id="rollLabel" maxlength="60"></div>
+              <div><label>修正值</label><input id="rollMod" type="number" value="0" min="-20" max="20"></div>
+              <div><label>優勢／劣勢（d20）</label>
+                <select id="rollAdv"><option value="">一般</option><option value="adv">優勢</option><option value="dis">劣勢</option></select></div>
+            </div>
+            <div class="dice" id="diceBtns"></div>
+            <div class="muted">所有擲骰公開記錄，全團同步看得到。</div>
+          </div>
+          <details class="ai-manual hidden" id="aiManual">
+            <summary>❦ 手動請 AI（備援：平常全員行動後會自動推進）</summary>
+            <label>給 AI 的請求（可留空）</label><textarea id="aiPrompt" maxlength="500" placeholder="例如：我們走進燈塔，請推進劇情。"></textarea>
+            <button id="aiDmBtn" type="button">❦ AI DM 推進劇情</button>
+            <button id="aiCompanionBtn" type="button" class="ghost">☾ 請 AI 隊友行動</button>
+          </details>
+          <div id="dockStatus" aria-live="polite"></div>
         </div>
-        <label>瀏覽器聲音（優先繁體中文）</label><select id="voiceSelect"></select>
-        <div class="row">
-          <div><label>語速 <span id="voiceRateVal"></span></label><input type="range" id="voiceRate" min="0.5" max="1.8" step="0.05"></div>
-          <div><label>音調 <span id="voicePitchVal"></span></label><input type="range" id="voicePitch" min="0.5" max="1.8" step="0.05"></div>
-        </div>
-        <p class="muted">設定只存在你這台裝置（localStorage），每位玩家各自決定要不要聽。</p>
       </div>
-    </div>
-    <div class="card">
-      <h2><span class="chap">Handouts</span>場景圖／Handout</h2>
-      <div id="handoutView"></div><div id="handoutHost"></div>
-    </div>
-    <div class="card">
-      <h2><span class="chap">Session Recap</span>上回提要與劇情記憶</h2>
-      <div id="recapView"></div><div id="recapHost"></div>
-    </div>
-    <div class="card">
-      <h2><span class="chap">Battle Map</span>戰棋地圖</h2><div id="mapTools"></div>
+      <aside class="game-side" id="gameSide">
+        <div class="card"><h2><span class="chap">The Party</span>隊伍狀態</h2><div id="sideParty"></div></div>
+        <div id="gameMapSlot">
+    <div class="card" id="mapCard">
+      <h2><span class="chap">Battle Map</span>戰棋地圖</h2>
+      <div class="map-wrap"><div class="map-bg" id="mapBg"></div><div id="grid"></div></div><p class="muted" id="fogHint"></p>
       <div class="row">
         <div><label>棋子名稱</label><input id="tokenLabel" maxlength="20" placeholder="角色名縮寫"></div>
         <div><label>顏色</label><input id="tokenColor" type="color" value="#822000"></div>
       </div>
-      <button id="tokenAdd" class="small">新增棋子到左上角</button>
-      <span class="muted">點棋子選取，再點格子移動（只能移自己的，DM 可移全部）。</span>
-      <div class="map-wrap" style="margin-top:10px"><div class="map-bg" id="mapBg"></div><div id="grid"></div></div><p class="muted" id="fogHint"></p>
+      <button id="tokenAdd" class="small" type="button">新增棋子到左上角</button>
+      <span class="muted">點棋子選取，再點格子移動（只能移自己的，DM 可移全部）。地圖／fog 設定在「設定」分頁。</span>
+    </div>
+</div>
+        <div class="card">
+          <h2><span class="chap">Handouts</span>場景圖／Handout</h2>
+          <div id="handoutView"></div>
+          <p class="muted" id="handoutManageHint"></p>
+        </div>
+        <div class="card">
+          <h2><span class="chap">Session Recap</span>上回提要與劇情記憶</h2>
+          <div id="recapView"></div>
+        </div>
+      </aside>
     </div>
   </section>
 
   <!-- 角色 -->
   <section id="tab-characters" class="hidden">
-    <div class="card"><h2><span class="chap">The Party</span>隊伍</h2><div id="party"></div></div>
     <div class="card">
       <h2><span class="chap">Character</span>我的角色</h2>
-      <h3>新手快速建角：選一個職業範本</h3>
+      <p class="step-hint">① 選職業範本 → ② 確認名字 → ③ 按下方固定按鈕一鍵建立。進階欄位收合在下方。</p><h3>新手快速建角：選一個職業範本</h3>
       <p class="muted">每種職業都有一套完整預設（1 級）：種族、能力值、HP／AC、技能、法術、裝備與形象都配好了。選好職業、確認名字，一鍵就能開始；熟悉後再到下方「自訂進階設定」慢慢改。</p>
       <div class="preset-grid" id="presetGrid" role="group" aria-label="職業預設範本"></div>
       <div class="preset-summary" id="presetSummary"></div>
@@ -429,7 +527,6 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
         <div><label>角色名（唯一要填的，已預填建議）</label><input id="chName" maxlength="40"></div>
         <div style="flex:0 0 auto"><button type="button" class="small ghost" id="presetNameCycle">換個名字</button></div>
       </div>
-      <button id="presetCreate">⚔ 一鍵建立並開始</button>
       <p class="muted" id="presetHint"></p>
       <details class="advanced" id="advancedChar">
       <summary>自訂進階設定（熟悉後再改動）</summary>
@@ -475,34 +572,56 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
       <div><label>銀幣 sp</label><input id="chSp" type="number" value="0"></div>
       <div><label>銅幣 cp</label><input id="chCp" type="number" value="0"></div></div>
       </details>
-      <button id="chSave">儲存角色</button>
-      <div id="charActions"></div>
     </div>
+    <div class="sticky-dock" id="charDock">
+      <button id="presetCreate" type="button">⚔ 一鍵建立並開始</button>
+      <button id="chSave" type="button" class="ghost">儲存角色</button>
+      <details id="charActionsWrap"><summary>角色快速操作（休息／死亡豁免／法術位）</summary><div id="charActions"></div></details>
+    </div>
+    <div class="card"><h2><span class="chap">The Party</span>隊伍</h2><div id="party"></div></div>
   </section>
 
-  <!-- 戰鬥 -->
+  <!-- 戰鬥：地圖在上 → 先攻條 → 當前回合 dock；怪物庫收合 -->
   <section id="tab-combat" class="hidden">
+    <div id="combatMapSlot"></div>
     <div class="card">
       <h2><span class="chap">Combat</span>先攻與戰鬥</h2>
+      <div id="initiativeStrip" class="initiative-strip" aria-label="先攻順序"></div>
       <div id="combatView"></div>
-      <div id="combatHost"></div>
+      <details class="drawer" id="combatSetupDrawer">
+        <summary>DM 開戰／HP 設定（次要操作，收合）</summary>
+        <div id="combatHost"></div>
+      </details>
     </div>
-    <div class="card">
-      <h2><span class="chap">Bestiary</span>怪物／NPC 庫與 Encounter</h2>
-      <div id="monsterView"></div>
-    </div>
+    <div class="sticky-dock" id="combatDock"></div>
+    <details class="drawer" id="monsterDrawer">
+      <summary>怪物／NPC 庫與 Encounter（DM 準備敵人時展開）</summary>
+      <div class="card" style="margin:10px 0 0">
+        <h2><span class="chap">Bestiary</span>怪物／NPC 庫與 Encounter</h2>
+        <div id="monsterView"></div>
+      </div>
+    </details>
   </section>
 
   <!-- 劇本 -->
   <section id="tab-adventure" class="hidden">
-    <div class="card"><h2 id="advTitle"></h2><div class="adv-art" id="advArt"></div><div class="adv-meta" id="advMeta"></div><p id="advHandout" class="dropcap"></p><div class="divider"><span>✦</span></div><div id="advActs"></div><div id="advExtra"></div><div id="advSwitch"></div></div>
+    <div class="card"><h2 id="advTitle"></h2><div class="adv-art" id="advArt"></div><div class="adv-meta" id="advMeta"></div><p id="advHandout" class="dropcap"></p><div class="divider"><span>✦</span></div><div id="advActs"></div><div id="advExtra"></div><p class="muted" id="advSwitchHint">切換劇本在「設定」分頁（房主）。DM 筆記預設收合，點開才看。</p></div>
   </section>
 
   <!-- 規則 -->
   <section id="tab-rules" class="hidden">
     <div class="card">
       <h2><span class="chap">Appendix · Rules</span>規則速查（SRD 5.1 相容）</h2>
-      <div class="rules-cols"><div class="rule"><h3>基本檢定</h3><p>擲 d20 + 能力修正值（+ 熟練加值，若熟練）≥ DC 即成功。能力修正值 =（能力值 − 10）÷ 2，無條件捨去。熟練加值：1–4 級 +2，5–8 級 +3，9–12 級 +4，13–16 級 +5，17–20 級 +6。</p></div><div class="rule"><h3>優勢與劣勢</h3><p>擲兩顆 d20 取高（優勢）或取低（劣勢）；同時有兩者時互相抵銷。</p></div><div class="rule"><h3>戰鬥回合</h3><p>先攻決定順序。每回合可移動至多速度距離、執行一個動作，另可能有附贈動作與反應。攻擊檢定 d20 + 攻擊加值 ≥ 目標 AC 即命中，再擲傷害骰。</p></div><div class="rule"><h3>死亡豁免</h3><p>HP 降至 0 時倒地，每回合擲 d20：10 以上成功一次，低於 10 失敗一次；成功 3 次穩定，失敗 3 次死亡。擲出 20 回復 1 HP，擲出 1 算失敗兩次。</p></div><div class="rule"><h3>休息</h3><p>短休至少 1 小時，可花費生命骰回復 HP。長休至少 8 小時，回復全部 HP 與一半生命骰。</p></div><div class="rule"><h3>常見狀態</h3><p>倒地（攻擊者近戰有優勢、遠程有劣勢；自身攻擊有劣勢）、中毒（攻擊與能力檢定有劣勢）、束縛（速度 0、攻擊有劣勢、被攻擊有優勢、敏捷豁免有劣勢）、昏迷（無法行動、被近距離命中自動重擊）。</p>
+      <input id="rulesSearch" class="rules-search" type="search" placeholder="搜尋規則：例如 優勢、死亡、休息…" aria-label="搜尋規則">
+      <div class="sticky-chips" id="rulesChips" role="group" aria-label="規則分類">
+        <button type="button" data-rule-cat="" class="on">全部</button>
+        <button type="button" data-rule-cat="檢定">檢定</button>
+        <button type="button" data-rule-cat="戰鬥">戰鬥</button>
+        <button type="button" data-rule-cat="休息">休息／死亡</button>
+        <button type="button" data-rule-cat="狀態">狀態</button>
+      </div>
+      <p class="muted" id="rulesEmpty" hidden>沒有符合的規則，換個關鍵字試試。</p>
+      <div class="rules-cols" id="rulesCols"><div class="rule" data-cat="檢定"><h3>基本檢定</h3><p>擲 d20 + 能力修正值（+ 熟練加值，若熟練）≥ DC 即成功。能力修正值 =（能力值 − 10）÷ 2，無條件捨去。熟練加值：1–4 級 +2，5–8 級 +3，9–12 級 +4，13–16 級 +5，17–20 級 +6。</p></div><div class="rule" data-cat="檢定"><h3>優勢與劣勢</h3><p>擲兩顆 d20 取高（優勢）或取低（劣勢）；同時有兩者時互相抵銷。</p></div><div class="rule" data-cat="戰鬥"><h3>戰鬥回合</h3><p>先攻決定順序。每回合可移動至多速度距離、執行一個動作，另可能有附贈動作與反應。攻擊檢定 d20 + 攻擊加值 ≥ 目標 AC 即命中，再擲傷害骰。</p></div><div class="rule" data-cat="休息"><h3>死亡豁免</h3><p>HP 降至 0 時倒地，每回合擲 d20：10 以上成功一次，低於 10 失敗一次；成功 3 次穩定，失敗 3 次死亡。擲出 20 回復 1 HP，擲出 1 算失敗兩次。</p></div><div class="rule" data-cat="休息"><h3>休息</h3><p>短休至少 1 小時，可花費生命骰回復 HP。長休至少 8 小時，回復全部 HP 與一半生命骰。</p></div><div class="rule" data-cat="狀態"><h3>常見狀態</h3><p>倒地（攻擊者近戰有優勢、遠程有劣勢；自身攻擊有劣勢）、中毒（攻擊與能力檢定有劣勢）、束縛（速度 0、攻擊有劣勢、被攻擊有優勢、敏捷豁免有劣勢）、昏迷（無法行動、被近距離命中自動重擊）。</p>
       <p class="muted">本頁規則摘要依 System Reference Document 5.1（SRD 5.1）撰寫，SRD 5.1 以 Creative Commons Attribution 4.0 International（CC-BY 4.0）授權釋出。本站劇本皆為原創內容，角色形象為原創油畫風肖像。</p></div></div>
       </div>
   </section>
@@ -513,26 +632,20 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
       <h2><span class="chap">System Guide</span>系統說明：整輪遊戲操作流程</h2>
       <p class="dropcap">這一頁把一場團從開團、加入、建角、探索、戰鬥、休息升級，到結束封存的完整流程寫清楚。第一次玩先看快速清單，卡住時再查對應章節。</p>
       <div class="flow" aria-label="整輪流程圖">
-        <div class="step">開團</div><div class="step">邀請加入</div><div class="step">建角</div><div class="step">開場</div><div class="step">探索／社交</div><div class="step">戰鬥</div><div class="step">休息／升級</div><div class="step">提要／封存</div>
+        <div class="step">開團</div><div class="step">邀請加入</div><div class="step">建角</div><div class="step">開場</div><div class="step">探索：全員行動→自動推進</div><div class="step">戰鬥</div><div class="step">休息／升級</div><div class="step">提要／封存</div>
       </div>
-      <h3>目錄</h3>
-      <ol class="guide-toc">
-        <li><a href="#guide-prep">開團前準備</a></li><li><a href="#guide-join">朋友加入</a></li>
-        <li><a href="#guide-character">建角</a></li><li><a href="#guide-opening">開場</a></li>
-        <li><a href="#guide-explore">探索／社交回合</a></li><li><a href="#guide-combat">戰鬥完整流程</a></li>
-        <li><a href="#guide-rest">休息與升級</a></li><li><a href="#guide-ai">AI DM／AI 隊友</a></li>
-        <li><a href="#guide-end">Session 結束</a></li><li><a href="#guide-faq">常見問題</a></li>
-        <li><a href="#guide-pwa">安裝 App（PWA）</a></li><li><a href="#guide-roles">權限表與快速清單</a></li>
-      </ol>
+      <nav class="sticky-chips" id="guideToc" aria-label="說明目錄">
+        <a href="#guide-prep">開團準備</a><a href="#guide-join">加入</a><a href="#guide-character">建角</a><a href="#guide-opening">開場</a><a href="#guide-explore">探索回合</a><a href="#guide-combat">戰鬥</a><a href="#guide-rest">休息升級</a><a href="#guide-ai">AI／自動推進</a><a href="#guide-end">結束封存</a><a href="#guide-faq">常見問題</a><a href="#guide-pwa">安裝 App</a><a href="#guide-roles">權限表</a>
+      </nav>
     </div>
 
     <div class="card" id="guide-prep"><h2><span class="chap">Step 1</span>開團前準備（房主／DM）</h2>
       <ol>
         <li>在首頁「開新團」選劇本：目前有八本劇本：《霧汐港與沉鐘》《沉日王陵與九道影門》《空湖莊園的第十三位客人》《雲鯨背上的午夜拍賣會》《霜落北境與不熄的爐火》《翠蔓神殿與會說話的雨》《齒輪城與停擺的一分鐘》《妖精嘉年華與遺失的笑聲》，每本有專屬插圖與主題配色，卡片有等級、人數與時長建議；滑過或點選卡片可預覽配色，進房後全團同步該劇本主題。</li>
         <li>填團名、你的顯示名稱，建議設房間密碼。</li>
-        <li>選誰當 DM：「⚜ 我當 DM」由你主持；「❦ AI 當 DM」由 AI 敘事裁定，你仍是房主，可隨時在桌面關閉 AI DM 接管。</li>
-        <li>按「建立房間」，取得 6 碼房間代碼。右上角「☰ 房間選單」按「複製邀請連結」貼給朋友；連結已帶房間代碼。</li>
-        <li>語音用 Discord：房主在「☰ 房間選單」貼 Discord 邀請連結並按「儲存語音連結」，全團會看到「♪ Discord」按鈕。</li>
+        <li>選誰當 DM：「⚜ 我當 DM」由你主持；「❦ AI 當 DM」由 AI 敘事裁定，你仍是房主，可隨時在「設定」分頁關閉 AI DM 接管。</li>
+        <li>按「建立房間」，取得 6 碼房間代碼。進房後切到「設定」分頁按「複製邀請連結」貼給朋友；連結已帶房間代碼。所有設定（邀請、Discord、AI、自動推進、語音、劇本、地圖、匯出／關閉）都集中在設定分頁，遊戲頁只留當下需要的按鈕。</li>
+        <li>語音用 Discord：房主在「設定」分頁貼 Discord 邀請連結並按「儲存語音連結」，全團頂欄會看到「♪ Discord」按鈕。</li>
         <li>站長設定提醒：AI 需要站長在 Worker 後台設定 <code>AI_PROVIDER</code> 與 <code>AI_API_KEY</code>，或 <code>N8N_AI_WEBHOOK_URL</code>；沒設定時真人 DM 流程照常，AI 按鈕會誠實顯示未設定。</li>
       </ol></div>
 
@@ -541,7 +654,7 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
         <li>開啟邀請連結，或在首頁「加入房間」輸入 6 碼房間代碼。</li>
         <li>填顯示名稱；房間有密碼就填密碼。免帳號、免安裝。</li>
         <li>按「加入房間」進桌面。之後用同一裝置重開連結，通常會保留 session。</li>
-        <li>若顯示房間已關閉：那是唯讀封存，新玩家不能加入，請房主按「⚿ 重新開啟房間」。</li>
+        <li>若顯示房間已關閉：那是唯讀封存，新玩家不能加入，請房主在「設定」分頁按「⚿ 重新開啟房間」。</li>
       </ol></div>
 
     <div class="card" id="guide-character"><h2><span class="chap">Step 3</span>建角</h2>
@@ -549,65 +662,68 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
         <li>進房後切到「角色」分頁。新手不用填一堆欄位：每種職業都有完整預設範本（1 級），種族、能力值、HP／AC、技能、法術、裝備、貨幣與形象都配好了。</li>
         <li>點一個職業卡看範本摘要，角色名已預填建議（可改名或按「換個名字」），按「⚔ 一鍵建立並開始」就完成建角。</li>
         <li>熟悉後想自訂：展開「自訂進階設定」，可改等級、種族、職業、能力值（標準陣列 15、14、13、12、10、8）、HP／AC／速度、形象、技能、裝備、法術位、已知／已準備法術與貨幣，再按「儲存角色」。</li>
-        <li>已有角色時選範本只會填入表單預覽，不會自動覆寫；確定要換才按「套用範本覆寫角色」。</li>
+        <li>已有角色時選範本只會填入表單預覽，不會自動覆寫；確定要換才按下方固定列的「套用範本覆寫角色」。建角與儲存按鈕固定在角色頁下方，不用滑來滑去找。</li>
       </ol></div>
 
     <div class="card" id="guide-opening"><h2><span class="chap">Step 4</span>開場</h2>
       <ol>
         <li>DM 先切到「劇本」分頁確認玩家手冊；DM 筆記只有房主看得到，玩家只看得到公開內容。</li>
-        <li>需要場景圖時，DM 在桌面「場景圖／Handout」填標題、https 圖片網址與說明，按「展示給全團」；先藏著就按「存為草稿」，之後再展示。</li>
-        <li>需要地圖時，DM 在「戰棋地圖」選內建底圖或貼 https 地圖圖片、調網格，按「套用地圖設定」；開 fog 後用「揭露模式」點格揭露。</li>
-        <li>真人 DM 在冒險紀錄寫開場；AI DM 則在「給 AI 的請求」寫開場需求，按「❦ AI DM 推進劇情」。</li>
-        <li>續團時先看「上回提要與劇情記憶」，AI DM 會自動帶入提要、未解線索與 NPC 筆記。</li>
+        <li>需要場景圖時，DM 在「設定」分頁「DM 內容管理」填標題、https 圖片網址與說明，按「展示給全團」；先藏著就按「存為草稿」。展示後出現在桌面側欄。</li>
+        <li>需要地圖時，DM 在「設定」分頁「戰棋地圖與迷霧」選內建底圖或貼 https 地圖圖片、調網格，按「套用地圖設定」；開 fog 後在設定開啟「揭露模式」，回桌面／戰鬥地圖點格揭露。</li>
+        <li>真人 DM 在桌面下方行動 dock 寫開場送出；AI DM 房全員行動後會自動推進，開場也可展開 dock 的「手動請 AI（備援）」按「❦ AI DM 推進劇情」。</li>
+        <li>續團時先看桌面側欄「上回提要與劇情記憶」，AI DM 會自動帶入提要、未解線索與 NPC 筆記。</li>
       </ol></div>
 
-    <div class="card" id="guide-explore"><h2><span class="chap">Step 5</span>探索／社交回合流程</h2>
+    <div class="card" id="guide-explore"><h2><span class="chap">Step 5</span>探索／社交回合流程（自動推進）</h2>
       <ol>
-        <li>玩家在桌面冒險紀錄選「以角色身分發言」，在「訊息／行動宣告」寫想做的事，按「送出」。例：「我蹲下來檢查碼頭的濕腳印。」</li>
-        <li>DM 或 AI DM 裁定：直接成功、失敗，或要求能力檢定並給 DC。</li>
-        <li>需要擲骰時，在「擲骰」填標籤（例：察覺檢定）、修正值，選一般／優勢／劣勢，再點 d20 或其他骰子。所有擲骰公開記錄，全團同步。</li>
-        <li>優勢擲兩顆取高、劣勢取低；同時有兩者互相抵銷。檢定總值 ≥ DC 成功。</li>
+        <li>桌面頁不用滑上滑下：上方是回合狀態列（第幾回合、誰還沒行動⏳、誰已行動✓），中間是訊息河道，下方固定是行動 dock。</li>
+        <li>玩家在 dock 寫想做的事，按「行動送出」＝本回合已行動。例：「我蹲下來檢查碼頭的濕腳印。」不想行動就按 dock 的「結束行動」或「跳過本回合」。</li>
+        <li>只是閒聊先按「場外聊天」切換再送出，場外訊息不會標記已行動，也不會觸發推進。</li>
+        <li><b>全員都行動完，DM 自己繼續推進</b>：AI DM 房會先讓 AI 隊友自動行動一次，再由 AI DM 裁定結果、敘事到下一回合，狀態列會顯示「自動推進中」；真人 DM 房則停在「全員已行動，等待 DM 推進」，DM 按 dock 的「推進回合」換回合。自動推進／AI 隊友自動行動可在「設定」分頁關閉，關閉後改手動推進。</li>
+        <li>需要擲骰時按 dock 的「⚄ 擲骰」展開：填標籤（例：察覺檢定）、修正值，選一般／優勢／劣勢，再點 d20 或其他骰子。優勢擲兩顆取高、劣勢取低；檢定總值 ≥ DC 成功。所有擲骰公開記錄。</li>
         <li>本站目前沒有站內密談（whisper）；秘密溝通請用 Discord 私訊，不要寫進公開冒險紀錄。</li>
-        <li>重複「宣告 → 裁定 → 擲骰 → 敘事結果」，直到進入戰鬥、休息或下一幕。</li>
+        <li>重複「宣告 → 全員完成 → 自動推進」，直到進入戰鬥、休息或下一幕。手動請 AI 只在需要備援時展開 dock 的「手動請 AI」。</li>
       </ol></div>
 
     <div class="card" id="guide-combat"><h2><span class="chap">Step 6</span>戰鬥完整流程</h2>
       <ol>
-        <li>DM 準備敵人：切到「戰鬥」分頁，在怪物／NPC 庫搜尋、依 CR／類型篩選，按「上圖入先攻」；或先「加入遭遇」組隊、儲存遭遇，再「展開上圖入先攻」。自訂怪物用「新增自訂怪物」。</li>
-        <li>手動開戰：DM 填參戰者與先攻值後按「擲先攻開戰（依填寫值排序）」。</li>
-        <li>依先攻順序輪流行動。每回合通常可移動至多速度距離、執行一個動作，另可能有附贈動作與反應。</li>
+        <li>DM 準備敵人：切到「戰鬥」分頁（地圖在最上方），展開下方「怪物／NPC 庫」抽屜搜尋、依 CR／類型篩選，按「上圖入先攻」；或先「加入遭遇」組隊、儲存遭遇，再「展開上圖入先攻」。自訂怪物用「新增自訂怪物」。</li>
+        <li>手動開戰：展開「DM 開戰／HP 設定」，填參戰者與先攻值後按「擲先攻開戰（依填寫值排序）」。</li>
+        <li>依先攻條順序輪流行動，目前回合會高亮。每回合通常可移動至多速度距離、執行一個動作，另可能有附贈動作與反應。戰鬥中的行動訊息只記錄、不會自動換先攻，要按「結束回合」才換下一位。</li>
         <li>移動棋子：在戰棋地圖點自己的棋子選取，再點目標格；玩家只能移自己的，DM 可移全部。沒有棋子先填名稱與顏色，按「新增棋子到左上角」。</li>
         <li>攻擊：宣告目標，擲 d20 加攻擊修正；總值 ≥ 目標 AC 命中，再擲傷害骰並公開記錄。</li>
         <li>扣血與狀態：DM 在戰鬥區套用 HP 變更與狀態；玩家角色 HP 同步看角色卡。</li>
         <li>HP 降至 0：倒地並在角色區按「† 死亡豁免擲骰」。10 以上成功、未滿 10 失敗；成功 3 次穩定、失敗 3 次死亡；擲 20 回復 1 HP，擲 1 算失敗兩次。</li>
-        <li>每位參戰者行動完，DM 按「下一回合」推進。</li>
-        <li>戰鬥結束按「結束戰鬥」；DM 宣告 XP 與戰利品，玩家回角色卡更新 XP、貨幣與裝備並儲存。</li>
+        <li>輪到你時，戰鬥頁下方固定 dock（桌面 dock 也一樣）會出現「結束回合／跳過」，按了就換下一位；怪物／NPC 回合會自動結算並跳過，不用 DM 一直點。DM 也可在 dock 結束目前回合或結束戰鬥。</li>
+        <li>戰鬥結束由 DM 在戰鬥 dock 按「結束戰鬥」；DM 宣告 XP 與戰利品，玩家回角色卡更新 XP、貨幣與裝備並儲存。</li>
       </ol></div>
 
     <div class="card" id="guide-rest"><h2><span class="chap">Step 7</span>休息與升級</h2>
       <ul>
-        <li>短休：角色區按「☾ 短休（花 1 生命骰）」，花生命骰回復 HP。</li>
-        <li>長休：按「☀ 長休」，回復全部 HP 與法術位，並回復一半生命骰。</li>
+        <li>短休：角色頁下方固定列按「☾ 短休（花 1 生命骰）」；HP 未滿時桌面 dock 也會出現短休按鈕。</li>
+        <li>長休：角色頁下方固定列按「☀ 長休」，回復全部 HP 與法術位，並回復一半生命骰。</li>
         <li>施法後用「使用法術位」記錄消耗；需要回復時用「回復法術位」或長休。</li>
         <li>XP 達門檻後按「★ 升級」，再檢查最大 HP、生命骰、法術位與新法術並儲存角色。</li>
       </ul></div>
 
-    <div class="card" id="guide-ai"><h2><span class="chap">Step 8</span>AI DM／AI 隊友操作</h2>
+    <div class="card" id="guide-ai"><h2><span class="chap">Step 8</span>AI DM／AI 隊友與自動推進</h2>
       <ol>
-        <li>桌面「AI 隊友與 DM」先看 AI 狀態；未設定時請站長完成 Worker 變數，真人 DM 仍可跑。</li>
-        <li>在「給 AI 的請求」寫清楚場景與需求。推進劇情按「❦ AI DM 推進劇情」；要隊友表態或行動按「☾ 請 AI 隊友行動」。</li>
-        <li>AI 回覆會進冒險紀錄，檢定擲骰公開。AI 說錯規則或劇情時，真人 DM 可直接更正；房主可關閉 AI DM 接管，之後再開啟。</li>
-        <li>語音：AI 訊息旁按「♪ 朗讀」，再按變停止。想自動聽，在 AI 語音朗讀區開「新的 AI 訊息自動朗讀」，可選聲音、語速與音調；設定只存在你的裝置。</li>
+        <li>平常不用手動點 AI：全員行動完（行動送出／結束行動／跳過都算），AI 隊友先自動行動一次，AI DM 再自動裁定並推進到下一回合。狀態列的 ⏳／✓ 名牌就是在等誰、誰完成了。</li>
+        <li>開關都在「設定」分頁：AI DM、AI 隊友加入／移除、全員行動後自動推進、AI 隊友每回合自動行動（房主才能改）。AI 狀態也在設定頁看；未設定時請站長完成 Worker 變數，真人 DM 仍可跑。</li>
+        <li>自動推進失敗（AI 未設定、達每小時上限、太頻繁）時，狀態列與 dock 會說明原因並停在等 DM，房主按「❦ AI 推進（手動）」重試或「強制換回合」跳過。</li>
+        <li>手動備援：展開桌面 dock 的「手動請 AI」，寫清楚場景與需求，推進劇情按「❦ AI DM 推進劇情」；要隊友表態按「☾ 請 AI 隊友行動」。</li>
+        <li>AI 回覆會進冒險紀錄，檢定擲骰公開。AI 說錯規則或劇情時，真人 DM 可直接更正；房主可在設定關閉 AI DM 接管，之後再開啟。</li>
+        <li>語音：AI 訊息旁按「♪ 朗讀」，再按變停止。想自動聽，在「設定」分頁語音區開「新的 AI 訊息自動朗讀」，可選聲音、語速與音調；設定只存在你的裝置。</li>
         <li>限制：AI 每房有每小時次數上限；回覆品質取決於站長設定的模型。重要裁定仍以 DM 為準。</li>
       </ol></div>
 
     <div class="card" id="guide-end"><h2><span class="chap">Step 9</span>Session 結束</h2>
       <ol>
-        <li>DM 在「上回提要與劇情記憶」按「☾ AI 產生本場提要」，或手動寫提要、未解線索、NPC 筆記，再按「儲存提要與記憶」。下一場 AI DM 會自動記得。</li>
-        <li>需要備份時在「☰ 房間選單」按「↓ 匯出房間 JSON」。房主版含 DM 筆記，玩家版不含。</li>
-        <li>暫停或完團：房主在房間選單按「⚿ 關閉房間」變唯讀封存；成員可看紀錄，不能發言、擲骰或用 AI，新玩家不能加入。</li>
-        <li>要續團在房間選單按「⚿ 重新開啟房間」。</li>
-        <li>永久刪除在房間選單按「✕ 永久刪除房間」，輸入房間代碼確認；刪除後資料移除、代碼失效，先匯出備份。</li>
+        <li>DM 在「設定」分頁「DM 內容管理」按「☾ AI 產生本場提要」，或手動寫提要、未解線索、NPC 筆記，再按「儲存提要與記憶」。下一場 AI DM 會自動記得。</li>
+        <li>需要備份時在「設定」分頁按「↓ 匯出房間 JSON」。房主版含 DM 筆記，玩家版不含。</li>
+        <li>暫停或完團：房主在「設定」分頁按「⚿ 關閉房間」變唯讀封存；成員可看紀錄，不能發言、擲骰或用 AI，新玩家不能加入。</li>
+        <li>要續團在「設定」分頁按「⚿ 重新開啟房間」。</li>
+        <li>永久刪除在「設定」分頁按「✕ 永久刪除房間」，輸入房間代碼確認；刪除後資料移除、代碼失效，先匯出備份。</li>
       </ol></div>
 
     <div class="card" id="guide-faq"><h2><span class="chap">FAQ</span>常見問題</h2>
@@ -615,7 +731,7 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
       <h3>語音沒聲音</h3><p>先手動按一次「♪ 朗讀」（瀏覽器需要使用者操作才允許播放），確認裝置音量與聲音選擇；自動朗讀只唸開啟後的新 AI 訊息，不唸歷史紀錄。</p>
       <h3>朋友進不來</h3><p>確認代碼 6 碼、密碼正確、房間未關閉、未達人數上限；連結直接貼給朋友最穩。</p>
       <h3>Fog 限制</h3><p>Fog 是桌面揭露工具：未揭露區的他人棋子會被伺服器過濾，但地圖圖片是外連網址，直接開啟圖片連結可能看全圖。怕劇透就用內建底圖或裁切過的地圖。</p>
-      <h3>權限差異</h3><p>見下方權限表。簡單記：房主管房間、劇本、地圖、handout、戰鬥與 AI 開關；玩家管自己的角色、發言、擲骰與棋子。</p>
+      <h3>權限差異</h3><p>見下方權限表。簡單記：房主管房間、劇本、地圖、handout、戰鬥、AI 與自動推進開關（都在設定分頁）；玩家管自己的角色、行動／場外聊天、擲骰與棋子。</p>
     </div>
 
     <div class="card" id="guide-pwa"><h2><span class="chap">PWA</span>安裝 App（PWA）</h2>
@@ -632,14 +748,74 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
         <tr><td>匯出 JSON</td><td>含 DM 筆記</td><td>不含 DM 筆記</td></tr>
       </tbody></table>
       <div class="check"><h3>房主快速清單</h3><ol>
-        <li>選劇本 → 設密碼 → 選真人或 AI DM → 建立房間</li><li>複製邀請連結，貼 Discord 語音連結</li>
-        <li>等全員建角，展示開場 handout／地圖</li><li>推進探索或按 AI DM 推進劇情</li>
+        <li>選劇本 → 設密碼 → 選真人或 AI DM → 建立房間</li><li>設定分頁複製邀請連結、貼 Discord、確認自動推進開關</li>
+        <li>等全員建角，展示開場 handout／地圖</li><li>全員行動後自動推進；真人 DM 按 dock「推進回合」</li>
         <li>戰鬥用怪物庫入先攻，結束後給 XP／戰利品</li><li>產生提要與劇情記憶，匯出備份，關閉或保留房間</li></ol></div>
       <div class="check"><h3>玩家快速清單</h3><ol>
         <li>開連結 → 填名稱與密碼 → 加入房間</li><li>角色分頁選職業範本，一鍵建立</li>
-        <li>桌面宣告行動，依 DM 指示擲骰</li><li>戰鬥依先攻移動、攻擊、記錄 HP</li>
-        <li>休息／升級後儲存角色；想聽 AI 就開自動朗讀</li></ol></div>
+        <li>桌面 dock 行動送出（閒聊切場外聊天），依 DM 指示擲骰</li><li>戰鬥依先攻移動、攻擊，輪到自己按結束回合</li>
+        <li>休息／升級後儲存角色；想聽 AI 就到設定開自動朗讀</li></ol></div>
       <p class="muted">規則摘要依 SRD 5.1（CC-BY 4.0）撰寫；本站劇本與形象為原創內容。</p>
+    </div>
+  </section>
+  <!-- 設定：所有設定集中在此；遊戲頁只留當下需要的按鈕 -->
+  <section id="tab-settings" class="hidden">
+    <div class="settings-grid">
+    <div class="card">
+      <h2><span class="chap">Settings · Room</span>房間與邀請</h2>
+      <div id="settingsRoomInfo" class="room-info"></div>
+      <label>邀請連結</label>
+      <input class="invite-link" id="inviteLink" readonly aria-label="邀請連結">
+      <div class="settings-actions" style="margin-top:10px">
+        <button type="button" class="small ghost" id="copyLink">複製邀請連結</button>
+        <button type="button" class="small ghost" id="menuGuide">❧ 系統說明</button>
+      </div>
+      <div id="discordArea"></div>
+    </div>
+    <div class="card">
+      <h2><span class="chap">Settings · Auto Flow</span>自動推進與 AI</h2>
+      <div id="aiState" class="muted">檢查 AI 設定中…</div>
+      <div id="turnSettings"></div>
+      <div id="aiHostTools"></div>
+      <p class="muted">流程：每位玩家在桌面「行動送出」或「結束行動／跳過」→ 全員完成後 AI 隊友自動行動、AI DM 自動推進到下一回合（真人 DM 房則停下來等 DM 按「推進回合」）。場外聊天不算行動。</p>
+    </div>
+    <div class="card">
+      <h2><span class="chap">Settings · Voice</span>AI 語音朗讀</h2>
+      <div class="voice-controls" id="voiceControls">
+        <p class="muted" id="voiceState">AI DM 與 AI 隊友的訊息旁有「朗讀」按鈕。預設用你的瀏覽器語音，不需設定；站長若設定伺服器 TTS，會自動改用高品質語音，失敗時退回瀏覽器語音。</p>
+        <div class="voice-row">
+          <label><input type="checkbox" id="voiceAuto" style="width:auto"> 新的 AI 訊息自動朗讀</label>
+          <button type="button" class="small ghost" id="voiceStop">■ 停止朗讀</button>
+          <span class="muted" id="voiceStatus"></span>
+        </div>
+        <label>瀏覽器聲音（優先繁體中文）</label><select id="voiceSelect"></select>
+        <div class="row">
+          <div><label>語速 <span id="voiceRateVal"></span></label><input type="range" id="voiceRate" min="0.5" max="1.8" step="0.05"></div>
+          <div><label>音調 <span id="voicePitchVal"></span></label><input type="range" id="voicePitch" min="0.5" max="1.8" step="0.05"></div>
+        </div>
+        <p class="muted">設定只存在你這台裝置（localStorage），每位玩家各自決定要不要聽。</p>
+      </div>
+    </div>
+    <div class="card">
+      <h2><span class="chap">Settings · Scenario</span>劇本</h2>
+      <div id="advSwitch"></div>
+    </div>
+    <div class="card wide">
+      <h2><span class="chap">Settings · Map</span>戰棋地圖與迷霧（DM）</h2>
+      <div id="mapTools"></div>
+      <p class="muted">套用後回桌面／戰鬥頁看地圖；開啟「揭露模式」後，到地圖上點格子揭露／遮蔽。</p>
+    </div>
+    <div class="card wide">
+      <h2><span class="chap">Settings · DM Content</span>DM 內容管理：Handout／提要</h2>
+      <div id="handoutHost"></div>
+      <div id="recapHost"></div>
+      <p class="muted" id="dmContentHint"></p>
+    </div>
+    <div class="card wide">
+      <h2><span class="chap">Settings · Lifecycle</span>匯出、關閉與刪除</h2>
+      <div class="settings-actions" id="settingsActions"></div>
+      <p class="muted">關閉＝唯讀封存（可重開）；刪除無法復原，請先匯出 JSON 備份。</p>
+    </div>
     </div>
   </section>
 </main>
@@ -652,11 +828,12 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
   <button data-tab="adventure"><span class="ic">✦</span>劇本</button>
   <button data-tab="rules"><span class="ic">❦</span>規則</button>
   <button data-tab="guide"><span class="ic">❧</span>說明</button>
+  <button data-tab="settings"><span class="ic">⚙</span>設定</button>
 </nav>
 
 <script>
 const $=id=>document.getElementById(id);
-const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,roomMenuOpen:false,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false};
+const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false};
 const ABIL=[["str","力量"],["dex","敏捷"],["con","體質"],["int","智力"],["wis","感知"],["cha","魅力"]];
 $("abilityRow").innerHTML=ABIL.map(([k,n])=>`<div><label>${n}</label><input id="ab-${k}" type="number" value="10" min="1" max="30"></div>`).join("");
 $("spellSlotRow").innerHTML=[1,2,3,4,5].map(lv=>`<div><label>${lv} 環法術位上限</label><input id="slot-${lv}" type="number" value="0" min="0" max="20"></div>`).join("");
@@ -979,10 +1156,10 @@ function exitToEntry(message){
   try{localStorage.removeItem("dnd-session")}catch(_){}
   history.replaceState(null,"",location.pathname);
   $("tabs").classList.add("hidden");
-  ["table","characters","combat","adventure","rules","guide"].forEach(x=>$("tab-"+x).classList.add("hidden"));
+  ["table","characters","combat","adventure","rules","guide","settings"].forEach(x=>$("tab-"+x).classList.add("hidden"));
   $("entry").classList.remove("hidden");
   document.querySelectorAll("main button, main input, main textarea, main select").forEach(el=>{el.disabled=false});
-  document.body.classList.remove("in-room");state.roomMenuOpen=false;state.presetInitializedFor=null;state.logRenderedOnce=false;state.lastLogMsgId=null;state.forceLogBottom=false;$("logNewBtn")?.classList.add("hidden");$("roomBar").textContent="貼連結給朋友就能加入，不需要帳號。";applyTheme(state.scenarioId);
+  document.body.classList.remove("in-room");state.ooc=false;state.turnBusy=false;state.currentTab="table";state.presetInitializedFor=null;state.logRenderedOnce=false;state.lastLogMsgId=null;state.forceLogBottom=false;$("logNewBtn")?.classList.add("hidden");$("roomBar").textContent="貼連結給朋友就能加入，不需要帳號。";applyTheme(state.scenarioId);
   if(message)err(message);
 }
 async function refresh(){
@@ -1004,8 +1181,24 @@ $("joinBtn").onclick=async()=>{err("");
   try{const d=await api("/api/rooms/"+code+"/join",{method:"POST",body:{displayName:$("joinName").value,password:$("joinPassword").value}});
   enterRoom(d)}catch(e){err(e.message)}};
 
-async function post(sub,body){err("");if(sub==="messages"||sub==="ai"||sub==="roll")state.forceLogBottom=true;try{const d=await api(`/api/rooms/${state.code}/${sub}`,{method:"POST",body:{token:state.token,...body}});if(d.room){state.room=d.room;render()}return d}catch(e){state.forceLogBottom=false;err(e.message);throw e}}
-$("sendBtn").onclick=async()=>{const t=$("msgText").value.trim();if(!t)return;await post("messages",{text:t,characterId:$("speakAs").value||undefined}).catch(()=>{});$("msgText").value=""};
+async function post(sub,body){err("");if(sub==="messages"||sub==="ai"||sub==="roll"||sub.startsWith("turn/"))state.forceLogBottom=true;try{const d=await api(`/api/rooms/${state.code}/${sub}`,{method:"POST",body:{token:state.token,...body}});if(d.room){state.room=d.room;render()}if(d.autoAdvance)showTurnOutcome(d.autoAdvance);return d}catch(e){state.forceLogBottom=false;err(e.message);throw e}}
+const TURN_REASON_TEXT={advanced:"✓ 全員已行動，AI DM 已自動推進到下一回合。","dm-advance":"✓ 已推進到下一回合。",forced:"✓ 已強制換到下一回合。","combat-advanced":"✓ 已換到下一位先攻（NPC 回合自動結算）。","waiting-dm":"✦ 全員已行動，等待 DM 推進。","auto-advance-off":"✦ 全員已行動；自動推進已關閉，等待 DM 推進。","ai-not-configured":"✦ 全員已行動，但 AI 尚未設定，無法自動推進；請房主手動推進。","hourly-limit":"✦ 全員已行動，但 AI 已達每小時上限；請房主手動推進或稍後再試。","rate-limited":"✦ 全員已行動，但自動推進太頻繁；請房主手動推進或稍後再試。","already-attempted":"✦ 本回合已嘗試自動推進，請房主手動推進。","in-flight":"◌ 正在自動推進中，請稍候…",waiting:"等待其他玩家行動…",combat:"戰鬥中：依先攻順序行動，結束回合換下一位。"};
+function showTurnOutcome(outcome){const el=$("dockStatus");if(!el||!outcome)return;const t=TURN_REASON_TEXT[outcome.reason];if(t)el.textContent=t}
+function syncOocUI(){const on=state.ooc;$("oocToggle").setAttribute("aria-pressed",String(on));$("actionDock").classList.toggle("ooc",on);
+  $("sendBtn").textContent=on?"場外送出":"行動送出";
+  $("msgText").placeholder=on?"場外聊天…（不會標記本回合已行動）":"宣告你的行動…（送出＝本回合已行動）例：我蹲下來檢查碼頭的濕腳印。";}
+$("oocToggle").onclick=()=>{state.ooc=!state.ooc;syncOocUI();$("msgText").focus()};
+$("diceToggle").onclick=()=>{state.diceOpen=!state.diceOpen;$("dicePanel").classList.toggle("hidden",!state.diceOpen);$("diceToggle").setAttribute("aria-expanded",String(state.diceOpen))};
+$("sendBtn").onclick=async()=>{const t=$("msgText").value.trim();if(!t)return;const wasOoc=state.ooc;
+  try{const d=await post("messages",{text:t,characterId:$("speakAs").value||undefined,kind:wasOoc?"ooc":"action"});
+    $("msgText").value="";if(!wasOoc&&d.acted)$("dockStatus").textContent="✓ 本回合已行動。"+($("dockStatus").textContent||"");
+  }catch(_){/* 保留輸入，錯誤已顯示 */}};
+$("msgText").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();$("sendBtn").click()}});
+// 回合操作：結束/跳過（自己）、推進/強制（房主）
+async function turnEnd(action){const tf=state.room?.turnFlow;if(state.turnBusy)return;state.turnBusy=true;render();
+  try{await post("turn/end",{playerId:state.playerId,action,round:tf?.round,advanceToken:tf?.advanceToken})}catch(_){}finally{state.turnBusy=false;if(state.room)render()}}
+async function turnAdvance(force){if(state.turnBusy)return;if(force&&!confirm("強制換到下一回合？未行動的玩家將被跳過，且不呼叫 AI。"))return;state.turnBusy=true;render();
+  try{await post("turn/advance",{force:!!force})}catch(_){}finally{state.turnBusy=false;if(state.room)render()}}
 $("diceBtns").addEventListener("click",e=>{const s=e.target.dataset.sides;if(!s)return;
   post("roll",{sides:+s,count:1,modifier:+$("rollMod").value||0,advantage:$("rollAdv").value||undefined,label:$("rollLabel").value,characterId:$("speakAs").value||undefined}).catch(()=>{})});
 function saveCharacter(extra={}){const abilities={};ABIL.forEach(([k])=>abilities[k]=+$("ab-"+k).value);
@@ -1076,12 +1269,26 @@ $("aiDmBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="❦ 
 $("aiCompanionBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="☾ AI 隊友思考中…";
   try{await post("ai",{mode:"companion",prompt:$("aiPrompt").value})}catch(_){}e.target.disabled=false;e.target.textContent="☾ 請 AI 隊友行動"};
 
+const TABS=["table","characters","combat","adventure","rules","guide","settings"];
 function switchTab(t){
+  state.currentTab=t;
   document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
-  ["table","characters","combat","adventure","rules","guide"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==t));
+  TABS.forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==t));
+  // 戰棋地圖只有一張：戰鬥頁放最上方，桌面頁放側欄（桌面）／河道下方（手機）
+  const slot=t==="combat"?$("combatMapSlot"):$("gameMapSlot"),card=$("mapCard");
+  if(slot&&card&&card.parentNode!==slot)slot.appendChild(card);
   window.scrollTo({top:0,behavior:"smooth"});
 }
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&state.roomMenuOpen){state.roomMenuOpen=false;render();$("roomMenuBtn")?.focus()}});
+// 規則搜尋＋分類 chips
+let ruleCat="";
+function filterRules(){const q=($("rulesSearch").value||"").trim();let shown=0;
+  document.querySelectorAll("#rulesCols .rule").forEach(el=>{
+    const ok=(!ruleCat||el.dataset.cat===ruleCat)&&(!q||el.textContent.includes(q));
+    el.classList.toggle("hidden",!ok);if(ok)shown++;});
+  $("rulesEmpty").hidden=shown>0;}
+$("rulesSearch").addEventListener("input",filterRules);
+$("rulesChips").addEventListener("click",e=>{const b=e.target.closest("[data-rule-cat]");if(!b)return;ruleCat=b.dataset.ruleCat;
+  document.querySelectorAll("#rulesChips button").forEach(x=>x.classList.toggle("on",x===b));filterRules();});
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)switchTab(b.dataset.tab)});
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -1136,7 +1343,7 @@ function renderTop5(r){
   } else $("recapHost").innerHTML="";
   // Map tools
   const m=r.map||{cols:10,rows:8,revealed:[],fogEnabled:false,builtin:"parchment-grid"};
-  $("fogHint").textContent=m.fogEnabled?(r.isHost?"Fog 開啟：開啟「揭露模式」後點格子揭露/遮蔽，玩家只看得到已揭露區與自己的棋子。":"Fog 開啟：未揭露區被迷霧遮住。"):"";
+  $("fogHint").textContent=m.fogEnabled?(r.isHost?"Fog 開啟：在「設定」開啟「揭露模式」後回地圖點格子揭露/遮蔽，玩家只看得到已揭露區與自己的棋子。":"Fog 開啟：未揭露區被迷霧遮住。"):"";
   if(r.isHost){
     $("mapTools").innerHTML=`<div class="row"><div><label>內建地圖</label><select id="mapBuiltin">${(state.builtinMaps.length?state.builtinMaps:[{id:"parchment-grid",name:"羊皮紙戰棋"}]).map(b=>`<option value="${b.id}" ${b.id===m.builtin?"selected":""}>${esc(b.name)}</option>`).join("")}</select></div>
       <div><label>地圖圖片網址（https，優先於內建）</label><input id="mapUrl" maxlength="500" value="${esc(m.imageUrl||"")}" placeholder="https://example.com/map.png"></div></div>
@@ -1175,10 +1382,11 @@ function renderTop5(r){
   const allMonsters=[...(state.monsters||[]),...(r.customMonsters||[])];
   const crs=[...new Set(allMonsters.map(x=>x.cr))].sort((a,b)=>a-b);
   const types=[...new Set(allMonsters.map(x=>x.type))];
+  const monPrev={q:$("monSearch")?.value||"",cr:$("monCr")?.value||"",ty:$("monType")?.value||""};
   $("monsterView").innerHTML=`
-    <div class="row"><div><label>搜尋</label><input id="monSearch" placeholder="名稱關鍵字"></div>
-    <div><label>CR</label><select id="monCr"><option value="">全部</option>${crs.map(c=>`<option value="${c}">${c}</option>`).join("")}</select></div>
-    <div><label>類型</label><select id="monType"><option value="">全部</option>${types.map(t=>`<option>${esc(t)}</option>`).join("")}</select></div></div>
+    <div class="row"><div><label>搜尋</label><input id="monSearch" placeholder="名稱關鍵字" value="${esc(monPrev.q)}"></div>
+    <div><label>CR</label><select id="monCr"><option value="">全部</option>${crs.map(c=>`<option value="${c}" ${String(c)===monPrev.cr?"selected":""}>${c}</option>`).join("")}</select></div>
+    <div><label>類型</label><select id="monType"><option value="">全部</option>${types.map(t=>`<option ${t===monPrev.ty?"selected":""}>${esc(t)}</option>`).join("")}</select></div></div>
     <div class="monster-grid" id="monsterGrid"></div>
     ${r.isHost?`<h3>Encounter Builder</h3><div id="encDraft" class="muted">${state.encounterDraft.length?state.encounterDraft.map((it,i)=>{const mm=allMonsters.find(x=>x.id===it.monsterId);return `<span class="chip">${esc(mm?mm.name:it.monsterId)} x${it.count} <button class="small ghost" data-enc-remove="${i}">✕</button></span>`}).join(""):"在怪物卡按「加入遭遇」組隊，再儲存或直接展開。"}</div>
     <div class="row"><div><label>遭遇名稱</label><input id="encName" maxlength="60" placeholder="例如：碼頭伏擊"></div></div>
@@ -1214,6 +1422,143 @@ function renderTop5(r){
   }
 }
 
+// ---- 回合狀態列 + 行動 dock + 戰鬥 dock（自動推進 UI）----
+function turnPhaseText(tf,r){
+  if(tf.combatActive)return tf.isNpcTurn?`⚔ 第 ${tf.round} 輪 · NPC 回合（自動結算）`:`⚔ 第 ${tf.round} 輪 · 輪到 ${tf.currentTurnName||"—"}`;
+  if(tf.phase==="advancing")return `◌ 第 ${tf.round} 回合 · 自動推進中…`;
+  if(tf.phase==="dm")return tf.allActed?`✦ 第 ${tf.round} 回合 · 全員已行動，等待 DM 推進`:`✦ 第 ${tf.round} 回合 · 等待 DM`;
+  return `第 ${tf.round} 回合 · 等待行動`;
+}
+function renderTurnDock(r,closed){
+  const tf=r.turnFlow||{round:1,phase:"waiting",waiting:[],acted:[],settings:{autoAdvance:true,autoCompanion:true}};
+  const settings=tf.settings||{autoAdvance:tf.autoAdvance,autoCompanion:true};
+  const advancing=tf.phase==="advancing"||tf.inFlight||state.turnBusy;
+  const iActed=(tf.actedPlayerIds||[]).includes(state.playerId);
+  const iWaiting=(tf.waiting||[]).some(w=>w.id===state.playerId);
+  const myCombatTurn=tf.combatActive&&tf.currentPlayerId===state.playerId;
+  const mine=r.characters.find(c=>c.ownerId===state.playerId);
+  const chip=(w,kind)=>`<span class="turn-chip ${kind} ${w.id===state.playerId?"me":""}">${kind==="acted"?"✓ 已行動":"⏳ 等待中"} ${esc(w.name)}${w.id===state.playerId?"（你）":""}</span>`;
+  let chips="";
+  if(tf.combatActive){
+    chips=`<span class="turn-chip current">⚔ 目前回合：${esc(tf.currentTurnName||"—")}${myCombatTurn?"（你）":""}</span>`+(tf.isNpcTurn?'<span class="turn-chip waiting">NPC 自動結算中</span>':"");
+  }else{
+    chips=(tf.acted||[]).map(w=>chip(w,"acted")).join("")+(tf.waiting||[]).map(w=>chip(w,"waiting")).join("");
+    if(tf.companionEnabled)chips+=`<span class="turn-chip ${tf.companionActedThisRound?"acted":"waiting"}">${tf.companionActedThisRound?"✓ 已行動":"⏳ 等待中"} AI 隊友</span>`;
+    if(!chips)chips='<span class="turn-chip waiting">等待玩家加入…</span>';
+  }
+  const autoText=tf.combatActive?"戰鬥先攻自動換位；NPC 回合自動結算"
+    :`自動推進${settings.autoAdvance?"開":"關"} · AI 隊友自動行動${settings.autoCompanion?"開":"關"}${tf.aiDm?" · AI DM":" · 真人 DM"}`;
+  $("turnBar").className="turn-bar"+((myCombatTurn||(iWaiting&&!iActed&&!tf.combatActive))?" my-turn":"");
+  $("turnBar").innerHTML=`<div class="tb-row"><span class="tb-phase">${advancing?'<span class="spinner" aria-hidden="true"></span> ':""}${esc(turnPhaseText(tf,r))}</span>
+    ${tf.allActed&&!tf.combatActive?'<span class="tb-all">全員已行動</span>':""}<span class="tb-auto">${esc(autoText)}</span></div>
+    <div class="tb-row" style="margin-top:4px">${chips}</div>`;
+  // dock 情境按鈕：只出現當下需要的
+  const dis=closed||advancing?"disabled":"";
+  let ctx="";
+  if(closed)ctx='<span class="dock-note">⚿ 房間已關閉（唯讀封存）</span>';
+  else if(advancing)ctx='<span class="dock-note"><span class="spinner" aria-hidden="true"></span> 自動推進中，請稍候…</span>';
+  else if(tf.combatActive){
+    if(myCombatTurn||r.isHost)ctx=`<span class="dock-note">${myCombatTurn?"輪到你了！":"DM：目前回合 "+esc(tf.currentTurnName||"")}</span>
+      <button type="button" data-turn-act="end" ${dis}>結束回合 →</button>
+      <button type="button" class="ghost" data-turn-act="skip" ${dis}>跳過</button>`;
+    else ctx=`<span class="dock-note">等待 ${esc(tf.currentTurnName||"其他玩家")} 行動…（可先場外聊天）</span>`;
+  }else{
+    if(iWaiting&&!iActed)ctx=`<span class="dock-note">輪到你行動：送出行動，或直接結束。</span>
+      <button type="button" class="ghost" data-turn-act="end" ${dis}>結束行動</button>
+      <button type="button" class="ghost" data-turn-act="skip" ${dis}>跳過本回合</button>`;
+    else if(iActed)ctx='<span class="dock-note">✓ 本回合已行動，等待其他人；全員完成會自動推進。</span>';
+    else if(r.isHost&&!tf.aiDm)ctx='<span class="dock-note">你是 DM：全員行動後按推進換回合。</span>';
+    if(r.isHost&&(tf.allActed||tf.phase==="dm"||!tf.aiDm))ctx+=`
+      <button type="button" data-turn-act="advance" ${dis}>${tf.aiDm?"❦ AI 推進（手動）":"推進回合 →"}</button>
+      <button type="button" class="ghost" data-turn-act="force" ${dis}>強制換回合</button>`;
+    if(mine&&mine.hp<mine.maxHp)ctx+=`<button type="button" class="ghost" data-turn-act="rest-short" ${dis}>☾ 短休（HP ${mine.hp}/${mine.maxHp}）</button>`;
+  }
+  $("dockContext").innerHTML=ctx;
+  // 戰鬥 dock（同一組情境，放在戰鬥頁底部固定）
+  let cctx="";
+  if(closed)cctx='<span class="dock-note">⚿ 房間已關閉（唯讀封存）</span>';
+  else if(!r.combat.active)cctx=`<span class="dock-note">尚未開戰。${r.isHost?"展開下方怪物庫上圖入先攻，或用 DM 開戰設定手動開戰。":"等 DM 開戰。"}</span>`;
+  else if(advancing)cctx='<span class="dock-note"><span class="spinner" aria-hidden="true"></span> 推進中…</span>';
+  else{
+    cctx=`<span class="dock-note">⚔ 第 ${r.combat.round} 輪 · 目前回合：${esc(tf.currentTurnName||"—")}${myCombatTurn?"（你）":""}</span>`;
+    if(myCombatTurn||r.isHost)cctx+=`<button type="button" data-turn-act="end" ${dis}>結束回合 →</button><button type="button" class="ghost" data-turn-act="skip" ${dis}>跳過</button>`;
+    if(r.isHost)cctx+=`<button type="button" class="ghost" data-turn-act="combat-end" ${dis}>結束戰鬥</button>`;
+  }
+  $("combatDock").innerHTML=cctx;
+  document.querySelectorAll("[data-turn-act]").forEach(b=>b.onclick=()=>{
+    const a=b.dataset.turnAct;
+    if(a==="end"||a==="skip")turnEnd(a);
+    else if(a==="advance")turnAdvance(false);
+    else if(a==="force")turnAdvance(true);
+    else if(a==="combat-end"){if(confirm("結束戰鬥？先攻表會清空。"))post("combat",{action:"end"}).catch(()=>{})}
+    else if(a==="rest-short"&&mine)post("character-actions",{characterId:mine.id,action:"shortRest",hitDiceSpend:1}).then(()=>{state.formLoadedFor=null}).catch(()=>{});
+  });
+  // 先攻條
+  $("initiativeStrip").innerHTML=r.combat.active?r.combat.entries.map((e,i)=>
+    `<div class="init-chip ${i===r.combat.turnIndex?"current":""} ${e.hp<=0?"down":""}">${portraitHTML(e.portraitId,e.portraitUrl,"sm")}<b>${esc(e.name)}</b><span>先攻 ${e.initiative} · HP ${e.hp}/${e.maxHp}</span>${i===r.combat.turnIndex?"<span>▶ 目前回合</span>":""}</div>`).join("")
+    :'<span class="muted">尚未開始戰鬥。</span>';
+  if(state.lastCombatActive!==r.combat.active){state.lastCombatActive=r.combat.active;const d=$("combatSetupDrawer");if(d)d.open=!r.combat.active&&r.isHost;}
+  // 側欄隊伍狀態
+  $("sideParty").innerHTML=(r.characters.length?r.characters.map(c=>
+    `<div class="side-party-row">${portraitHTML(c.portraitId,c.portraitUrl,"sm")}<b>${esc(c.name)}</b><span class="muted">${esc(c.className)} ${c.level} 級 · HP ${c.hp}/${c.maxHp} · AC ${c.ac}</span></div>`).join("")
+    :'<p class="muted">尚無角色，先到「角色」分頁一鍵建角。</p>')
+    +(r.aiCompanion?`<div class="side-party-row">${portraitHTML(r.aiCompanion.portraitId||"ai-companion",r.aiCompanion.portraitUrl,"sm")}<b>☾ ${esc(r.aiCompanion.name)}</b><span class="muted">AI 隊友 · ${esc(r.aiCompanion.className)}</span></div>`:"");
+  // 手動 AI 備援只在有 AI 時出現
+  $("aiManual").classList.toggle("hidden",!(r.aiDm||r.aiCompanion));
+  $("aiDmBtn").classList.toggle("hidden",!r.aiDm);
+  $("aiCompanionBtn").classList.toggle("hidden",!r.aiCompanion);
+  // 輸入區狀態
+  $("sendBtn").disabled=closed||state.turnBusy;
+  $("msgText").disabled=closed;
+  $("oocToggle").disabled=closed;
+  $("sendBtn").textContent=state.ooc?"場外送出":(iActed&&!tf.combatActive?"再送出行動":"行動送出");
+  $("handoutManageHint").textContent=r.isHost?"新增／展示 handout 在「設定」分頁的 DM 內容管理。":"";
+}
+// ---- 設定頁渲染（邀請/Discord/自動推進開關/生命週期）----
+function renderSettings(r,closed,link){
+  $("settingsRoomInfo").innerHTML=`團名 <b>${esc(r.name||"")}</b> · 房間代碼 <b>${esc(r.code)}</b> · ${r.players.length} 人
+    · ${r.hasPassword?"已設房間密碼":"未設房間密碼"} · ${r.aiDm?"AI DM":"真人 DM"}${closed?' · <span class="badge closed">⚿ 已關閉</span>':""}
+    <div class="muted">團名與密碼在開團時設定，目前不提供事後修改；要換密碼請開新團。</div>`;
+  $("inviteLink").value=link;
+  $("copyLink").onclick=()=>navigator.clipboard?.writeText(link).then(()=>err("邀請連結已複製，貼給朋友即可。"));
+  $("menuGuide").onclick=()=>switchTab("guide");
+  const discordVal=state.discordDraft!==null?state.discordDraft:(r.discordUrl||"");
+  $("discordArea").innerHTML=`
+    ${r.discordUrl?`<p><a href="${esc(r.discordUrl)}" target="_blank" rel="noopener"><button type="button" class="small">♪ 加入 Discord 語音</button></a></p>`:'<p class="muted">尚未設定 Discord 語音連結。</p>'}
+    ${r.isHost?`<label>Discord 語音邀請連結（房主設定）</label><input id="discordUrl" maxlength="500" placeholder="https://discord.gg/…" value="${esc(discordVal)}" ${closed?"disabled":""}><button type="button" class="small ghost" id="discordSave" ${closed?"disabled":""}>儲存語音連結</button>`:""}`;
+  if(r.isHost&&$("discordUrl"))$("discordUrl").oninput=e=>{state.discordDraft=e.target.value};
+  if(r.isHost&&$("discordSave"))$("discordSave").onclick=()=>post("settings",{discordUrl:$("discordUrl").value.trim()||null}).then(()=>{state.discordDraft=null}).catch(()=>{});
+  const tf=r.turnFlow||{},st=tf.settings||{autoAdvance:true,autoCompanion:true};
+  const tdis=(!r.isHost||closed)?"disabled":"";
+  $("turnSettings").innerHTML=`
+    <label class="toggle-row"><input type="checkbox" id="setAutoAdvance" ${st.autoAdvance?"checked":""} ${tdis}>
+      <span><b>全員行動後自動推進</b><span class="muted">AI DM 房自動敘事換回合；真人 DM 房自動停在等 DM。關閉則全員行動後等房主手動推進。</span></span></label>
+    <label class="toggle-row"><input type="checkbox" id="setAutoCompanion" ${st.autoCompanion?"checked":""} ${tdis}>
+      <span><b>AI 隊友每回合自動行動</b><span class="muted">全員行動完、DM 推進前，AI 隊友先行動一次。需要先加入 AI 隊友。</span></span></label>
+    ${r.isHost?"":'<p class="muted">自動推進與 AI 開關只有房主能改。</p>'}`;
+  if(r.isHost&&!closed){
+    $("setAutoAdvance").onchange=e=>post("turn/settings",{autoAdvance:e.target.checked}).catch(()=>render());
+    $("setAutoCompanion").onchange=e=>post("turn/settings",{autoCompanion:e.target.checked}).catch(()=>render());
+  }
+  $("settingsActions").innerHTML=`
+    <button type="button" class="small ghost" id="exportRoom">↓ 匯出房間 JSON</button>
+    ${r.isHost?`<button type="button" class="small ghost" id="settingsAdvance" ${closed?"disabled":""}>推進回合 →</button>
+    ${closed?'<button type="button" class="small" id="reopenRoom">⚿ 重新開啟房間</button>':'<button type="button" class="small ghost" id="closeRoom">⚿ 關閉房間</button>'}
+    <button type="button" class="small ghost" id="deleteRoom">✕ 永久刪除房間</button>`:""}`;
+  $("exportRoom").onclick=async()=>{try{const d=await post("lifecycle",{action:"export"});
+    const blob=new Blob([JSON.stringify(d.export,null,2)],{type:"application/json"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`dicetower-room-${r.code}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    err("房間 JSON 已匯出（"+(r.isHost?"含 DM 筆記":"玩家版，不含 DM 筆記")+"）。");}catch(_){}};
+  if(r.isHost&&$("settingsAdvance"))$("settingsAdvance").onclick=()=>turnAdvance(false);
+  if(r.isHost&&$("closeRoom"))$("closeRoom").onclick=()=>{if(confirm("關閉房間？關閉後成為唯讀封存：成員可查看紀錄，但不能發言、擲骰、移動棋子或使用 AI，新玩家也無法加入。你之後可以重新開啟。建議先匯出 JSON 備份。"))post("lifecycle",{action:"close"}).catch(()=>{})};
+  if(r.isHost&&$("reopenRoom"))$("reopenRoom").onclick=()=>{if(confirm("重新開啟房間？成員將可繼續發言、擲骰與使用 AI，新玩家也能再加入。"))post("lifecycle",{action:"reopen"}).catch(()=>{})};
+  if(r.isHost&&$("deleteRoom"))$("deleteRoom").onclick=async()=>{
+    const typed=prompt(`永久刪除房間 ${r.code}？所有紀錄、角色與棋子都會從伺服器移除，無法復原。建議先匯出 JSON。\n請輸入房間代碼 ${r.code} 確認刪除：`);
+    if(typed===null)return;
+    try{await post("lifecycle",{action:"delete",confirmCode:typed.trim().toUpperCase()});exitToEntry(`房間 ${r.code} 已永久刪除。`);}catch(_){}};
+  $("dmContentHint").textContent=r.isHost?"":"Handout 與提要由 DM 管理；展示內容在桌面側欄查看。";
+}
+
 function render(){
   const r=state.room;if(!r)return;
   applyTheme(r.adventure&&r.adventure.id);
@@ -1222,47 +1567,20 @@ function render(){
   document.body.classList.add("in-room");
   const link=location.origin+location.pathname+"?room="+r.code;
   const closed=r.closed||r.status==="closed";
-  const discordVal=state.discordDraft!==null?state.discordDraft:(r.discordUrl||"");
-  const discordFocused=document.activeElement&&document.activeElement.id==="discordUrl";
-  const discordSel=discordFocused?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null;
+  // 輪詢重繪保留正在輸入的欄位（值+焦點+游標），避免打字被 3 秒輪詢吃掉
+  const focusEl=document.activeElement;
+  const focusSnap=focusEl&&focusEl.id&&/^(discordUrl|combatEntries|hpValue|encName|cm\w+|ho\w+|recap\w+|mem\w+|scenarioSwitch|tokenLabel)$/.test(focusEl.id)
+    ?{id:focusEl.id,value:focusEl.value,sel:[focusEl.selectionStart,focusEl.selectionEnd]}:null;
+  const tf0=r.turnFlow||{};
   $("roomBar").innerHTML=`
     <div class="room-slim">
-      <span class="badge">房間 ${esc(r.code)}</span>${closed?'<span class="badge closed">⚿ 已關閉</span>':""}${r.aiDm?'<span class="badge">❦ AI DM</span>':""}<span class="badge">${r.players.length} 人</span>
+      <span class="badge">${esc(r.name||"房間")} ${esc(r.code)}</span>${closed?'<span class="badge closed">⚿ 已關閉</span>':""}${r.aiDm?'<span class="badge">❦ AI DM</span>':""}<span class="badge">${r.players.length} 人</span><span class="badge">第 ${tf0.round||1} 回合</span>
       <span class="spacer"></span>
       ${r.discordUrl?`<a href="${esc(r.discordUrl)}" target="_blank" rel="noopener"><button type="button" class="small ghost">♪ Discord</button></a>`:""}
-      <button type="button" class="small ghost" id="roomMenuBtn" aria-expanded="${state.roomMenuOpen}" aria-controls="roomMenu">☰ 房間選單</button>
+      <button type="button" class="small ghost" id="settingsTabBtn">⚙ 設定</button>
     </div>
-    ${closed?'<div class="closed-banner">⚿ 已關閉・唯讀封存：可查看紀錄，不能發言、擲骰或使用 AI。'+(r.isHost?"可在房間選單重新開啟或刪除。":"請房主重新開啟。")+"</div>":""}
-    <div id="roomMenu" class="room-menu ${state.roomMenuOpen?"":"hidden"}" role="dialog" aria-label="房間選單">
-      <h3>房間選單</h3>
-      <label>邀請連結</label>
-      <input class="invite-link" readonly value="${esc(link)}" aria-label="邀請連結">
-      <div class="menu-grid">
-        <button type="button" class="small ghost" id="copyLink">複製邀請連結</button>
-        <button type="button" class="small ghost" id="menuGuide">❧ 系統說明</button>
-        <button type="button" class="small ghost" id="exportRoom">↓ 匯出房間 JSON</button>
-        ${r.discordUrl?`<a href="${esc(r.discordUrl)}" target="_blank" rel="noopener"><button type="button" class="small">♪ 加入 Discord 語音</button></a>`:'<button type="button" class="small ghost" disabled>♪ 尚未設定 Discord</button>'}
-        ${r.isHost?(closed?'<button type="button" class="small" id="reopenRoom">⚿ 重新開啟房間</button>':'<button type="button" class="small ghost" id="closeRoom">⚿ 關閉房間</button>')+'<button type="button" class="small ghost" id="deleteRoom">✕ 永久刪除房間</button>':""}
-      </div>
-      ${r.isHost?`<label>Discord 語音邀請連結（房主設定）</label><input id="discordUrl" maxlength="500" placeholder="https://discord.gg/…" value="${esc(discordVal)}" ${closed?"disabled":""}><button type="button" class="small ghost" id="discordSave" ${closed?"disabled":""}>儲存語音連結</button>`:""}
-      <p class="muted">房間代碼 ${esc(r.code)} · ${r.players.length} 人${r.aiDm?" · AI DM 開啟中":""}</p>
-    </div>`;
-  $("roomMenuBtn").onclick=()=>{state.roomMenuOpen=!state.roomMenuOpen;render();if(state.roomMenuOpen)$("copyLink")?.focus()};
-  $("menuGuide").onclick=()=>{state.roomMenuOpen=false;render();switchTab("guide")};
-  $("copyLink").onclick=()=>navigator.clipboard?.writeText(link).then(()=>err("邀請連結已複製，貼給朋友即可。"));
-  $("exportRoom").onclick=async()=>{try{const d=await post("lifecycle",{action:"export"});
-    const blob=new Blob([JSON.stringify(d.export,null,2)],{type:"application/json"});
-    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`dicetower-room-${r.code}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-    err("房間 JSON 已匯出（"+(r.isHost?"含 DM 筆記":"玩家版，不含 DM 筆記")+"）。");}catch(_){}};
-  if(r.isHost&&$("closeRoom"))$("closeRoom").onclick=()=>{if(confirm("關閉房間？關閉後成為唯讀封存：成員可查看紀錄，但不能發言、擲骰、移動棋子或使用 AI，新玩家也無法加入。你之後可以重新開啟。建議先匯出 JSON 備份。"))post("lifecycle",{action:"close"}).catch(()=>{})};
-  if(r.isHost&&$("reopenRoom"))$("reopenRoom").onclick=()=>{if(confirm("重新開啟房間？成員將可繼續發言、擲骰與使用 AI，新玩家也能再加入。"))post("lifecycle",{action:"reopen"}).catch(()=>{})};
-  if(r.isHost&&$("deleteRoom"))$("deleteRoom").onclick=async()=>{
-    const typed=prompt(`永久刪除房間 ${r.code}？所有紀錄、角色與棋子都會從伺服器移除，無法復原。建議先匯出 JSON。\n請輸入房間代碼 ${r.code} 確認刪除：`);
-    if(typed===null)return;
-    try{await post("lifecycle",{action:"delete",confirmCode:typed.trim().toUpperCase()});exitToEntry(`房間 ${r.code} 已永久刪除。`);}catch(_){}};
-  if(r.isHost&&$("discordUrl"))$("discordUrl").oninput=e=>{state.discordDraft=e.target.value};
-  if(r.isHost&&$("discordSave"))$("discordSave").onclick=()=>post("settings",{discordUrl:$("discordUrl").value.trim()||null}).then(()=>{state.discordDraft=null}).catch(()=>{});
-  if(discordFocused&&$("discordUrl")){$("discordUrl").focus();try{$("discordUrl").setSelectionRange(discordSel[0],discordSel[1])}catch(_){}}
+    ${closed?'<div class="closed-banner">⚿ 已關閉・唯讀封存：可查看紀錄，不能發言、擲骰或使用 AI。'+(r.isHost?"可在「設定」分頁重新開啟或刪除。":"請房主重新開啟。")+"</div>":""}`;
+  $("settingsTabBtn").onclick=()=>switchTab("settings");
   // 紀錄（保留捲動位置：往上看歷史時輪詢重繪不拉到底，新訊息改顯示 pill）
   const logEl=$("log");
   const prevLogTop=logEl.scrollTop;
@@ -1312,17 +1630,22 @@ function render(){
     if(state.presetInitializedFor!==initKey){state.presetInitializedFor=initKey;applyPresetToForm(currentPreset())}
     else renderPresetGrid();
   }
+  const speakPrev=$("speakAs").value;
   $("speakAs").innerHTML='<option value="">用顯示名稱</option>'+mine.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  if(mine.some(c=>c.id===speakPrev))$("speakAs").value=speakPrev;
+  $("charActionsWrap").classList.toggle("hidden",!mine[0]);
   // AI 區
   $("aiState").textContent=state.aiConfigured
     ?`AI 已接通。AI DM：${r.aiDm?"開啟中":"關閉"}；AI 隊友：${r.aiCompanion?esc(r.aiCompanion.name)+"（"+esc(r.aiCompanion.className)+"）":"尚未加入"}`
     :"AI 尚未設定：站長需在 Worker 設定 AI_PROVIDER 與 AI_API_KEY（或 N8N_AI_WEBHOOK_URL）後，AI DM／隊友才能使用。其他功能不受影響。";
   $("aiHostTools").innerHTML=r.isHost?`
-    <button class="small ghost" id="toggleAiDm">${r.aiDm?"關閉 AI DM":"開啟 AI DM"}</button>
-    <button class="small ghost" id="addCompanion">${r.aiCompanion?"移除 AI 隊友":"加入 AI 隊友（霧子・遊俠）"}</button>`:"";
+    <label class="toggle-row"><input type="checkbox" id="toggleAiDm" ${r.aiDm?"checked":""}>
+      <span><b>AI DM</b><span class="muted">開啟後全員行動完由 AI 自動敘事推進；關閉則由你（真人 DM）主持推進。</span></span></label>
+    <label class="toggle-row"><input type="checkbox" id="addCompanion" ${r.aiCompanion?"checked":""}>
+      <span><b>AI 隊友（霧子・遊俠）</b><span class="muted">加入後每回合在 DM 推進前自動行動一次（可在上方關閉自動行動）。</span></span></label>`:"";
   if(r.isHost){
-    $("toggleAiDm").onclick=()=>post("settings",{aiDm:!r.aiDm}).catch(()=>{});
-    $("addCompanion").onclick=()=>post("settings",{aiCompanion:r.aiCompanion?null:{name:"霧子",className:"遊俠",personality:"沉穩、好奇心強，說話簡短"}}).catch(()=>{});
+    $("toggleAiDm").onchange=e=>post("settings",{aiDm:e.target.checked}).catch(()=>render());
+    $("addCompanion").onchange=e=>post("settings",{aiCompanion:e.target.checked?{name:"霧子",className:"遊俠",personality:"沉穩、好奇心強，說話簡短"}:null}).catch(()=>render());
   }
   // 棋盤（地圖圖片/內建底圖 + fog）
   const map=r.map||{cols:10,rows:8,revealed:[],fogEnabled:false,builtin:"parchment-grid"};
@@ -1362,10 +1685,11 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
   $("combatView").innerHTML=cb.active
     ?`<p>第 ${cb.round} 輪</p><table><tr><th>先攻</th><th>形象</th><th>名稱</th><th>HP</th><th>AC</th><th>狀態</th></tr>${cb.entries.map((e,i)=>`<tr class="${i===cb.turnIndex?"turn":""}"><td>${e.initiative}</td><td>${portraitHTML(e.portraitId,e.portraitUrl,"sm")}</td><td>${esc(e.name)}${e.isNpc?"（NPC）":""}</td><td>${e.hp}/${e.maxHp}</td><td>${e.ac}</td><td>${esc(e.conditions)}</td></tr>`).join("")}</table>`
     :'<p class="muted">尚未開始戰鬥。</p>';
+  const combatEntriesPrev=$("combatEntries")?.value||"";
   $("combatHost").innerHTML=r.isHost?`
     <h3>DM 戰鬥工具</h3>
     <label>參戰單位（每行：名稱,先攻,HP,AC；NPC 在名稱前加 *）</label>
-    <textarea id="combatEntries" placeholder="阿嵐,18,24,15&#10;*霧鰻,12,11,12"></textarea>
+    <textarea id="combatEntries" placeholder="阿嵐,18,24,15&#10;*霧鰻,12,11,12">${esc(combatEntriesPrev)}</textarea>
     <button class="small" id="combatStart">擲先攻開戰（依填寫值排序）</button>
     <button class="small ghost" id="combatNext">下一回合</button>
     <button class="small ghost" id="combatEnd">結束戰鬥</button>
@@ -1386,23 +1710,26 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
   $("advMeta").innerHTML=`<span class="seal" aria-hidden="true">✦</span><span class="badge">${esc(r.adventure.genre||"")}</span><span class="badge">${esc(r.adventure.level||"")}</span><span class="badge">${esc(r.adventure.party||"")}</span><span class="badge">${esc(r.adventure.duration||"")}</span><span class="muted">${esc(r.adventure.tone||"")}</span>`;
   $("advArt").innerHTML=scenarioArt(r.adventure.id);hydrateScenarioArt($("advArt"));
   $("advHandout").textContent=r.adventure.playerHandout;
-  const dmNote=x=>x.dm?`<p class="dm-note muted">DM 筆記：${esc(x.dm)}</p>`:"";
+  const dmNote=x=>x.dm?`<div class="dm-note muted"><details><summary>DM 筆記（僅房主，點開看）</summary><p>${esc(x.dm)}</p></details></div>`:"";
   $("advActs").innerHTML=r.adventure.acts.map(a=>`<h3>${esc(a.name)}</h3><p>${esc(a.player)}</p>${dmNote(a)}`).join("");
   const section=(title,arr)=>arr&&arr.length?`<div class="divider"><span>❦</span></div><h3>${title}</h3>`+arr.map(x=>`<p><b>${esc(x.name||"")}</b>${x.name?"：":""}${esc(x.player||"")}</p>${dmNote(x)}`).join(""):"";
   $("advExtra").innerHTML=section("登場人物",r.adventure.npcs)+section("重要地點",r.adventure.locations)+section("遭遇",r.adventure.encounters)+section("劇情鉤子",r.adventure.hooks);
-  $("advSwitch").innerHTML=r.isHost?`<div class="divider"><span>✦</span></div><label>DM 切換劇本</label><div class="row"><select id="scenarioSwitch">${state.scenarios.map(sc=>`<option value="${sc.id}" ${sc.id===r.adventure.id?"selected":""}>《${esc(sc.title)}》· ${esc(sc.genre)}</option>`).join("")}</select><button class="small ghost" id="scenarioSwitchBtn">切換劇本</button></div><p class="muted">切換會立即同步給全團，DM 筆記仍只有房主看得到。</p>`:"";
+  $("advSwitch").innerHTML=r.isHost?`<label>DM 切換劇本</label><div class="row"><select id="scenarioSwitch">${state.scenarios.map(sc=>`<option value="${sc.id}" ${sc.id===r.adventure.id?"selected":""}>《${esc(sc.title)}》· ${esc(sc.genre)}</option>`).join("")}</select><button class="small ghost" id="scenarioSwitchBtn">切換劇本</button></div><p class="muted">切換會立即同步給全團，DM 筆記仍只有房主看得到。</p>`:'<p class="muted">目前劇本《'+esc(r.adventure.title)+'》。切換劇本只有房主能操作。</p>';
   if(r.isHost){$("scenarioSwitch").onchange=()=>applyTheme($("scenarioSwitch").value);
   $("scenarioSwitchBtn").onclick=()=>post("settings",{scenarioId:$("scenarioSwitch").value}).catch(()=>applyTheme(r.adventure.id));}
   renderTop5(r);
   if(!closed)document.querySelectorAll("main section[id^='tab-'] button, main section[id^='tab-'] input, main section[id^='tab-'] textarea, main section[id^='tab-'] select").forEach(el=>{el.disabled=false});
   // 關閉後唯讀：停用所有變更操作，保留分頁、朗讀、handout 放大、匯出與房主生命週期按鈕
   if(closed){
-    const keep=new Set(["copyLink","exportRoom","reopenRoom","deleteRoom","voiceAuto","voiceStop","voiceSelect","voiceRate","voicePitch"]);
+    const keep=new Set(["copyLink","menuGuide","inviteLink","exportRoom","reopenRoom","deleteRoom","voiceAuto","voiceStop","voiceSelect","voiceRate","voicePitch","rulesSearch"]);
     document.querySelectorAll("main section[id^='tab-'] button, main section[id^='tab-'] input, main section[id^='tab-'] textarea, main section[id^='tab-'] select").forEach(el=>{
-      if(keep.has(el.id)||el.hasAttribute("data-speak")||el.hasAttribute("data-handout-open"))return;
+      if(keep.has(el.id)||el.hasAttribute("data-speak")||el.hasAttribute("data-handout-open")||el.hasAttribute("data-rule-cat"))return;
       el.disabled=true;
     });
   }
+  renderSettings(r,closed,link);
+  renderTurnDock(r,closed);
+  if(focusSnap){const el=$(focusSnap.id);if(el){el.value=focusSnap.value;el.focus();try{el.setSelectionRange(focusSnap.sel[0],focusSnap.sel[1])}catch(_){}}}
 }
 
 // 啟動：連結代碼 / 還原 session / AI 設定狀態
@@ -1444,7 +1771,7 @@ applyTheme(state.scenarioId);
 $("guideOpenEntry").onclick=()=>{
   const g=$("tab-guide"),open=g.classList.contains("hidden");
   g.classList.toggle("hidden",!open);
-  $("guideOpenEntry").textContent=open?"❧ 收起系統說明":"❧ 系統說明：整輪遊戲操作流程";
+  $("guideOpenEntry").textContent=open?"❧ 收起說明":"❧ 系統說明";
   if(open)g.scrollIntoView({behavior:"smooth"});
 };
 </script>

@@ -1,5 +1,5 @@
 // 本地雙人模擬測試：直接呼叫 Worker fetch（in-memory fallback，不需 wrangler）
-import worker from "../src/worker.js";
+import worker, { handleRoomOp } from "../src/worker.js";
 
 let pass = 0, fail = 0;
 function check(name, cond, extra = "") {
@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v6", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v6"));
+check("service worker served v7", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v7"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -565,8 +565,8 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   const fs3 = await import("node:fs");
   const html3 = fs3.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   check("房內精簡頂欄 CSS", html3.includes("body.in-room header{display:flex") && html3.includes("body.in-room header") && html3.includes("body.in-room header .subtitle,body.in-room .header-orn{display:none}"));
-  check("房間選單抽屜含搬移操作", html3.includes('id="roomMenuBtn"') && html3.includes('aria-controls="roomMenu"') && html3.includes('id="roomMenu"') && html3.includes('id="copyLink"') && html3.includes('id="exportRoom"') && html3.includes('id="closeRoom"') && html3.includes('id="deleteRoom"') && html3.includes('id="discordSave"') && html3.includes('id="menuGuide"'));
-  check("底部 tab 精簡", html3.includes("nav.tabs button{padding:5px 2px 6px"));
+  check("設定集中設定分頁（房間選單已移除）", !html3.includes('id="roomMenu"') && html3.includes('id="tab-settings"') && html3.includes('data-tab="settings"') && html3.includes('id="copyLink"') && html3.includes('id="settingsActions"') && html3.includes('id="discordArea"') && html3.includes('id="menuGuide"'));
+  check("底部 tab 精簡七分頁", html3.includes("nav.tabs button{padding:6px 1px 7px") && (html3.match(/data-tab=/g) || []).length === 7);
   check("建角範本 UI 與進階收合", html3.includes('id="presetGrid"') && html3.includes('id="presetSummary"') && html3.includes('id="presetCreate"') && html3.includes("一鍵建立並開始") && html3.includes('<details class="advanced" id="advancedChar">') && html3.includes("自訂進階設定（熟悉後再改動）"));
   check("狀態欄 safe-area 保留", html3.includes("env(safe-area-inset-top") && html3.includes("viewport-fit=cover"));
 }
@@ -646,7 +646,343 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
   check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  check("SW 快取 v6", sw.includes("dicetower-shell-v6"));
+  check("SW 快取 v7", sw.includes("dicetower-shell-v7"));
+}
+
+// ---- 自動回合流程 turnFlow 狀態機 ----
+{
+  const envTurn = { ...envAi, TURN_AUTO_MIN_INTERVAL_MS: "0" };
+  let aiModes = [];
+  const mockAiOk = () => {
+    aiModes = [];
+    globalThis.fetch = async (url, opts) => {
+      const b = JSON.parse(opts.body);
+      aiModes.push(b.mode);
+      return new Response(JSON.stringify({ text: b.mode === "dm" ? "AI DM 推進：霧退了，退潮石階出現。" : "霧子行動：我先探路。" }), { headers: { "content-type": "application/json" } });
+    };
+  };
+  const cfgTurn = await call(env, "GET", "/api/config");
+  check("config 自動推進最小間隔預設 5 秒", cfgTurn.data.turnAutoMinIntervalMs === 5000);
+  const cfgTurn0 = await call(envTurn, "GET", "/api/config");
+  check("config 自動推進最小間隔可覆寫 0", cfgTurn0.data.turnAutoMinIntervalMs === 0);
+
+  // AI DM + AI 隊友：全員行動自動推進
+  mockAiOk();
+  let tr = await call(env, "POST", "/api/rooms", { name: "自動回合團", hostName: "房主", aiDm: true });
+  const tCode = tr.data.code, tHost = tr.data.token, tHostId = tr.data.playerId;
+  check("turnFlow 預設 round1/waiting/autoAdvance 開", tr.data.room.turnFlow.round === 1 && tr.data.room.turnFlow.phase === "waiting" && tr.data.room.turnFlow.autoAdvance === true && tr.data.room.turnFlow.settings.autoCompanion === true && tr.data.room.turnFlow.allActed === false);
+  check("AI DM 房等待名單含房主", tr.data.room.turnFlow.waitingNames.includes("房主"));
+  tr = await call(env, "POST", `/api/rooms/${tCode}/join`, { displayName: "阿明" });
+  const tFriend = tr.data.token, tFriendId = tr.data.playerId;
+  await call(env, "POST", `/api/rooms/${tCode}/characters`, { token: tFriend, character: { name: "阿嵐", ancestry: "精靈", className: "遊俠" } });
+  await call(env, "POST", `/api/rooms/${tCode}/settings`, { token: tHost, aiCompanion: { name: "霧子", className: "遊俠", personality: "沉穩" } });
+  tr = await call(env, "GET", `/api/rooms/${tCode}`, null, { "x-player-token": tFriend });
+  check("等待名單顯示角色名", tr.data.room.turnFlow.waitingNames.includes("阿嵐") && tr.data.room.turnFlow.waiting.find(w => w.id === tFriendId)?.displayName === "阿明", JSON.stringify(tr.data.room.turnFlow.waiting));
+  // 權限
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/settings`, { token: tFriend, autoAdvance: false });
+  check("非房主改 turn 設定 403", tr.status === 403);
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/advance`, { token: tFriend });
+  check("非房主推進回合 403", tr.status === 403);
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: "bogus", playerId: tFriendId, action: "end" });
+  check("未加入者結束回合 401", tr.status === 401);
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: tFriend, playerId: tHostId, action: "end" });
+  check("替別人結束回合 403", tr.status === 403);
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: tFriend, playerId: tFriendId, action: "end", round: 99 });
+  check("過期 round 結束回合 409", tr.status === 409 && tr.data.turnFlow.round === 1);
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: tFriend, playerId: tFriendId, action: "dance" });
+  check("未知 turn action 400", tr.status === 400);
+  // OOC 訊息不標記；結束回合標記且不重複
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/messages`, { token: tFriend, kind: "ooc", text: "場外：我去倒水" });
+  check("OOC 訊息不標記已行動", tr.data.acted === false && tr.data.turnFlow.waitingNames.includes("阿嵐"));
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: tFriend, playerId: tFriendId, action: "end" });
+  check("結束回合標記 acted/等待房主", tr.status === 200 && tr.data.acted === true && tr.data.turnFlow.actedNames.includes("阿嵐") && tr.data.turnFlow.waitingNames.join() === "房主" && tr.data.allActed === false && aiModes.length === 0, JSON.stringify(tr.data.turnFlow));
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: tFriend, playerId: tFriendId, action: "end" });
+  check("重複結束回合冪等", tr.data.alreadyActed === true && tr.data.turnFlow.actedPlayerIds.length === 1 && aiModes.length === 0);
+  // 房主行動訊息標記 -> 全員行動 -> 隊友先行動、AI DM 推進、換回合
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/messages`, { token: tHost, text: "我推開燈塔的門。" });
+  check("行動訊息標記並觸發自動推進", tr.data.acted === true && tr.data.advanced === true && tr.data.autoAdvance.reason === "advanced" && tr.data.autoAdvance.companionActed === true, JSON.stringify(tr.data.autoAdvance));
+  check("AI 隊友先於 AI DM 各呼叫一次", aiModes.join() === "companion,dm", aiModes.join());
+  check("推進後 round2/acted 清空/phase waiting", tr.data.turnFlow.round === 2 && tr.data.turnFlow.actedPlayerIds.length === 0 && tr.data.turnFlow.phase === "waiting" && tr.data.turnFlow.allActed === false);
+  check("lastAutoAdvanceAt/advanceSeq/advanceToken 更新", !!tr.data.turnFlow.lastAutoAdvanceAt && tr.data.turnFlow.advanceSeq >= 1 && tr.data.turnFlow.advanceToken.startsWith("2-"));
+  check("紀錄含隊友/DM/新回合訊息", tr.data.room.messages.some(m => m.text.includes("霧子行動")) && tr.data.room.messages.some(m => m.text.includes("AI DM 推進")) && tr.data.room.messages.at(-1).text.includes("第 2 回合開始"));
+  check("行動訊息 kind=action", tr.data.room.messages.some(m => m.kind === "action" && m.text.includes("推開燈塔")));
+  // 第二回合：skip + 重複 end 不重複觸發，房主 end 後隊友每回合只行動一次
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: tFriend, playerId: tFriendId, action: "end", advanceToken: "1-0" });
+  check("過期 advanceToken 結束回合 409 不誤標新回合", tr.status === 409 && tr.data.turnFlow.actedPlayerIds.length === 0);
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: tFriend, playerId: tFriendId, action: "skip" });
+  check("skip 標記並寫入紀錄", tr.data.acted === true && tr.data.room.messages.some(m => m.text.includes("阿嵐 跳過本回合")));
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: tFriend, playerId: tFriendId, action: "end" });
+  check("skip 後重複 end 不觸發 AI", aiModes.length === 2);
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: tHost, playerId: tHostId, action: "end" });
+  check("第二回合再次自動推進 round3", tr.data.turnFlow.round === 3 && aiModes.length === 4 && aiModes.slice(2).join() === "companion,dm");
+  // 關閉 autoAdvance：隊友仍行動、DM 不推進、停在 dm；重新開啟立即推進
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/settings`, { token: tHost, autoAdvance: false });
+  check("房主關閉 autoAdvance", tr.data.turnFlow.autoAdvance === false && tr.data.turnFlow.settings.autoAdvance === false);
+  await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: tFriend, playerId: tFriendId, action: "end" });
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: tHost, playerId: tHostId, action: "end" });
+  check("autoAdvance 關：隊友行動但 DM 不推進 phase=dm", tr.data.turnFlow.phase === "dm" && tr.data.allActed === true && tr.data.autoAdvance.reason === "auto-advance-off" && aiModes.length === 5 && aiModes.at(-1) === "companion", `${aiModes.join()} ${JSON.stringify(tr.data.autoAdvance)}`);
+  const notifyCount = tr.data.room.messages.filter(m => m.text.includes("自動推進已關閉")).length;
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: tHost, playerId: tHostId, action: "end" });
+  check("phase=dm 重複 end 不重複通知/呼叫", tr.data.room.messages.filter(m => m.text.includes("自動推進已關閉")).length === notifyCount && aiModes.length === 5);
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/settings`, { token: tHost, settings: { autoAdvance: true } });
+  check("重新開啟 autoAdvance 立即推進（隊友不重複）", tr.data.advanced === true && tr.data.turnFlow.round === 4 && aiModes.length === 6 && aiModes.at(-1) === "dm", aiModes.join());
+  // 關閉 autoCompanion：只呼叫 DM
+  await call(envTurn, "POST", `/api/rooms/${tCode}/turn/settings`, { token: tHost, autoCompanion: false });
+  await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: tFriend, playerId: tFriendId, action: "end" });
+  tr = await call(envTurn, "POST", `/api/rooms/${tCode}/turn/end`, { token: tHost, playerId: tHostId, action: "end" });
+  check("autoCompanion 關：只 AI DM 推進", tr.data.turnFlow.round === 5 && aiModes.length === 7 && aiModes.at(-1) === "dm" && tr.data.turnFlow.companionEnabled === true);
+  globalThis.fetch = realFetch;
+
+  // 真人 DM：全員行動隊友自動行動、停 dm 通知、房主推進換回合；中途加入回到 waiting
+  mockAiOk();
+  tr = await call(env, "POST", "/api/rooms", { name: "真人 DM 團", hostName: "DM", aiDm: false });
+  const hCode = tr.data.code, hHost = tr.data.token, hHostId = tr.data.playerId;
+  check("真人 DM 房等待名單不含房主", tr.data.room.turnFlow.waitingNames.length === 0);
+  const hj1 = await call(env, "POST", `/api/rooms/${hCode}/join`, { displayName: "玩家一" });
+  const hj2 = await call(env, "POST", `/api/rooms/${hCode}/join`, { displayName: "玩家二" });
+  await call(env, "POST", `/api/rooms/${hCode}/settings`, { token: hHost, aiCompanion: { name: "霧子", className: "遊俠" } });
+  tr = await call(envTurn, "POST", `/api/rooms/${hCode}/turn/end`, { token: hHost, playerId: hHostId, action: "end" });
+  check("真人 DM 本人 end 被拒並提示 advance", tr.status === 400 && /turn\/advance/.test(tr.data.error));
+  await call(envTurn, "POST", `/api/rooms/${hCode}/turn/end`, { token: hj1.data.token, playerId: hj1.data.playerId, action: "end" });
+  tr = await call(envTurn, "POST", `/api/rooms/${hCode}/turn/end`, { token: hj2.data.token, playerId: hj2.data.playerId, action: "end" });
+  check("真人 DM 全員行動：隊友自動行動+phase dm+allActed", tr.data.turnFlow.phase === "dm" && tr.data.allActed === true && tr.data.autoAdvance.reason === "waiting-dm" && aiModes.join() === "companion", `${aiModes.join()} ${JSON.stringify(tr.data.turnFlow)}`);
+  check("真人 DM 等待/已行動名單", tr.data.turnFlow.waitingNames.length === 0 && tr.data.turnFlow.actedNames.join() === "玩家一,玩家二");
+  check("全員行動通知 DM 訊息", tr.data.room.messages.some(m => m.text.includes("全員已行動") && m.text.includes("等待 DM 推進")));
+  tr = await call(envTurn, "POST", `/api/rooms/${hCode}/turn/end`, { token: hj2.data.token, playerId: hj2.data.playerId, action: "end" });
+  check("真人 DM 重複 end 隊友不重複行動", aiModes.length === 1);
+  const hj3 = await call(env, "POST", `/api/rooms/${hCode}/join`, { displayName: "玩家三" });
+  check("中途加入回到 waiting 並列入等待", hj3.data.room.turnFlow.phase === "waiting" && hj3.data.room.turnFlow.waitingNames.join() === "玩家三" && hj3.data.room.turnFlow.allActed === false);
+  tr = await call(envTurn, "POST", `/api/rooms/${hCode}/turn/end`, { token: hj3.data.token, playerId: hj3.data.playerId, action: "end" });
+  check("新人行動後回 dm 且隊友本回合不重複", tr.data.turnFlow.phase === "dm" && aiModes.length === 1);
+  tr = await call(envTurn, "POST", `/api/rooms/${hCode}/turn/advance`, { token: hHost });
+  check("房主推進換回合 round2/acted 清空", tr.data.advanced === true && tr.data.autoAdvance.reason === "dm-advance" && tr.data.turnFlow.round === 2 && tr.data.turnFlow.actedPlayerIds.length === 0 && tr.data.turnFlow.phase === "waiting" && tr.data.turnFlow.waitingNames.length === 3);
+  for (const hj of [hj1, hj2, hj3]) await call(envTurn, "POST", `/api/rooms/${hCode}/turn/end`, { token: hj.data.token, playerId: hj.data.playerId, action: "end" });
+  check("隊友下一回合再次自動行動一次", aiModes.length === 2);
+  globalThis.fetch = realFetch;
+
+  // AI 未設定：停 dm、不重試迴圈、手動推進誠實回報、force 換回合、設定後手動可推進
+  tr = await call(env, "POST", "/api/rooms", { name: "AI 未設定團", hostName: "房主", aiDm: true, autoAdvance: false });
+  check("建房可預設 autoAdvance=false", tr.data.room.turnFlow.autoAdvance === false);
+  const nCode = tr.data.code, nHost = tr.data.token, nHostId = tr.data.playerId;
+  const nj = await call(env, "POST", `/api/rooms/${nCode}/join`, { displayName: "朋友" });
+  await call(env, "POST", `/api/rooms/${nCode}/turn/settings`, { token: nHost, autoAdvance: true });
+  await call(env, "POST", `/api/rooms/${nCode}/turn/end`, { token: nj.data.token, playerId: nj.data.playerId, action: "end" });
+  tr = await call(env, "POST", `/api/rooms/${nCode}/turn/end`, { token: nHost, playerId: nHostId, action: "end" });
+  check("AI 未設定全員行動停 dm", tr.data.turnFlow.phase === "dm" && tr.data.autoAdvance.reason === "ai-not-configured" && tr.data.advanced === false);
+  const failMsgCount = tr.data.room.messages.filter(m => m.text.includes("AI 尚未設定，無法自動推進")).length;
+  tr = await call(env, "POST", `/api/rooms/${nCode}/turn/end`, { token: nHost, playerId: nHostId, action: "end" });
+  check("AI 未設定重複 end 不重試迴圈", tr.data.autoAdvance.reason === "already-attempted" && tr.data.room.messages.filter(m => m.text.includes("AI 尚未設定，無法自動推進")).length === failMsgCount);
+  tr = await call(env, "POST", `/api/rooms/${nCode}/turn/advance`, { token: nHost });
+  check("AI 未設定手動推進誠實失敗不換回合", tr.status === 200 && tr.data.advanced === false && tr.data.autoAdvance.reason === "ai-not-configured" && tr.data.turnFlow.round === 1);
+  tr = await call(env, "POST", `/api/rooms/${nCode}/turn/advance`, { token: nHost, force: true });
+  check("force 推進不呼叫 AI 換回合", tr.data.advanced === true && tr.data.autoAdvance.reason === "forced" && tr.data.turnFlow.round === 2 && tr.data.turnFlow.phase === "waiting");
+  await call(env, "POST", `/api/rooms/${nCode}/turn/end`, { token: nj.data.token, playerId: nj.data.playerId, action: "end" });
+  await call(env, "POST", `/api/rooms/${nCode}/turn/end`, { token: nHost, playerId: nHostId, action: "end" });
+  mockAiOk();
+  tr = await call(envTurn, "POST", `/api/rooms/${nCode}/turn/advance`, { token: nHost });
+  check("AI 設定後房主手動推進成功", tr.data.advanced === true && tr.data.turnFlow.round === 3 && aiModes.join() === "dm");
+  globalThis.fetch = realFetch;
+
+  // AI 失敗：停 dm、不自動重試、房主手動重試成功
+  let failCalls = 0;
+  globalThis.fetch = async () => { failCalls++; return new Response("upstream error", { status: 500 }); };
+  tr = await call(env, "POST", "/api/rooms", { name: "AI 失敗團", hostName: "房主", aiDm: true });
+  const fCode = tr.data.code, fHost = tr.data.token, fHostId = tr.data.playerId;
+  const fj = await call(env, "POST", `/api/rooms/${fCode}/join`, { displayName: "朋友" });
+  await call(envTurn, "POST", `/api/rooms/${fCode}/turn/end`, { token: fj.data.token, playerId: fj.data.playerId, action: "end" });
+  tr = await call(envTurn, "POST", `/api/rooms/${fCode}/turn/end`, { token: fHost, playerId: fHostId, action: "end" });
+  check("AI 失敗停 dm reason=ai-failed", tr.data.turnFlow.phase === "dm" && tr.data.autoAdvance.reason === "ai-failed" && failCalls === 1);
+  tr = await call(envTurn, "POST", `/api/rooms/${fCode}/turn/end`, { token: fHost, playerId: fHostId, action: "end" });
+  check("AI 失敗重複 end 不重試", failCalls === 1 && tr.data.autoAdvance.reason === "already-attempted");
+  mockAiOk();
+  tr = await call(envTurn, "POST", `/api/rooms/${fCode}/turn/advance`, { token: fHost });
+  check("AI 恢復後房主手動重試推進", tr.data.advanced === true && tr.data.turnFlow.round === 2);
+  globalThis.fetch = realFetch;
+
+  // 最小間隔 rate limit：第二回合太快被擋，房主手動略過
+  mockAiOk();
+  tr = await call(env, "POST", "/api/rooms", { name: "限流團", hostName: "房主", aiDm: true });
+  const rCode = tr.data.code, rHost = tr.data.token, rHostId = tr.data.playerId;
+  const rj = await call(env, "POST", `/api/rooms/${rCode}/join`, { displayName: "朋友" });
+  await call(env, "POST", `/api/rooms/${rCode}/settings`, { token: rHost, aiCompanion: { name: "霧子", className: "遊俠" } });
+  await call(envAi, "POST", `/api/rooms/${rCode}/turn/end`, { token: rj.data.token, playerId: rj.data.playerId, action: "end" });
+  tr = await call(envAi, "POST", `/api/rooms/${rCode}/turn/end`, { token: rHost, playerId: rHostId, action: "end" });
+  check("限流團第一回合推進", tr.data.turnFlow.round === 2 && aiModes.join() === "companion,dm");
+  await call(envAi, "POST", `/api/rooms/${rCode}/turn/end`, { token: rj.data.token, playerId: rj.data.playerId, action: "end" });
+  tr = await call(envAi, "POST", `/api/rooms/${rCode}/turn/end`, { token: rHost, playerId: rHostId, action: "end" });
+  check("5 秒內再次自動推進被 rate limit 擋下（隊友也不先行動）", tr.data.turnFlow.phase === "dm" && tr.data.autoAdvance.reason === "rate-limited" && aiModes.length === 2, JSON.stringify(tr.data.autoAdvance));
+  tr = await call(envAi, "POST", `/api/rooms/${rCode}/turn/advance`, { token: rHost });
+  check("房主手動推進略過最小間隔（隊友+DM）", tr.data.advanced === true && tr.data.turnFlow.round === 3 && aiModes.length === 4 && aiModes.slice(2).join() === "companion,dm");
+  globalThis.fetch = realFetch;
+
+  // In-flight 去重：推進中重複 end/advance 回 409，AI 只呼叫一次
+  let releaseAi, inflightCalls = 0;
+  globalThis.fetch = () => { inflightCalls++; return new Promise((resolve) => { releaseAi = () => resolve(new Response(JSON.stringify({ text: "AI DM 推進：鐘聲響起。" }), { headers: { "content-type": "application/json" } })); }); };
+  tr = await call(env, "POST", "/api/rooms", { name: "併發團", hostName: "房主", aiDm: true });
+  const iCode = tr.data.code, iHost = tr.data.token, iHostId = tr.data.playerId;
+  const ij = await call(env, "POST", `/api/rooms/${iCode}/join`, { displayName: "朋友" });
+  await call(envTurn, "POST", `/api/rooms/${iCode}/turn/end`, { token: ij.data.token, playerId: ij.data.playerId, action: "end" });
+  const pendingAdvance = call(envTurn, "POST", `/api/rooms/${iCode}/turn/end`, { token: iHost, playerId: iHostId, action: "end" });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  check("推進中 AI 已呼叫一次", inflightCalls === 1);
+  tr = await call(envTurn, "GET", `/api/rooms/${iCode}`, null, { "x-player-token": iHost });
+  check("推進中 phase=advancing/inFlight", tr.data.room.turnFlow.phase === "advancing" && tr.data.room.turnFlow.inFlight === true, JSON.stringify(tr.data.room.turnFlow));
+  tr = await call(envTurn, "POST", `/api/rooms/${iCode}/turn/end`, { token: ij.data.token, playerId: ij.data.playerId, action: "end" });
+  check("推進中重複 end 409 去重", tr.status === 409 && inflightCalls === 1);
+  tr = await call(envTurn, "POST", `/api/rooms/${iCode}/turn/advance`, { token: iHost });
+  check("推進中 advance 409 去重", tr.status === 409 && inflightCalls === 1);
+  releaseAi();
+  tr = await pendingAdvance;
+  check("推進完成 round2 且 AI 只呼叫一次", tr.data.advanced === true && tr.data.turnFlow.round === 2 && inflightCalls === 1);
+  globalThis.fetch = realFetch;
+
+  // 戰鬥：turn/end 推進先攻、NPC 自動結算跳過、wrap 換輪、權限
+  tr = await call(env, "POST", "/api/rooms", { name: "戰鬥回合團", hostName: "DM", aiDm: false });
+  const cCode = tr.data.code, cHost = tr.data.token;
+  const cj1 = await call(env, "POST", `/api/rooms/${cCode}/join`, { displayName: "玩家一" });
+  const cj2 = await call(env, "POST", `/api/rooms/${cCode}/join`, { displayName: "玩家二" });
+  await call(env, "POST", `/api/rooms/${cCode}/characters`, { token: cj1.data.token, character: { name: "阿嵐", ancestry: "精靈", className: "遊俠" } });
+  await call(env, "POST", `/api/rooms/${cCode}/characters`, { token: cj2.data.token, character: { name: "布魯", ancestry: "矮人", className: "戰士" } });
+  tr = await call(env, "POST", `/api/rooms/${cCode}/combat`, { token: cHost, action: "start", entries: [
+    { name: "阿嵐", initiative: 20, hp: 11, maxHp: 11, ac: 14 },
+    { name: "霧鰻", initiative: 15, hp: 11, maxHp: 11, ac: 12, isNpc: true },
+    { name: "布魯", initiative: 10, hp: 14, maxHp: 14, ac: 16 },
+    { name: "哥布林", initiative: 5, hp: 7, maxHp: 7, ac: 15, isNpc: true },
+  ] });
+  check("戰鬥開始 currentTurnName/等待目前玩家", tr.data.room.turnFlow.combatActive === true && tr.data.room.turnFlow.currentTurnName === "阿嵐" && tr.data.room.turnFlow.currentPlayerId === cj1.data.playerId && tr.data.room.turnFlow.waitingNames.join() === "阿嵐" && tr.data.room.turnFlow.phase === "waiting", JSON.stringify(tr.data.room.turnFlow));
+  tr = await call(env, "POST", `/api/rooms/${cCode}/turn/end`, { token: cj2.data.token, playerId: cj2.data.playerId, action: "end" });
+  check("非目前先攻玩家 end 403", tr.status === 403);
+  tr = await call(env, "POST", `/api/rooms/${cCode}/messages`, { token: cj1.data.token, text: "我射霧鰻！" });
+  check("戰鬥中行動訊息標記但不推進先攻", tr.data.acted === true && tr.data.turnFlow.currentTurnName === "阿嵐");
+  tr = await call(env, "POST", `/api/rooms/${cCode}/turn/end`, { token: cj1.data.token, playerId: cj1.data.playerId, action: "end" });
+  check("turn/end 推進先攻並自動結算 NPC", tr.data.autoAdvance.reason === "combat-advanced" && tr.data.autoAdvance.resolvedNpc.join() === "霧鰻" && tr.data.turnFlow.currentTurnName === "布魯", JSON.stringify(tr.data.autoAdvance));
+  check("NPC 自動結算敘事訊息", tr.data.room.messages.some(m => m.text.includes("霧鰻") && m.text.includes("自動結算")));
+  tr = await call(env, "POST", `/api/rooms/${cCode}/turn/end`, { token: cj2.data.token, playerId: cj2.data.playerId, action: "skip" });
+  check("skip 後 NPC 結算並 wrap 第 2 輪", tr.data.autoAdvance.resolvedNpc.join() === "哥布林" && tr.data.turnFlow.round === 2 && tr.data.room.combat.round === 2 && tr.data.turnFlow.currentTurnName === "阿嵐" && tr.data.turnFlow.actedPlayerIds.length === 0, JSON.stringify(tr.data.turnFlow));
+  tr = await call(env, "POST", `/api/rooms/${cCode}/turn/advance`, { token: cHost });
+  check("房主戰鬥 advance 同樣自動結算 NPC", tr.data.turnFlow.currentTurnName === "布魯" && tr.data.autoAdvance.resolvedNpc.join() === "霧鰻");
+  tr = await call(env, "POST", `/api/rooms/${cCode}/combat`, { token: cHost, action: "end" });
+  check("戰鬥結束 currentTurnName 清空/acted 清空", tr.data.room.turnFlow.combatActive === false && tr.data.room.turnFlow.currentTurnName === null && tr.data.room.turnFlow.actedPlayerIds.length === 0 && tr.data.room.turnFlow.phase === "waiting");
+  // NPC 先攻首位：開戰即自動結算跳到玩家
+  tr = await call(env, "POST", `/api/rooms/${cCode}/combat`, { token: cHost, action: "start", entries: [
+    { name: "霧鰻", initiative: 20, hp: 11, maxHp: 11, ac: 12, isNpc: true },
+    { name: "阿嵐", initiative: 10, hp: 11, maxHp: 11, ac: 14 },
+  ] });
+  check("NPC 先攻首位開戰自動跳到玩家", tr.data.room.turnFlow.currentTurnName === "阿嵐" && tr.data.room.messages.some(m => m.text.includes("霧鰻") && m.text.includes("自動結算")));
+  await call(env, "POST", `/api/rooms/${cCode}/combat`, { token: cHost, action: "end" });
+  // 全 NPC：迴圈保護停在 dm，不無限迴圈
+  tr = await call(env, "POST", `/api/rooms/${cCode}/combat`, { token: cHost, action: "start", entries: [
+    { name: "霧鰻", initiative: 20, hp: 11, maxHp: 11, ac: 12, isNpc: true },
+    { name: "哥布林", initiative: 10, hp: 7, maxHp: 7, ac: 15, isNpc: true },
+  ] });
+  check("全 NPC 迴圈保護停 dm", tr.data.room.turnFlow.phase === "dm" && tr.data.room.turnFlow.isNpcTurn === true && tr.data.room.messages.some(m => m.text.includes("皆為怪物/NPC")), JSON.stringify(tr.data.room.turnFlow));
+  tr = await call(env, "POST", `/api/rooms/${cCode}/turn/advance`, { token: cHost });
+  check("全 NPC 房主推進仍受迴圈保護", tr.status === 200 && tr.data.autoAdvance.guard === true && tr.data.turnFlow.phase === "dm");
+  await call(env, "POST", `/api/rooms/${cCode}/combat`, { token: cHost, action: "end" });
+  // 關閉房間：turn 端點 423
+  await call(env, "POST", `/api/rooms/${cCode}/lifecycle`, { token: cHost, action: "close" });
+  for (const [sub, body, label] of [
+    ["turn/end", { token: cj1.data.token, playerId: cj1.data.playerId, action: "end" }, "turn/end"],
+    ["turn/settings", { token: cHost, autoAdvance: false }, "turn/settings"],
+    ["turn/advance", { token: cHost }, "turn/advance"],
+  ]) {
+    tr = await call(env, "POST", `/api/rooms/${cCode}/${sub}`, body);
+    check(`關閉後 ${label} 被拒 423`, tr.status === 423 && tr.data.closed === true, `${sub} status=${tr.status}`);
+  }
+  await call(env, "POST", `/api/rooms/${cCode}/lifecycle`, { token: cHost, action: "reopen" });
+  tr = await call(env, "POST", `/api/rooms/${cCode}/turn/end`, { token: cj1.data.token, playerId: cj1.data.playerId, action: "end" });
+  check("重開後 turn/end 恢復", tr.status === 200 && tr.data.acted === true);
+
+  // 直接呼叫 handleRoomOp：舊房間遷移 / 每小時上限 / 隊友額度保留 / 卡死 advancing 回收
+  {
+    let direct = await handleRoomOp(null, "create", { name: "遷移團", hostName: "房主", aiDm: true }, env);
+    const dRoom = direct.room, dHostToken = direct.data.token;
+    delete dRoom.turnFlow;
+    direct = await handleRoomOp(dRoom, "view", { token: dHostToken }, env);
+    check("舊房間無 turnFlow 自動補預設", direct.data.room.turnFlow.round === 1 && direct.data.room.turnFlow.autoAdvance === true && direct.data.room.turnFlow.phase === "waiting");
+  }
+  {
+    mockAiOk();
+    let direct = await handleRoomOp(null, "create", { name: "額度團", hostName: "房主", aiDm: true }, envTurn);
+    const dRoom = direct.room, dHostToken = direct.data.token, dHostId = direct.data.playerId;
+    direct = await handleRoomOp(dRoom, "join", { displayName: "朋友" }, envTurn);
+    const dFriendToken = direct.data.token, dFriendId = direct.data.playerId;
+    dRoom.aiCompanion = { name: "霧子", className: "遊俠", personality: "沉穩", portraitId: "ai-companion", portraitUrl: null };
+    dRoom.aiCalls = Array(29).fill(Date.now());
+    await handleRoomOp(dRoom, "turnEnd", { token: dFriendToken, playerId: dFriendId, action: "end" }, envTurn, { persist: async () => {} });
+    direct = await handleRoomOp(dRoom, "turnEnd", { token: dHostToken, playerId: dHostId, action: "end" }, envTurn, { persist: async () => {} });
+    check("AI 額度剩 1 時隊友跳過、保留給 DM 推進", direct.data.advanced === true && aiModes.join() === "dm" && direct.data.room.messages.some(m => m.text.includes("保留 AI 額度")), aiModes.join());
+    // 下一回合額度用滿（30）-> hourly-limit 停 dm
+    await handleRoomOp(dRoom, "turnEnd", { token: dFriendToken, playerId: dFriendId, action: "end" }, envTurn, { persist: async () => {} });
+    direct = await handleRoomOp(dRoom, "turnEnd", { token: dHostToken, playerId: dHostId, action: "end" }, envTurn, { persist: async () => {} });
+    check("AI 每小時上限停 dm 不呼叫", direct.data.autoAdvance.reason === "hourly-limit" && direct.data.turnFlow.phase === "dm" && aiModes.length === 1);
+    globalThis.fetch = realFetch;
+  }
+  {
+    mockAiOk();
+    let direct = await handleRoomOp(null, "create", { name: "卡死團", hostName: "房主", aiDm: true }, envTurn);
+    const dRoom = direct.room, dHostToken = direct.data.token, dHostId = direct.data.playerId;
+    direct = await handleRoomOp(dRoom, "join", { displayName: "朋友" }, envTurn);
+    dRoom.turnFlow.actedPlayerIds = [dHostId, direct.data.playerId];
+    dRoom.turnFlow.phase = "advancing";
+    dRoom.turnFlow.inFlight = true;
+    dRoom.turnFlow.advanceStartedAt = new Date(Date.now() - 180_000).toISOString();
+    direct = await handleRoomOp(dRoom, "turnEnd", { token: dHostToken, playerId: dHostId, action: "end" }, envTurn, { persist: async () => {} });
+    check("卡死 advancing 逾 2 分鐘回收並推進", direct.status === 200 && direct.data.advanced === true && direct.data.turnFlow.round === 2, JSON.stringify(direct.data.autoAdvance));
+    globalThis.fetch = realFetch;
+  }
+}
+
+// ---- UX 自動化流程前端：dock / 設定集中 / 回合 UI / 各頁流程版面 ----
+{
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const seg = (a, b) => html.slice(html.indexOf(a), html.indexOf(b));
+  const game = seg('id="tab-table"', 'id="tab-characters"');
+  const settings = seg('id="tab-settings"', "</main>");
+  // 遊戲頁三段式：狀態列→河道→dock，順序正確
+  check("遊戲頁狀態列/河道/dock 順序", game.indexOf('id="turnBar"') < game.indexOf('id="log"') && game.indexOf('id="log"') < game.indexOf('id="actionDock"'));
+  check("行動 dock 含輸入/行動送出/場外聊天/擲骰收合", game.includes('id="msgText"') && game.includes('id="sendBtn"') && game.includes("行動送出") && game.includes('id="oocToggle"') && game.includes("場外聊天") && game.includes('id="diceToggle"') && game.includes('id="dicePanel"') && game.includes('id="dockContext"'));
+  check("遊戲頁固定高度三段式 CSS", html.includes(".game-main{display:flex;flex-direction:column;height:calc(100dvh") && html.includes("#log{flex:1;max-height:none"));
+  check("桌面雙欄河道+側欄", html.includes("@media(min-width:1024px)") && html.includes("grid-template-columns:minmax(0,1.55fr)") && game.includes('id="gameSide"') && game.includes('id="sideParty"') && game.includes('id="gameMapSlot"'));
+  // 遊戲頁不得有設定控制
+  for (const bad of ['id="voiceControls"', 'id="aiHostTools"', 'id="aiState"', 'id="mapTools"', 'id="advSwitch"', 'id="copyLink"', 'id="discordSave"', 'id="toggleAiDm"', 'id="setAutoAdvance"', 'id="handoutHost"', 'id="recapHost"', 'id="exportRoom"']) {
+    check(`遊戲頁無設定控制 ${bad}`, !game.includes(bad));
+  }
+  // 設定頁集中全部
+  for (const need of ['id="settingsRoomInfo"', 'id="inviteLink"', 'id="copyLink"', 'id="discordArea"', 'id="aiState"', 'id="turnSettings"', 'id="aiHostTools"', 'id="voiceControls"', 'id="advSwitch"', 'id="mapTools"', 'id="handoutHost"', 'id="recapHost"', 'id="settingsActions"']) {
+    check(`設定頁含 ${need}`, settings.includes(need));
+  }
+  check("設定頁自動推進開關文案", html.includes("全員行動後自動推進") && html.includes("AI 隊友每回合自動行動") && html.includes('id="setAutoAdvance"') && html.includes('id="setAutoCompanion"'));
+  check("設定頁 AI DM/隊友開關", html.includes('id="toggleAiDm"') && html.includes('id="addCompanion"'));
+  check("七分頁順序", [...html.matchAll(/data-tab="(\w+)"/g)].map(m => m[1]).join() === "table,characters,combat,adventure,rules,guide,settings");
+  // 回合 UI 與 API 串接
+  check("回合 chips 等待/已行動/全員", html.includes("⏳ 等待中") && html.includes("✓ 已行動") && html.includes("全員已行動") && html.includes("自動推進中") && html.includes("turn-chip"));
+  check("我的回合高亮", html.includes("my-turn") && html.includes("輪到你了"));
+  check("turn/end 串接 playerId/round/advanceToken", html.includes('post("turn/end",{playerId:state.playerId,action,round:tf?.round,advanceToken:tf?.advanceToken})'));
+  check("turn/settings 與 turn/advance 串接", html.includes('post("turn/settings",{autoAdvance:') && html.includes('post("turn/settings",{autoCompanion:') && html.includes('post("turn/advance",{force:'));
+  check("行動訊息 kind action / 場外 kind ooc", html.includes('kind:wasOoc?"ooc":"action"'));
+  check("結束行動/跳過/推進情境按鈕", html.includes("結束行動") && html.includes("跳過本回合") && html.includes("推進回合") && html.includes("強制換回合") && html.includes('data-turn-act="end"'));
+  check("autoAdvance reason 文案對照", html.includes("TURN_REASON_TEXT") && html.includes('"waiting-dm"') && html.includes('"auto-advance-off"') && html.includes('"hourly-limit"') && html.includes("showTurnOutcome"));
+  check("手動 AI 備援收合", game.includes('id="aiManual"') && game.includes("手動請 AI（備援"));
+  // 各頁流程版面
+  check("首頁加入在開團前+sticky CTA", html.indexOf('id="joinCard"') < html.indexOf('id="scenarioGrid"') && html.includes('id="joinBtn" class="sticky-cta"') && html.includes('id="createBtn" class="sticky-cta"'));
+  const chars = seg('id="tab-characters"', 'id="tab-combat"');
+  check("角色頁範本→名字→sticky dock→隊伍", chars.indexOf('id="presetGrid"') < chars.indexOf('id="chName"') && chars.indexOf('id="chName"') < chars.indexOf('id="charDock"') && chars.indexOf('id="charDock"') < chars.indexOf('id="party"') && chars.includes('id="presetCreate"') && chars.includes('id="charActions"'));
+  const combat = seg('id="tab-combat"', 'id="tab-adventure"');
+  check("戰鬥頁地圖上/先攻條/dock/怪物抽屜", combat.indexOf('id="combatMapSlot"') < combat.indexOf('id="initiativeStrip"') && combat.indexOf('id="initiativeStrip"') < combat.indexOf('id="combatDock"') && combat.includes('id="monsterDrawer"') && combat.includes('id="combatSetupDrawer"'));
+  check("地圖節點在桌面/戰鬥間搬移", html.includes('t==="combat"?$("combatMapSlot"):$("gameMapSlot")'));
+  const adv = seg('id="tab-adventure"', 'id="tab-rules"');
+  check("劇本頁無切換控制、DM 筆記收合", !adv.includes('id="advSwitch"') && html.includes("DM 筆記（僅房主，點開看）") && html.includes("<details><summary>DM 筆記"));
+  const rules = seg('id="tab-rules"', 'id="tab-guide"');
+  check("規則搜尋+sticky 分類", rules.includes('id="rulesSearch"') && rules.includes('id="rulesChips"') && html.includes("function filterRules") && html.includes(".sticky-chips{position:sticky"));
+  check("說明 TOC sticky chips", html.includes('id="guideToc"') && html.includes('class="sticky-chips" id="guideToc"'));
+  check("說明更新自動推進流程", html.includes("全員都行動完，DM 自己繼續推進") && html.includes("場外聊天") && !html.includes("房間選單"));
+  check("輪詢保留輸入焦點", html.includes("focusSnap") && html.includes("monPrev") && html.includes("combatEntriesPrev"));
+  check("發言身分輪詢保留+頂欄不換行", html.includes("speakPrev") && html.includes(".room-slim{flex-wrap:nowrap"));
+  const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
+  check("SW v7 前後端一致", sw.includes("dicetower-shell-v7") && workerSrc.includes("dicetower-shell-v7") && !sw.includes("dicetower-shell-v6"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

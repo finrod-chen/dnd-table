@@ -5,7 +5,7 @@
 //   Secrets: AI_API_KEY, SESSION_SECRET, TTS_API_KEY
 //   Plain vars: AI_PROVIDER (openai-compatible | n8n-webhook), AI_BASE_URL, AI_MODEL,
 //     N8N_AI_WEBHOOK_URL, PUBLIC_BASE_URL, ALLOWED_ORIGINS, MAX_PLAYERS_PER_ROOM,
-//     ROOM_TTL_DAYS, AI_MAX_TOKENS, AI_TEMPERATURE,
+//     ROOM_TTL_DAYS, AI_MAX_TOKENS, AI_TEMPERATURE, TURN_AUTO_MIN_INTERVAL_MS（自動推進最小間隔，預設 5000）,
 //     TTS_PROVIDER (browser | fish-audio | openai-compatible), TTS_BASE_URL,
 //     TTS_MODEL, TTS_VOICE_ID, TTS_FORMAT
 //   Binding: ROOMS (Durable Object)
@@ -17,6 +17,7 @@
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const MAX_AI_PER_HOUR = 30;
+const TURN_AUTO_MIN_INTERVAL_MS = 5000; // 自動推進最小間隔（env TURN_AUTO_MIN_INTERVAL_MS 可覆寫，0=不限）
 const MAX_TTS_PER_HOUR = 60;
 const MAX_TTS_TEXT = 1000;
 
@@ -319,7 +320,7 @@ export const MANIFEST = {
   ],
 };
 export const SERVICE_WORKER = `
-const CACHE = "dicetower-shell-v6";
+const CACHE = "dicetower-shell-v7";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/icon-maskable.svg", "/offline.html"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -552,6 +553,12 @@ function ensureRoomShape(room) {
   if (!Array.isArray(room.aiCalls)) room.aiCalls = [];
   if (room.status !== "closed") room.status = "open";
   if (room.closedAt === undefined) room.closedAt = null;
+  room.turnFlow = normalizeTurnFlow(room.turnFlow);
+  // 卡死的 advancing（Worker 中斷）逾 2 分鐘回收，避免永久鎖死
+  if (room.turnFlow.inFlight && room.turnFlow.advanceStartedAt && Date.now() - Date.parse(room.turnFlow.advanceStartedAt) > 120_000) {
+    room.turnFlow.inFlight = false;
+    if (room.turnFlow.phase === "advancing") room.turnFlow.phase = turnAllActed(room) ? "dm" : "waiting";
+  }
   return room;
 }
 function sanitizeCharacterDepth(c, existing) {
@@ -609,6 +616,7 @@ function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, _forceCode })
     storyMemory: { summary: "", threads: "", npcNotes: "" },
     customMonsters: [],
     encounters: [],
+    turnFlow: defaultTurnFlow(),
   };
 }
 
@@ -634,6 +642,7 @@ function publicView(room, viewerId) {
     messages: room.messages.slice(-200),
     rolls: room.rolls.slice(-100),
     combat: room.combat,
+    turnFlow: turnFlowView(room),
     tokens: visibleTokens,
     discordUrl: room.discordUrl || null,
     map: { ...room.map, revealed: [...(room.map.revealed || [])] },
@@ -730,6 +739,346 @@ export function aiConfigured(env) {
   return !!(env.AI_API_KEY && env.AI_BASE_URL && env.AI_MODEL);
 }
 
+// ---- AI 回合共用（手動 /ai 與自動推進共用 context、限流與訊息寫入）----
+function buildAiContext(room, mode) {
+  const party = room.characters.map((c) => `${c.name}（${c.ancestry} ${c.className} Lv${c.level}，HP ${c.hp}/${c.maxHp}）`).join("、") || "（尚無角色）";
+  const memory = room.storyMemory || { summary: "", threads: "", npcNotes: "" };
+  const lastRecap = (room.recaps || []).at(-1);
+  const memoryText = [memory.summary && `劇情記憶：${memory.summary}`, memory.threads && `未解線索：${memory.threads}`, memory.npcNotes && `NPC 筆記：${memory.npcNotes}`, lastRecap && `上回提要：${lastRecap.text}`].filter(Boolean).join("\n");
+  return mode === "dm"
+    ? `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事與裁定。劇本《${room.adventure.title}》：${room.adventure.playerHandout}\n幕次與 DM 筆記：\n${room.adventure.acts.map((a) => `${a.name}\n玩家面：${a.player}\nDM筆記：${a.dm}`).join("\n")}\nNPC：${(room.adventure.npcs||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n地點：${(room.adventure.locations||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n遭遇：${(room.adventure.encounters||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n鉤子：${(room.adventure.hooks||[]).map((n)=>`${n.player}（DM：${n.dm||""}）`).join("；")}\n隊伍：${party}\n${memoryText}\n規則：需要檢定時明確說出檢定種類與 DC，請玩家用站內擲骰，不要自己編造擲骰結果；不要替玩家決定行動。`
+    : `你是桌上角色扮演遊戲的 AI 隊友「${room.aiCompanion.name}」（${room.aiCompanion.className}，個性：${room.aiCompanion.personality}），用繁體中文以角色身分說話與行動。隊伍：${party}。${memoryText} 不要替其他玩家或 DM 做決定；需要檢定時說出你想做的檢定。`;
+}
+function aiCallsRemaining(room) {
+  const hourAgo = Date.now() - 3600_000;
+  room.aiCalls = (room.aiCalls || []).filter((t) => t > hourAgo);
+  return MAX_AI_PER_HOUR - room.aiCalls.length;
+}
+// 成功才計入每小時上限並寫入紀錄；失敗回 {ok:false,status,error} 不寫訊息。
+async function aiTurn(room, env, mode, promptText) {
+  if (!aiConfigured(env)) {
+    return { ok: false, status: 501, reason: "ai-not-configured", error: "AI 尚未設定：站長需在 Worker 設定 AI_PROVIDER 與 AI_API_KEY（或 N8N_AI_WEBHOOK_URL）後才能使用。", aiConfigured: false };
+  }
+  if (aiCallsRemaining(room) <= 0) {
+    return { ok: false, status: 429, reason: "hourly-limit", error: "本房間 AI 呼叫已達每小時上限，請稍後再試" };
+  }
+  const recent = room.messages.slice(-20).map((m) => `${m.author}：${m.text}`).join("\n");
+  const prompt = `最近的冒險紀錄：\n${recent}\n\n玩家請求：${clampStr(promptText || "請推進劇情", 500)}`;
+  let text;
+  try {
+    text = await callAI(env, { mode, prompt, context: buildAiContext(room, mode) });
+  } catch (e) {
+    return { ok: false, status: 502, reason: "ai-failed", error: `AI 呼叫失敗：${e.message}` };
+  }
+  if (!text) return { ok: false, status: 502, reason: "ai-failed", error: "AI 呼叫失敗：沒有回傳內容" };
+  room.aiCalls.push(Date.now());
+  const author = mode === "dm" ? "❦ AI DM" : `☾ ${room.aiCompanion.name}`;
+  room.messages.push({ id: uid(), at: now(), author, kind: "ai", text, portraitId: mode === "dm" ? "ai-dm" : (room.aiCompanion.portraitId || "ai-companion"), portraitUrl: mode === "dm" ? null : (room.aiCompanion.portraitUrl || null) });
+  return { ok: true, text };
+}
+
+// ---- 自動回合流程（turnFlow 狀態機）----
+// phase: waiting（等玩家行動）| advancing（AI 隊友/DM 自動推進中）| dm（全員行動完，等 DM）
+// 等待名單：AI DM 房含房主（房主也是玩家）；真人 DM 房只算非房主玩家。
+function defaultTurnFlow() {
+  return {
+    round: 1, phase: "waiting", actedPlayerIds: [],
+    autoAdvance: true, settings: { autoAdvance: true, autoCompanion: true },
+    lastAutoAdvanceAt: null, advanceSeq: 0, advanceToken: "1-0",
+    inFlight: false, advanceStartedAt: null,
+    companionRound: 0, notifiedRound: 0, attemptedRound: 0,
+    currentTurnName: null, lastReason: null,
+  };
+}
+function normalizeTurnFlow(tf) {
+  const d = defaultTurnFlow();
+  if (!tf || typeof tf !== "object") return d;
+  const settings = {
+    autoAdvance: tf.settings?.autoAdvance !== undefined ? !!tf.settings.autoAdvance : (tf.autoAdvance !== undefined ? !!tf.autoAdvance : true),
+    autoCompanion: tf.settings?.autoCompanion !== undefined ? !!tf.settings.autoCompanion : true,
+  };
+  return {
+    ...d, ...tf,
+    round: clampInt(tf.round, 1, 99999, 1),
+    phase: ["waiting", "advancing", "dm"].includes(tf.phase) ? tf.phase : "waiting",
+    actedPlayerIds: Array.isArray(tf.actedPlayerIds) ? [...new Set(tf.actedPlayerIds.map(String))] : [],
+    autoAdvance: settings.autoAdvance,
+    settings,
+    lastAutoAdvanceAt: tf.lastAutoAdvanceAt || null,
+    advanceSeq: clampInt(tf.advanceSeq, 0, 999999999, 0),
+    advanceToken: tf.advanceToken ? String(tf.advanceToken) : `${clampInt(tf.round, 1, 99999, 1)}-${clampInt(tf.advanceSeq, 0, 999999999, 0)}`,
+    inFlight: !!tf.inFlight,
+    advanceStartedAt: tf.advanceStartedAt || null,
+    companionRound: clampInt(tf.companionRound, 0, 99999, 0),
+    notifiedRound: clampInt(tf.notifiedRound, 0, 99999, 0),
+    attemptedRound: clampInt(tf.attemptedRound, 0, 99999, 0),
+    currentTurnName: tf.currentTurnName || null,
+    lastReason: tf.lastReason || null,
+  };
+}
+function turnWaitingPlayers(room) {
+  const players = room.players || [];
+  return room.aiDm ? [...players] : players.filter((p) => !p.isHost);
+}
+function playerTurnLabel(room, p) {
+  const ch = room.characters.find((c) => c.ownerId === p.id);
+  return { id: p.id, name: ch ? ch.name : p.displayName, displayName: p.displayName, characterName: ch ? ch.name : null, isHost: !!p.isHost };
+}
+function turnAllActed(room) {
+  const waiting = turnWaitingPlayers(room);
+  return waiting.length > 0 && waiting.every((p) => room.turnFlow.actedPlayerIds.includes(p.id));
+}
+function combatCurrentEntry(room) {
+  if (!room.combat?.active || !room.combat.entries?.length) return null;
+  return room.combat.entries[room.combat.turnIndex] || null;
+}
+function combatEntryOwner(room, entry) {
+  if (!entry?.characterId) return null;
+  const ch = room.characters.find((c) => c.id === entry.characterId);
+  return ch ? room.players.find((p) => p.id === ch.ownerId) || null : null;
+}
+function turnFlowView(room) {
+  const tf = room.turnFlow;
+  const combatActive = !!room.combat?.active;
+  const cur = combatCurrentEntry(room);
+  const curOwner = combatActive ? combatEntryOwner(room, cur) : null;
+  const waitingPlayers = turnWaitingPlayers(room);
+  const actedSet = new Set(tf.actedPlayerIds);
+  // 戰鬥中等待名單 = 目前先攻的真人玩家（NPC 回合則空，phase=dm 等房主處理）
+  const waiting = combatActive
+    ? (cur && !cur.isNpc && curOwner ? [playerTurnLabel(room, curOwner)] : [])
+    : waitingPlayers.filter((p) => !actedSet.has(p.id)).map((p) => playerTurnLabel(room, p));
+  const acted = waitingPlayers.filter((p) => actedSet.has(p.id)).map((p) => playerTurnLabel(room, p));
+  const phase = combatActive && tf.phase !== "advancing"
+    ? (cur?.isNpc ? "dm" : "waiting")
+    : tf.phase;
+  return {
+    round: combatActive && room.combat.round ? room.combat.round : tf.round,
+    phase,
+    actedPlayerIds: [...tf.actedPlayerIds],
+    autoAdvance: tf.settings.autoAdvance,
+    settings: { ...tf.settings },
+    lastAutoAdvanceAt: tf.lastAutoAdvanceAt,
+    advanceSeq: tf.advanceSeq,
+    advanceToken: tf.advanceToken,
+    inFlight: tf.inFlight,
+    waiting, acted,
+    waitingNames: waiting.map((x) => x.name),
+    actedNames: acted.map((x) => x.name),
+    allActed: combatActive ? false : turnAllActed(room),
+    aiDm: !!room.aiDm,
+    companionEnabled: !!room.aiCompanion,
+    companionActedThisRound: tf.companionRound === tf.round,
+    combatActive,
+    currentTurnName: combatActive ? (cur?.name || null) : null,
+    currentEntryId: combatActive ? (cur?.id || null) : null,
+    currentPlayerId: curOwner?.id || null,
+    isNpcTurn: combatActive ? !!cur?.isNpc : false,
+    lastReason: tf.lastReason,
+  };
+}
+function systemMsg(room, text) {
+  room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text });
+}
+function turnMinIntervalMs(env) {
+  return clampInt(env.TURN_AUTO_MIN_INTERVAL_MS, 0, 60000, TURN_AUTO_MIN_INTERVAL_MS);
+}
+function companionPending(room) {
+  const tf = room.turnFlow;
+  return !!room.aiCompanion && tf.settings.autoCompanion && tf.companionRound !== tf.round;
+}
+function resetTurnRound(room, reason) {
+  const tf = room.turnFlow;
+  tf.round += 1;
+  tf.actedPlayerIds = [];
+  tf.phase = "waiting";
+  tf.attemptedRound = 0;
+  tf.notifiedRound = 0;
+  tf.lastReason = reason;
+  tf.advanceToken = `${tf.round}-${tf.advanceSeq}`;
+  const names = turnWaitingPlayers(room).map((p) => playerTurnLabel(room, p).name);
+  systemMsg(room, `↻ 第 ${tf.round} 回合開始${names.length ? `，等待 ${names.join("、")} 行動` : ""}。`);
+}
+function notifyDmTurn(room, text) {
+  const tf = room.turnFlow;
+  tf.phase = "dm";
+  if (tf.notifiedRound !== tf.round) {
+    tf.notifiedRound = tf.round;
+    systemMsg(room, text);
+  }
+}
+// AI 隊友每回合自動行動一次；失敗也標記本回合已嘗試，不重試迴圈。
+async function maybeCompanionTurn(room, env) {
+  const tf = room.turnFlow;
+  if (!companionPending(room)) return { acted: false, skipped: true };
+  if (!aiConfigured(env)) {
+    tf.companionRound = tf.round;
+    if (!room.aiDm) systemMsg(room, `☾ AI 隊友「${room.aiCompanion.name}」本回合無法自動行動：AI 尚未設定。`);
+    return { acted: false, reason: "ai-not-configured" };
+  }
+  // AI DM 還要推進時保留 1 次額度給 DM，避免隊友吃掉最後一次
+  if (room.aiDm && aiCallsRemaining(room) <= 1) {
+    tf.companionRound = tf.round;
+    systemMsg(room, `☾ AI 隊友「${room.aiCompanion.name}」本回合跳過自動行動（保留 AI 額度給 DM 推進）。`);
+    return { acted: false, reason: "hourly-limit" };
+  }
+  const res = await aiTurn(room, env, "companion", "所有真人玩家已行動完畢，輪到你行動一次：以角色身分做一個具體行動或發言，不要替其他玩家或 DM 做決定；需要檢定時說出你想做的檢定。");
+  tf.companionRound = tf.round;
+  if (!res.ok) {
+    systemMsg(room, `☾ AI 隊友「${room.aiCompanion.name}」自動行動失敗（${res.error}），本回合不再重試。`);
+    return { acted: false, reason: res.reason };
+  }
+  return { acted: true };
+}
+// 自動/手動推進主流程。manual=房主按推進（略過全員行動、autoAdvance 與最小間隔）；
+// force=房主強制換回合（不呼叫 AI）；retry=房主重新開啟自動推進（略過本回合失敗標記與最小間隔）。
+// 回傳 outcome {triggered, advanced, reason, companionActed}，reason 見前端文件。
+async function runTurnAdvance(room, env, hooks, { manual = false, force = false, retry = false } = {}) {
+  const tf = room.turnFlow;
+  if (room.combat?.active) return { triggered: false, advanced: false, reason: "combat" };
+  // 卡死的 advancing（Worker 中斷）逾 2 分鐘自動回收，避免永久鎖死
+  if (tf.inFlight && tf.advanceStartedAt && Date.now() - Date.parse(tf.advanceStartedAt) > 120_000) {
+    tf.inFlight = false;
+    if (tf.phase === "advancing") tf.phase = turnAllActed(room) ? "dm" : "waiting";
+  }
+  if (tf.inFlight || tf.phase === "advancing") return { triggered: false, advanced: false, reason: "in-flight" };
+  const allActed = turnAllActed(room);
+  if (!manual && !allActed) {
+    if (tf.phase === "dm") tf.phase = "waiting";
+    return { triggered: false, advanced: false, reason: "waiting" };
+  }
+  if (force) {
+    tf.companionRound = tf.round;
+    resetTurnRound(room, "forced");
+    return { triggered: true, advanced: true, reason: "forced", companionActed: false };
+  }
+  if (!manual && !tf.settings.autoAdvance) {
+    // 自動推進關閉：隊友仍可自動行動，之後停在 dm 等房主
+    let companionActed = false;
+    if (companionPending(room) && aiConfigured(env)) {
+      claimTurnAdvance(room);
+      await hooks?.persist?.(room);
+      try { companionActed = (await maybeCompanionTurn(room, env)).acted; }
+      finally { tf.inFlight = false; }
+    } else if (companionPending(room)) {
+      companionActed = (await maybeCompanionTurn(room, env)).acted;
+    }
+    tf.lastReason = "auto-advance-off";
+    notifyDmTurn(room, `✦ 全員已行動（第 ${tf.round} 回合）。自動推進已關閉，等待 DM 推進。`);
+    return { triggered: companionActed, advanced: false, reason: "auto-advance-off", companionActed };
+  }
+  if (!manual && !retry && room.aiDm && tf.attemptedRound === tf.round) {
+    return { triggered: false, advanced: false, reason: "already-attempted" };
+  }
+  if (!room.aiDm && !manual && !companionPending(room)) {
+    tf.lastReason = "waiting-dm";
+    notifyDmTurn(room, `✦ 全員已行動（第 ${tf.round} 回合），等待 DM 推進。`);
+    return { triggered: false, advanced: false, reason: "waiting-dm", companionActed: false };
+  }
+  claimTurnAdvance(room);
+  await hooks?.persist?.(room);
+  let companionActed = false;
+  try {
+    const failAdvance = (reason, text) => {
+      tf.phase = "dm";
+      tf.attemptedRound = tf.round;
+      tf.lastReason = reason;
+      systemMsg(room, text);
+      return { triggered: true, advanced: false, reason, companionActed };
+    };
+    // AI DM 預檢先於隊友行動，避免限流/未設定時隊友先行動、DM 卻停住的半套推進
+    if (room.aiDm) {
+      if (!aiConfigured(env)) {
+        return failAdvance("ai-not-configured", "✦ 全員已行動，但 AI 尚未設定，無法自動推進。請房主手動推進（或設定 AI 後再按推進）。");
+      }
+      if (aiCallsRemaining(room) <= 0) {
+        return failAdvance("hourly-limit", "✦ 全員已行動，但本房間 AI 已達每小時上限，無法自動推進。請房主手動推進或稍後再試。");
+      }
+      const minMs = turnMinIntervalMs(env);
+      if (!manual && !retry && minMs > 0 && tf.lastAutoAdvanceAt && Date.now() - Date.parse(tf.lastAutoAdvanceAt) < minMs) {
+        return failAdvance("rate-limited", `✦ 全員已行動，但自動推進太頻繁（最小間隔 ${Math.round(minMs / 1000)} 秒）。請房主手動推進或稍後再試。`);
+      }
+    }
+    companionActed = (await maybeCompanionTurn(room, env)).acted;
+    if (!room.aiDm) {
+      // 真人 DM：手動推進才換回合；自動觸發只讓隊友行動後停在 dm
+      if (manual) {
+        resetTurnRound(room, "dm-advance");
+        return { triggered: true, advanced: true, reason: "dm-advance", companionActed };
+      }
+      tf.lastReason = "waiting-dm";
+      notifyDmTurn(room, `✦ 全員已行動（第 ${tf.round} 回合），等待 DM 推進。`);
+      return { triggered: companionActed, advanced: false, reason: "waiting-dm", companionActed };
+    }
+    const names = turnWaitingPlayers(room).map((p) => playerTurnLabel(room, p).name).join("、");
+    const res = await aiTurn(room, env, "dm", `所有玩家（${names}）已行動完畢（第 ${tf.round} 回合）。請裁定他們行動的結果、敘事推進到下一回合，需要檢定時明確說出檢定種類與 DC，不要替玩家決定行動；最後提示玩家接下來可以做什麼。`);
+    if (!res.ok) {
+      return failAdvance(res.reason || "ai-failed", `✦ 全員已行動，但 AI DM 自動推進失敗（${res.error}）。本回合不再自動重試，請房主手動推進。`);
+    }
+    tf.lastAutoAdvanceAt = now();
+    resetTurnRound(room, "advanced");
+    return { triggered: true, advanced: true, reason: "advanced", companionActed };
+  } finally {
+    tf.inFlight = false;
+    if (tf.phase === "advancing") tf.phase = turnAllActed(room) ? "dm" : "waiting";
+  }
+}
+function claimTurnAdvance(room) {
+  const tf = room.turnFlow;
+  tf.advanceSeq += 1;
+  tf.advanceToken = `${tf.round}-${tf.advanceSeq}`;
+  tf.phase = "advancing";
+  tf.inFlight = true;
+  tf.advanceStartedAt = now();
+}
+// ---- 戰鬥先攻自動流程 ----
+function syncCombatTurn(room) {
+  const tf = room.turnFlow;
+  const cur = combatCurrentEntry(room);
+  if (room.combat?.active) {
+    if (room.combat.round) tf.round = room.combat.round;
+    tf.currentTurnName = cur?.name || null;
+    if (tf.phase !== "advancing") tf.phase = cur?.isNpc ? "dm" : "waiting";
+  } else {
+    tf.currentTurnName = null;
+    if (tf.phase !== "advancing") tf.phase = "waiting";
+  }
+}
+function moveCombatNext(room) {
+  const c = room.combat;
+  c.turnIndex += 1;
+  if (c.turnIndex >= c.entries.length) {
+    c.turnIndex = 0;
+    c.round += 1;
+    room.turnFlow.actedPlayerIds = [];
+  }
+  syncCombatTurn(room);
+  return combatCurrentEntry(room);
+}
+// 目前先攻若是怪物/NPC：逐一自動結算（系統敘事）並跳過，直到真人玩家或迴圈保護上限。
+function resolveNpcChain(room) {
+  const resolved = [];
+  let guard = false;
+  let cur = combatCurrentEntry(room);
+  while (cur?.isNpc) {
+    if (resolved.length >= room.combat.entries.length) { guard = true; break; }
+    resolved.push(cur.name);
+    systemMsg(room, cur.hp <= 0
+      ? `† ${cur.name}（怪物/NPC）已倒下，自動跳過其回合。`
+      : `† ${cur.name}（怪物/NPC）回合自動結算：依 DM/AI 敘事其行動（HP ${cur.hp}/${cur.maxHp}、AC ${cur.ac}${cur.conditions ? `、狀態 ${cur.conditions}` : ""}），已自動跳至下一位。`);
+    cur = moveCombatNext(room);
+  }
+  syncCombatTurn(room);
+  if (guard) {
+    room.turnFlow.phase = "dm";
+    room.turnFlow.lastReason = "combat-npc-guard";
+    systemMsg(room, `⚔ 本輪先攻皆為怪物/NPC，已自動結算 ${resolved.length} 位，等待 DM 裁定後再推進。`);
+  } else if (cur) {
+    systemMsg(room, `⚔ 第 ${room.combat.round} 輪，輪到 ${cur.name}。`);
+  }
+  return { resolved, guard, current: cur };
+}
+
 // ---- AI 語音（TTS）：browser 為前端 speechSynthesis；伺服器 TTS 選配 ----
 // TTS_PROVIDER=browser（預設）：不需金鑰，前端直接用瀏覽器語音。
 // TTS_PROVIDER=fish-audio：POST https://api.fish.audio/v1/tts，Bearer TTS_API_KEY，
@@ -800,10 +1149,12 @@ async function callTTS(env, text) {
 }
 
 // ---- 房間操作（純邏輯，DO 與本地 in-memory 共用）----
-export async function handleRoomOp(room, op, body, env) {
-  // room 為 null 表示房間不存在（create 除外）
+export async function handleRoomOp(room, op, body, env, hooks) {
+  // room 為 null 表示房間不存在（create 除外）；hooks.persist 供自動推進 claim 時先落盤（DO 去重）
   if (op === "create") {
     const r = newRoom(body);
+    if (body.autoAdvance !== undefined) r.turnFlow.settings.autoAdvance = r.turnFlow.autoAdvance = !!body.autoAdvance;
+    if (body.autoCompanion !== undefined) r.turnFlow.settings.autoCompanion = !!body.autoCompanion;
     const ttlDays = clampInt(env.ROOM_TTL_DAYS, 1, 365, 30);
     r.expiresAt = new Date(Date.now() + ttlDays * 86400_000).toISOString();
     const rawToken = uid();
@@ -829,6 +1180,12 @@ export async function handleRoomOp(room, op, body, env) {
     const rawToken = uid();
     const player = { id: uid(), displayName: clampStr(body.displayName || "冒險者", 30), isHost: false, joinedAt: now(), tokenHash: await tokenHash(env, rawToken) };
     room.players.push(player);
+    // 中途加入者成為本回合等待名單；原本停在 dm 的回合回到 waiting 並允許再次自動推進
+    if (room.turnFlow.phase === "dm" && !room.combat?.active && !turnAllActed(room)) {
+      room.turnFlow.phase = "waiting";
+      room.turnFlow.attemptedRound = 0;
+      room.turnFlow.notifiedRound = 0;
+    }
     room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `${player.displayName} 加入了房間。` });
     room.updatedAt = now();
     return { room, status: 200, data: { code: room.code, playerId: player.id, token: rawToken, room: publicView(room, player.id) } };
@@ -840,7 +1197,7 @@ export async function handleRoomOp(room, op, body, env) {
     if (!player) {
       return { room, status: 200, data: { code: room.code, name: room.name, hasPassword: !!room.passwordHash, joined: false, playerCount: room.players.length, status: room.status, closed: room.status === "closed", closedAt: room.closedAt || null } };
     }
-    return { room, status: 200, data: { joined: true, room: publicView(room, player.id) } };
+    return { room, noPersist: true, status: 200, data: { joined: true, room: publicView(room, player.id) } };
   }
   if (!player) return { room, status: 401, data: { error: "尚未加入房間或身分已失效，請重新加入" } };
   if (op === "lifecycle") {
@@ -933,9 +1290,23 @@ export async function handleRoomOp(room, op, body, env) {
       const text = clampStr(body.text, 1000).trim();
       if (!text) return { room, status: 400, data: { error: "訊息不能是空的" } };
       const ch = room.characters.find((x) => x.id === body.characterId && x.ownerId === player.id);
-      room.messages.push({ id: uid(), at: now(), author: ch ? ch.name : player.displayName, kind: "chat", text, characterId: ch?.id || null, portraitId: ch?.portraitId || null, portraitUrl: ch?.portraitUrl || null });
+      // 行動訊息預設標記本回合已行動；kind:"ooc"/"chat" 或 marksActed:false 為場外聊天不標記。
+      // kind:"action"、action:true、endTurn:true 明確標記。戰鬥中訊息只標記、不推進先攻。
+      const marksActed = !(body.kind === "ooc" || body.kind === "chat" || body.marksActed === false);
+      const tf = room.turnFlow;
+      const inWaitingSet = turnWaitingPlayers(room).some((p) => p.id === player.id);
+      const canMark = marksActed && inWaitingSet && tf.phase !== "advancing" && !tf.inFlight;
+      room.messages.push({ id: uid(), at: now(), author: ch ? ch.name : player.displayName, kind: canMark ? "action" : "chat", text, characterId: ch?.id || null, portraitId: ch?.portraitId || null, portraitUrl: ch?.portraitUrl || null });
+      let acted = false;
+      let outcome = null;
+      if (canMark) {
+        if (!tf.actedPlayerIds.includes(player.id)) tf.actedPlayerIds.push(player.id);
+        acted = true;
+        if (!room.combat?.active) outcome = await runTurnAdvance(room, env, hooks);
+      }
       touch();
-      return { room, status: 200, data: { room: publicView(room, player.id) } };
+      const view = publicView(room, player.id);
+      return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, acted, allActed: view.turnFlow.allActed, advanced: !!outcome?.advanced, autoAdvance: outcome } };
     }
     case "roll": {
       const r = rollDice(body);
@@ -966,12 +1337,18 @@ export async function handleRoomOp(room, op, body, env) {
           };
         }).sort((a, b) => b.initiative - a.initiative);
         room.combat = { active: true, round: 1, turnIndex: 0, entries };
+        room.turnFlow.actedPlayerIds = [];
+        room.turnFlow.attemptedRound = 0;
+        room.turnFlow.notifiedRound = 0;
+        syncCombatTurn(room);
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `⚔ 戰鬥開始！先攻順序：${entries.map((e) => e.name).join(" → ")}` });
+        // 先攻首位若是怪物/NPC，自動結算並跳到真人玩家
+        if (combatCurrentEntry(room)?.isNpc) resolveNpcChain(room);
+        else if (combatCurrentEntry(room)) systemMsg(room, `⚔ 第 1 輪，輪到 ${combatCurrentEntry(room).name}。`);
       } else if (action === "next") {
+        // DM 手動單步推進（不自動結算 NPC，保留 DM 裁量；自動流程走 turn/end 或 turn/advance）
         if (!room.combat.active || !room.combat.entries.length) return { room, status: 400, data: { error: "尚未開始戰鬥" } };
-        room.combat.turnIndex += 1;
-        if (room.combat.turnIndex >= room.combat.entries.length) { room.combat.turnIndex = 0; room.combat.round += 1; }
-        const cur = room.combat.entries[room.combat.turnIndex];
+        const cur = moveCombatNext(room);
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `第 ${room.combat.round} 輪，輪到 ${cur.name}。` });
       } else if (action === "update") {
         const e = room.combat.entries.find((x) => x.id === body.entryId);
@@ -979,7 +1356,12 @@ export async function handleRoomOp(room, op, body, env) {
         if (body.hp !== undefined) e.hp = clampInt(body.hp, 0, 999, e.hp);
         if (body.conditions !== undefined) e.conditions = clampStr(body.conditions, 120);
       } else if (action === "end") {
+        if (room.combat.round) room.turnFlow.round = room.combat.round;
         room.combat = { active: false, round: 0, turnIndex: 0, entries: [] };
+        room.turnFlow.actedPlayerIds = [];
+        room.turnFlow.attemptedRound = 0;
+        room.turnFlow.notifiedRound = 0;
+        syncCombatTurn(room);
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "戰鬥結束。" });
       } else {
         return { room, status: 400, data: { error: "未知的戰鬥操作" } };
@@ -1029,39 +1411,29 @@ export async function handleRoomOp(room, op, body, env) {
           room.aiCompanion = { name: clampStr(body.aiCompanion.name || "霧子", 30), className: clampStr(body.aiCompanion.className || "遊俠", 30), personality: clampStr(body.aiCompanion.personality || "沉穩、好奇心強", 200), portraitId: body.aiCompanion.portraitId ? portrait.portraitId : (portrait.portraitId === "elf-ranger" ? "ai-companion" : portrait.portraitId), portraitUrl: portrait.portraitUrl };
         } else room.aiCompanion = null;
       }
+      if (body.autoAdvance !== undefined) room.turnFlow.settings.autoAdvance = room.turnFlow.autoAdvance = !!body.autoAdvance;
+      if (body.autoCompanion !== undefined) room.turnFlow.settings.autoCompanion = !!body.autoCompanion;
+      // 開啟 AI DM / 自動推進且全員已行動時，立即嘗試推進（房主明確操作，略過失敗標記）
+      let outcome = null;
+      if (!room.combat?.active && (body.aiDm === true || body.autoAdvance === true) && turnAllActed(room)) {
+        outcome = await runTurnAdvance(room, env, hooks, { retry: true });
+      } else if (room.turnFlow.phase === "dm" && !room.combat?.active && !turnAllActed(room)) {
+        room.turnFlow.phase = "waiting";
+      }
       touch();
-      return { room, status: 200, data: { room: publicView(room, player.id) } };
+      const view = publicView(room, player.id);
+      return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, advanced: !!outcome?.advanced, autoAdvance: outcome } };
     }
     case "ai": {
       const mode = body.mode === "dm" ? "dm" : "companion";
-      if (mode === "dm" && !room.aiDm) return { room, status: 400, data: { error: "AI DM 模式尚未開啟（房主可在桌面開啟）" } };
-      if (mode === "companion" && !room.aiCompanion) return { room, status: 400, data: { error: "尚未加入 AI 隊友（房主可在桌面加入）" } };
-      if (!aiConfigured(env)) {
-        return { room, status: 501, data: { error: "AI 尚未設定：站長需在 Worker 設定 AI_PROVIDER 與 AI_API_KEY（或 N8N_AI_WEBHOOK_URL）後才能使用。", aiConfigured: false } };
+      if (mode === "dm" && !room.aiDm) return { room, status: 400, data: { error: "AI DM 模式尚未開啟（房主可在「設定」分頁開啟）" } };
+      if (mode === "companion" && !room.aiCompanion) return { room, status: 400, data: { error: "尚未加入 AI 隊友（房主可在「設定」分頁加入）" } };
+      const res = await aiTurn(room, env, mode, clampStr(body.prompt || "請推進劇情", 500));
+      if (!res.ok) {
+        return { room, status: res.status, data: { error: res.error, ...(res.aiConfigured === false ? { aiConfigured: false } : {}) } };
       }
-      const hourAgo = Date.now() - 3600_000;
-      room.aiCalls = room.aiCalls.filter((t) => t > hourAgo);
-      if (room.aiCalls.length >= MAX_AI_PER_HOUR) return { room, status: 429, data: { error: "本房間 AI 呼叫已達每小時上限，請稍後再試" } };
-      const recent = room.messages.slice(-20).map((m) => `${m.author}：${m.text}`).join("\n");
-      const party = room.characters.map((c) => `${c.name}（${c.ancestry} ${c.className} Lv${c.level}，HP ${c.hp}/${c.maxHp}）`).join("、") || "（尚無角色）";
-      const memory = room.storyMemory || { summary: "", threads: "", npcNotes: "" };
-      const lastRecap = (room.recaps || []).at(-1);
-      const memoryText = [memory.summary && `劇情記憶：${memory.summary}`, memory.threads && `未解線索：${memory.threads}`, memory.npcNotes && `NPC 筆記：${memory.npcNotes}`, lastRecap && `上回提要：${lastRecap.text}`].filter(Boolean).join("\n");
-      const context = mode === "dm"
-        ? `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事與裁定。劇本《${room.adventure.title}》：${room.adventure.playerHandout}\n幕次與 DM 筆記：\n${room.adventure.acts.map((a) => `${a.name}\n玩家面：${a.player}\nDM筆記：${a.dm}`).join("\n")}\nNPC：${(room.adventure.npcs||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n地點：${(room.adventure.locations||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n遭遇：${(room.adventure.encounters||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n鉤子：${(room.adventure.hooks||[]).map((n)=>`${n.player}（DM：${n.dm||""}）`).join("；")}\n隊伍：${party}\n${memoryText}\n規則：需要檢定時明確說出檢定種類與 DC，請玩家用站內擲骰，不要自己編造擲骰結果；不要替玩家決定行動。`
-        : `你是桌上角色扮演遊戲的 AI 隊友「${room.aiCompanion.name}」（${room.aiCompanion.className}，個性：${room.aiCompanion.personality}），用繁體中文以角色身分說話與行動。隊伍：${party}。${memoryText} 不要替其他玩家或 DM 做決定；需要檢定時說出你想做的檢定。`;
-      const prompt = `最近的冒險紀錄：\n${recent}\n\n玩家請求：${clampStr(body.prompt || "請推進劇情", 500)}`;
-      let text;
-      try {
-        text = await callAI(env, { mode, prompt, context });
-      } catch (e) {
-        return { room, status: 502, data: { error: `AI 呼叫失敗：${e.message}` } };
-      }
-      room.aiCalls.push(Date.now());
-      const author = mode === "dm" ? "❦ AI DM" : `☾ ${room.aiCompanion.name}`;
-      room.messages.push({ id: uid(), at: now(), author, kind: "ai", text, portraitId: mode === "dm" ? "ai-dm" : (room.aiCompanion.portraitId || "ai-companion"), portraitUrl: mode === "dm" ? null : (room.aiCompanion.portraitUrl || null) });
       touch();
-      return { room, status: 200, data: { text, room: publicView(room, player.id) } };
+      return { room, status: 200, data: { text: res.text, room: publicView(room, player.id) } };
     }
 
     case "map": {
@@ -1262,8 +1634,89 @@ export async function handleRoomOp(room, op, body, env) {
       } else if (body.action === "deleteCustomMonster") {
         room.customMonsters = room.customMonsters.filter((x) => x.id !== body.monsterId);
       } else return { room, status: 400, data: { error: "未知的 encounter 操作" } };
+      if (room.combat?.active) syncCombatTurn(room);
       touch();
       return { room, status: 200, data: { room: publicView(room, player.id) } };
+    }
+    case "turnEnd": {
+      if (body.playerId && body.playerId !== player.id) return { room, status: 403, data: { error: "只能結束自己的回合（playerId 與身分不符）" } };
+      const action = body.action === undefined ? "end" : body.action;
+      if (!["end", "skip"].includes(action)) return { room, status: 400, data: { error: "action 必須是 end 或 skip" } };
+      const tf = room.turnFlow;
+      if ((body.round !== undefined && Number(body.round) !== tf.round) || (body.advanceToken !== undefined && String(body.advanceToken) !== tf.advanceToken)) {
+        const view = publicView(room, player.id);
+        return { room, noPersist: true, status: 409, data: { error: "回合已推進，請重新整理後再行動", turnFlow: view.turnFlow, room: view } };
+      }
+      if (tf.inFlight || tf.phase === "advancing") {
+        const view = publicView(room, player.id);
+        return { room, noPersist: true, status: 409, data: { error: "正在自動推進中，請稍候", turnFlow: view.turnFlow, room: view } };
+      }
+      if (room.combat?.active) {
+        const cur = combatCurrentEntry(room);
+        if (!cur) return { room, status: 400, data: { error: "戰鬥中沒有先攻單位" } };
+        const owner = combatEntryOwner(room, cur);
+        if (!isHost && owner?.id !== player.id) {
+          return { room, status: 403, data: { error: `現在是 ${cur.name} 的回合，只有該玩家或 DM 能結束` } };
+        }
+        if (owner && !tf.actedPlayerIds.includes(owner.id)) tf.actedPlayerIds.push(owner.id);
+        if (action === "skip") systemMsg(room, `⏭ ${cur.name} 跳過本回合。`);
+        moveCombatNext(room);
+        const chain = resolveNpcChain(room);
+        touch();
+        const view = publicView(room, player.id);
+        return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, acted: true, allActed: false, advanced: true, autoAdvance: { triggered: true, advanced: true, reason: "combat-advanced", resolvedNpc: chain.resolved, guard: chain.guard } } };
+      }
+      if (!turnWaitingPlayers(room).some((p) => p.id === player.id)) {
+        return { room, status: 400, data: { error: isHost && !room.aiDm ? "真人 DM 不在等待名單；請用推進回合（turn/advance）換回合" : "你不在本回合等待名單" } };
+      }
+      const already = tf.actedPlayerIds.includes(player.id);
+      if (!already) {
+        tf.actedPlayerIds.push(player.id);
+        if (action === "skip") systemMsg(room, `⏭ ${playerTurnLabel(room, player).name} 跳過本回合。`);
+      }
+      const outcome = await runTurnAdvance(room, env, hooks);
+      touch();
+      const view = publicView(room, player.id);
+      return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, acted: true, alreadyActed: already, allActed: view.turnFlow.allActed, advanced: !!outcome.advanced, autoAdvance: outcome } };
+    }
+    case "turnSettings": {
+      if (!isHost) return { room, status: 403, data: { error: "只有房主能改自動推進設定" } };
+      const src = body.settings && typeof body.settings === "object" ? { ...body.settings, ...body } : body;
+      const tf = room.turnFlow;
+      const turnedOn = (src.autoAdvance === true && !tf.settings.autoAdvance) || (src.autoCompanion === true && !tf.settings.autoCompanion);
+      if (src.autoAdvance !== undefined) tf.settings.autoAdvance = tf.autoAdvance = !!src.autoAdvance;
+      if (src.autoCompanion !== undefined) tf.settings.autoCompanion = !!src.autoCompanion;
+      let outcome = null;
+      if (turnedOn && !room.combat?.active && turnAllActed(room)) {
+        outcome = await runTurnAdvance(room, env, hooks, { retry: true });
+      }
+      touch();
+      const view = publicView(room, player.id);
+      return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, advanced: !!outcome?.advanced, autoAdvance: outcome } };
+    }
+    case "turnAdvance": {
+      if (!isHost) return { room, status: 403, data: { error: "只有房主（DM）能推進回合" } };
+      if (body.playerId && body.playerId !== player.id) return { room, status: 403, data: { error: "playerId 與身分不符" } };
+      const tf = room.turnFlow;
+      if (tf.inFlight || tf.phase === "advancing") {
+        const view = publicView(room, player.id);
+        return { room, noPersist: true, status: 409, data: { error: "正在自動推進中，請稍候", turnFlow: view.turnFlow, room: view } };
+      }
+      if (room.combat?.active) {
+        const cur = combatCurrentEntry(room);
+        if (!cur) return { room, status: 400, data: { error: "戰鬥中沒有先攻單位" } };
+        const owner = combatEntryOwner(room, cur);
+        if (owner && !tf.actedPlayerIds.includes(owner.id)) tf.actedPlayerIds.push(owner.id);
+        moveCombatNext(room);
+        const chain = resolveNpcChain(room);
+        touch();
+        const view = publicView(room, player.id);
+        return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, acted: true, allActed: false, advanced: true, autoAdvance: { triggered: true, advanced: true, reason: "combat-advanced", resolvedNpc: chain.resolved, guard: chain.guard } } };
+      }
+      const outcome = await runTurnAdvance(room, env, hooks, { manual: true, force: body.force === true });
+      touch();
+      const view = publicView(room, player.id);
+      return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, allActed: view.turnFlow.allActed, advanced: !!outcome.advanced, autoAdvance: outcome } };
     }
     default:
       return { room, status: 400, data: { error: "未知操作" } };
@@ -1277,9 +1730,11 @@ export class RoomDO {
     const { op, body } = await request.json();
     let room = (await this.state.storage.get("room")) || null;
     if (op === "create" && room) return json({ error: "代碼碰撞，請重試" }, 409);
-    const result = await handleRoomOp(room, op, body || {}, this.env);
+    const result = await handleRoomOp(room, op, body || {}, this.env, {
+      persist: async (r) => { await this.state.storage.put("room", r); },
+    });
     if (result.deleted) await this.state.storage.deleteAll();
-    else if (result.room) await this.state.storage.put("room", result.room);
+    else if (result.room && !result.noPersist) await this.state.storage.put("room", result.room);
     return json(result.data, result.status);
   }
 }
@@ -1289,9 +1744,9 @@ const memoryRooms = new Map();
 async function memoryOp(code, op, body, env) {
   const room = code ? memoryRooms.get(code) || null : null;
   if (op === "create" && code && memoryRooms.has(code)) return json({ error: "代碼碰撞，請重試" }, 409);
-  const result = await handleRoomOp(room, op, body || {}, env);
+  const result = await handleRoomOp(room, op, body || {}, env, { persist: async () => {} });
   if (result.deleted) memoryRooms.delete(code);
-  else if (result.room) memoryRooms.set(result.room.code, result.room);
+  else if (result.room && !result.noPersist) memoryRooms.set(result.room.code, result.room);
   return json(result.data, result.status);
 }
 
@@ -1336,7 +1791,7 @@ async function route(request, env, url, path) {
     if (path === "/icon-192.png" || path === "/apple-touch-icon.png") return new Response(await iconPng(192), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
     if (path === "/icon-512.png") return new Response(await iconPng(512), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
     if (path === "/api/health") return json({ ok: true, aiConfigured: aiConfigured(env), ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), storage: env.ROOMS ? "durable-object" : "memory-dev-only" });
-    if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: aiProvider(env), ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), publicBaseUrl: env.PUBLIC_BASE_URL || null, scenarios: scenarioCatalog(), portraitIds: PORTRAIT_IDS, builtinMaps: BUILTIN_MAPS, spells: SPELLS, monsters: MONSTERS, characterPresets: CLASS_PRESETS });
+    if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: aiProvider(env), ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), publicBaseUrl: env.PUBLIC_BASE_URL || null, turnAutoMinIntervalMs: turnMinIntervalMs(env), scenarios: scenarioCatalog(), portraitIds: PORTRAIT_IDS, builtinMaps: BUILTIN_MAPS, spells: SPELLS, monsters: MONSTERS, characterPresets: CLASS_PRESETS });
 
     if (path === "/api/tts" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
@@ -1373,18 +1828,20 @@ async function route(request, env, url, path) {
       return json({ error: "建立房間失敗，請重試" }, 500);
     }
 
-    const m = path.match(/^\/api\/rooms\/([A-Z0-9]{6})(?:\/(join|characters|messages|roll|combat|tokens|settings|ai|map|handouts|recap|character-actions|encounters|lifecycle))?$/);
+    const m = path.match(/^\/api\/rooms\/([A-Z0-9]{6})(?:\/(join|characters|messages|roll|combat|tokens|settings|ai|map|handouts|recap|character-actions|encounters|lifecycle)|\/turn\/(end|settings|advance))?$/);
     if (m) {
       const code = m[1];
       const sub = m[2];
-      if (!sub && request.method === "GET") {
+      const turnSub = m[3];
+      if (!sub && !turnSub && request.method === "GET") {
         const token = request.headers.get("x-player-token") || url.searchParams.get("token") || "";
         return dispatch(env, code, "view", { token });
       }
-      if (request.method === "POST") {
+      if (request.method === "POST" && (sub || turnSub)) {
         const body = await request.json().catch(() => ({}));
         const opMap = { join: "join", characters: "character", messages: "message", roll: "roll", combat: "combat", tokens: "token", settings: "settings", ai: "ai", map: "map", handouts: "handout", recap: "recap", "character-actions": "characterAction", encounters: "encounter", lifecycle: "lifecycle" };
-        return dispatch(env, code, opMap[sub], body);
+        const turnOpMap = { end: "turnEnd", settings: "turnSettings", advance: "turnAdvance" };
+        return dispatch(env, code, turnSub ? turnOpMap[turnSub] : opMap[sub], body);
       }
     }
 
