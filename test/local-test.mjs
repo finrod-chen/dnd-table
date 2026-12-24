@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v5", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v5"));
+check("service worker served v6", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v6"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -624,6 +624,29 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("MartLLM 設定 aiConfigured", cfg2.data.aiConfigured === true && cfg2.data.aiProvider === "openai-compatible");
   const readme = fs.readFileSync(new URL("../README.md", import.meta.url), "utf8");
   check("README MartLLM 範例與 keep_vars 警告", readme.includes("https://api.martllm.com/v1") && readme.includes("deepseek/deepseek-v4-flash") && readme.includes("keep_vars"));
+}
+
+// ---- 冒險紀錄捲動保留 + Markdown 粗體 ----
+{
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  check("紀錄近底門檻 120px", html.includes("const LOG_NEAR_BOTTOM_PX=120") && html.includes("function logNearBottom"));
+  check("輪詢重繪保留捲動位置", html.includes("const prevLogTop=logEl.scrollTop") && html.includes("logEl.scrollTop=prevLogTop") && html.includes("const wasNearBottom=!state.logRenderedOnce||logNearBottom(logEl)"));
+  check("無無條件跳到底", !html.includes('$("log").scrollTop=$("log").scrollHeight'));
+  check("新訊息 pill 按鈕", html.includes('id="logNewBtn"') && html.includes("↓ 有新訊息") && html.includes("hasNewMessages") && html.includes('$("logNewBtn").onclick=()=>scrollLogToBottom(true)'));
+  check("自己送出/AI/擲骰強制到底", html.includes('sub==="messages"||sub==="ai"||sub==="roll"') && html.includes("state.forceLogBottom=true") && html.includes("if(state.forceLogBottom||wasNearBottom)"));
+  check("捲回底部隱藏 pill", html.includes('$("log").addEventListener("scroll"'));
+  check("紀錄容器不平滑捲動/不錨定跳動", html.includes("scroll-behavior:auto;overflow-anchor:none;overscroll-behavior:contain"));
+  // mdBold 行為：抽出 esc+mdBold 實際執行
+  const escSrc = html.match(/function esc\(s\)\{[^\n]+\}/)[0];
+  const mdSrc = html.match(/function mdBold\(s\)\{[^\n]+\}/)[0];
+  const mdBold = new Function(escSrc + ";" + mdSrc + ";return mdBold")();
+  check("mdBold 轉粗體", mdBold("你看見 **沉鐘** 與 **燈塔**") === "你看見 <strong>沉鐘</strong> 與 <strong>燈塔</strong>", mdBold("你看見 **沉鐘**"));
+  check("mdBold 先 escape 防注入", mdBold('<script>alert(1)</script> **x**') === "&lt;script&gt;alert(1)&lt;/script&gt; <strong>x</strong>", mdBold('<script>alert(1)</script> **x**'));
+  check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
+  check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
+  const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  check("SW 快取 v6", sw.includes("dicetower-shell-v6"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

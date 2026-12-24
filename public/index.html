@@ -108,8 +108,13 @@ box-shadow:inset 0 1px 0 #fff8e6}
 .muted{color:var(--muted);font-size:13.5px}
 .err{color:var(--red2);font-weight:700;min-height:22px;text-align:center}
 /* adventure log = chronicle */
+.log-wrap{position:relative}
 #log{max-height:48vh;overflow:auto;display:flex;flex-direction:column;gap:0;padding-right:4px;
-scrollbar-color:var(--gold2) transparent}
+scrollbar-color:var(--gold2) transparent;scroll-behavior:auto;overflow-anchor:none;overscroll-behavior:contain}
+#logNewBtn{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:5;
+padding:6px 16px;font-size:13px;border-radius:999px;white-space:nowrap;
+box-shadow:0 4px 14px rgba(60,25,8,.45)}
+#logNewBtn.hidden{display:none}
 .msg{padding:9px 12px;white-space:pre-wrap;word-break:break-word;border-bottom:1px solid rgba(168,137,74,.45)}
 .msg:nth-child(odd){background:rgba(255,250,238,.5)}
 .msg .who{font-family:var(--display);font-weight:700;letter-spacing:.06em;color:var(--red);font-size:13.5px}
@@ -352,7 +357,7 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
   <section id="tab-table" class="hidden">
     <div class="card">
       <h2><span class="chap">Chronicle</span>冒險紀錄</h2>
-      <div id="log"></div>
+      <div class="log-wrap"><div id="log"></div><button type="button" id="logNewBtn" class="hidden">↓ 有新訊息</button></div>
       <label>以角色身分發言（可選）</label><select id="speakAs"><option value="">用顯示名稱</option></select>
       <label>訊息／行動宣告</label><textarea id="msgText" maxlength="1000" placeholder="例如：我蹲下來檢查碼頭的濕腳印。"></textarea>
       <button id="sendBtn">送出</button>
@@ -651,7 +656,7 @@ details.advanced summary{cursor:pointer;font-family:var(--display);font-weight:7
 
 <script>
 const $=id=>document.getElementById(id);
-const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,roomMenuOpen:false,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false};
+const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,roomMenuOpen:false,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false};
 const ABIL=[["str","力量"],["dex","敏捷"],["con","體質"],["int","智力"],["wis","感知"],["cha","魅力"]];
 $("abilityRow").innerHTML=ABIL.map(([k,n])=>`<div><label>${n}</label><input id="ab-${k}" type="number" value="10" min="1" max="30"></div>`).join("");
 $("spellSlotRow").innerHTML=[1,2,3,4,5].map(lv=>`<div><label>${lv} 環法術位上限</label><input id="slot-${lv}" type="number" value="0" min="0" max="20"></div>`).join("");
@@ -977,7 +982,7 @@ function exitToEntry(message){
   ["table","characters","combat","adventure","rules","guide"].forEach(x=>$("tab-"+x).classList.add("hidden"));
   $("entry").classList.remove("hidden");
   document.querySelectorAll("main button, main input, main textarea, main select").forEach(el=>{el.disabled=false});
-  document.body.classList.remove("in-room");state.roomMenuOpen=false;state.presetInitializedFor=null;$("roomBar").textContent="貼連結給朋友就能加入，不需要帳號。";applyTheme(state.scenarioId);
+  document.body.classList.remove("in-room");state.roomMenuOpen=false;state.presetInitializedFor=null;state.logRenderedOnce=false;state.lastLogMsgId=null;state.forceLogBottom=false;$("logNewBtn")?.classList.add("hidden");$("roomBar").textContent="貼連結給朋友就能加入，不需要帳號。";applyTheme(state.scenarioId);
   if(message)err(message);
 }
 async function refresh(){
@@ -999,7 +1004,7 @@ $("joinBtn").onclick=async()=>{err("");
   try{const d=await api("/api/rooms/"+code+"/join",{method:"POST",body:{displayName:$("joinName").value,password:$("joinPassword").value}});
   enterRoom(d)}catch(e){err(e.message)}};
 
-async function post(sub,body){err("");try{const d=await api(`/api/rooms/${state.code}/${sub}`,{method:"POST",body:{token:state.token,...body}});if(d.room){state.room=d.room;render()}return d}catch(e){err(e.message);throw e}}
+async function post(sub,body){err("");if(sub==="messages"||sub==="ai"||sub==="roll")state.forceLogBottom=true;try{const d=await api(`/api/rooms/${state.code}/${sub}`,{method:"POST",body:{token:state.token,...body}});if(d.room){state.room=d.room;render()}return d}catch(e){state.forceLogBottom=false;err(e.message);throw e}}
 $("sendBtn").onclick=async()=>{const t=$("msgText").value.trim();if(!t)return;await post("messages",{text:t,characterId:$("speakAs").value||undefined}).catch(()=>{});$("msgText").value=""};
 $("diceBtns").addEventListener("click",e=>{const s=e.target.dataset.sides;if(!s)return;
   post("roll",{sides:+s,count:1,modifier:+$("rollMod").value||0,advantage:$("rollAdv").value||undefined,label:$("rollLabel").value,characterId:$("speakAs").value||undefined}).catch(()=>{})});
@@ -1080,6 +1085,18 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&state.roomMenuOpen)
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)switchTab(b.dataset.tab)});
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+// AI 訊息 Markdown 粗體：先 escape HTML 再轉 **粗體**，避免注入
+function mdBold(s){return esc(s).replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")}
+// 冒險紀錄捲動：輪詢重繪保留位置；只有原本接近底部（120px 內）或自己剛送出/觸發 AI 才自動到底
+const LOG_NEAR_BOTTOM_PX=120;
+function logNearBottom(el){return el.scrollHeight-el.scrollTop-el.clientHeight<=LOG_NEAR_BOTTOM_PX}
+function scrollLogToBottom(smooth){
+  const el=$("log");if(!el)return;
+  el.scrollTo({top:el.scrollHeight,behavior:smooth?"smooth":"auto"});
+  $("logNewBtn")?.classList.add("hidden");
+}
+$("log").addEventListener("scroll",()=>{if(logNearBottom($("log")))$("logNewBtn")?.classList.add("hidden")},{passive:true});
+$("logNewBtn").onclick=()=>scrollLogToBottom(true);
 
 function slotPips(c){if(!c.spellSlots)return"";return Object.entries(c.spellSlots).filter(([,v])=>v.max>0).map(([lv,v])=>`<span class="chip">${lv}環 ${Array.from({length:v.max},(_,i)=>`<span class="slot-pip ${i<v.used?"used":""}"></span>`).join("")} ${v.max-v.used}/${v.max}</span>`).join("")}
 function renderTop5(r){
@@ -1246,13 +1263,28 @@ function render(){
   if(r.isHost&&$("discordUrl"))$("discordUrl").oninput=e=>{state.discordDraft=e.target.value};
   if(r.isHost&&$("discordSave"))$("discordSave").onclick=()=>post("settings",{discordUrl:$("discordUrl").value.trim()||null}).then(()=>{state.discordDraft=null}).catch(()=>{});
   if(discordFocused&&$("discordUrl")){$("discordUrl").focus();try{$("discordUrl").setSelectionRange(discordSel[0],discordSel[1])}catch(_){}}
-  // 紀錄
-  $("log").innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)} ${state.speakingId===m.id?"speaking":""}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span>${m.kind==="ai"?`<button type="button" class="small ghost speak-btn" data-speak="${esc(m.id)}" aria-label="朗讀這則 AI 訊息">${state.speakingId===m.id?"■ 停止":"♪ 朗讀"}</button>`:""} ${esc(m.text)}</div></div>`).join("");
-  $("log").querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>{
+  // 紀錄（保留捲動位置：往上看歷史時輪詢重繪不拉到底，新訊息改顯示 pill）
+  const logEl=$("log");
+  const prevLogTop=logEl.scrollTop;
+  const wasNearBottom=!state.logRenderedOnce||logNearBottom(logEl);
+  const prevLastMsgId=state.lastLogMsgId;
+  const newLastMsgId=r.messages.length?r.messages[r.messages.length-1].id:null;
+  const hasNewMessages=!!(prevLastMsgId&&newLastMsgId&&newLastMsgId!==prevLastMsgId);
+  logEl.innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)} ${state.speakingId===m.id?"speaking":""}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span>${m.kind==="ai"?`<button type="button" class="small ghost speak-btn" data-speak="${esc(m.id)}" aria-label="朗讀這則 AI 訊息">${state.speakingId===m.id?"■ 停止":"♪ 朗讀"}</button>`:""} ${mdBold(m.text)}</div></div>`).join("");
+  logEl.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>{
     const m=r.messages.find(x=>x.id===b.dataset.speak);
     if(m)speakMessage(m);
   });
-  $("log").scrollTop=$("log").scrollHeight;
+  if(state.forceLogBottom||wasNearBottom){
+    logEl.scrollTop=logEl.scrollHeight;
+    $("logNewBtn")?.classList.add("hidden");
+  }else{
+    logEl.scrollTop=prevLogTop;
+    if(hasNewMessages)$("logNewBtn")?.classList.remove("hidden");
+  }
+  state.forceLogBottom=false;
+  state.lastLogMsgId=newLastMsgId;
+  state.logRenderedOnce=true;
   maybeAutoSpeak(r.messages);
   const mine=r.characters.filter(c=>c.ownerId===state.playerId);
   if(mine[0]){state.myCharacterId=mine[0].id;
