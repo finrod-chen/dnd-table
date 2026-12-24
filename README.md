@@ -1,12 +1,18 @@
-# DND 線上跑團（公網版）
+# 骰塔編年史 Chronicle of the Dice Tower（公網版）
+
+站名取「骰塔」呼應 d20 與塔樓意象、「編年史」呼應冒險紀錄與規則書敘事；英文副標 Chronicle of the Dice Tower。未使用官方商標作為站名，僅以「D&D 風格線上跑團」作描述。Worker 部署名稱仍為 `dnd-table`（wrangler.toml 的 `name`），改名會變成新的 Worker 與網址，故保留不動。
 
 貼連結給朋友就能加入的線上桌上角色扮演站：開房間 → 複製邀請連結（`?room=代碼`）→ 朋友輸入顯示名稱（與房間密碼，若有）直接進團，不需要任何帳號。
 
-功能：建角（SRD 5.1 相容）、共享冒險紀錄／聊天、擲骰 d4–d100（優勢／劣勢／修正值，公開紀錄）、先攻／回合／HP／狀態追蹤、10×8 戰棋棋子、DM 工具、原創短團《霧汐港與沉鐘》三幕（DM 筆記僅房主可見）、AI 隊友與 AI DM 模式。同步方式為每 3 秒輪詢。
+功能：建角（SRD 5.1 相容）、共享冒險紀錄／聊天、擲骰 d4–d100（優勢／劣勢／修正值，公開紀錄）、先攻／回合／HP／狀態追蹤、10×8 戰棋棋子、DM 工具、AI 隊友與 AI DM 模式。同步方式為每 3 秒輪詢。
+
+劇本（開團時選擇，DM 可在劇本頁切換，DM 筆記僅房主可見）：《霧汐港與沉鐘》（海岸懸疑，1–3 級）、《沉日王陵與九道影門》（沙漠古墓，3–5 級）、《空湖莊園的第十三位客人》（哥德社交推理，2–4 級）、《雲鯨背上的午夜拍賣會》（天空劫案，4–6 級）。每本皆三幕，含玩家手冊、NPC、地點、遭遇與劇情鉤子。
+
+角色形象：18 張內建原創 SVG 形象（依種族特徵與職業徽記繪製，無外部圖片）可於建角時選擇，未選依職業自動配圖；也可貼自訂 https 圖片網址（後端驗證協定與格式）。形象顯示於角色卡、戰棋、冒險紀錄與先攻表；AI 隊友與 AI DM 亦有專屬形象。
 
 架構：單一 Cloudflare Worker（`src/worker.js`）+ Workers Static Assets（`public/index.html`，同源）+ Durable Object `ROOMS`（每房一個 DO，SQLite-backed storage 存房間狀態）。不需要 D1、不需要 KV。
 
-設計：經典奇幻規則書版式——羊皮紙頁面、酒紅＋金箔、襯線標題與首字下沉、stat block 角色卡（錐形紅線）、雙欄規則速查、規則書式表格、墨線戰棋地圖；圖案皆為原創 CSS/SVG（d20、交叉劍），未使用官方標誌、美術或非 SRD 文字。
+設計：經典奇幻規則書版式——羊皮紙頁面（噪點、污漬暈染、老化邊緣）、酒紅＋金箔、襯線標題與首字下沉（illuminated initial）、章節裝飾線與 ❦ 角飾、火漆印章徽章、stat block 角色卡（錐形紅線）、雙欄規則速查、規則書式表格、墨線戰棋地圖；圖案皆為原創 CSS/SVG（d20、交叉劍、角色形象），未使用官方標誌、美術或非 SRD 文字。
 
 ## 環境變數清單（在 Worker 後端新增）
 
@@ -34,7 +40,7 @@ AI 未設定時，站內 AI 按鈕會誠實顯示「AI 尚未設定」，其他�
 ## 本地開發與測試
 
 ```bash
-node test/local-test.mjs   # 雙人模擬：開團/加入/建角/擲骰/戰鬥/棋子/AI 兩種 provider mock
+node test/local-test.mjs   # 雙人模擬：開團/加入/建角/擲骰/戰鬥/棋子/AI mock/四劇本隱私/形象驗證
 npm install                # 安裝 wrangler（devDependency）
 npx wrangler dev           # 本地跑 Worker + 前端 + DO
 ```
@@ -65,4 +71,4 @@ Bundle 小（worker 24 KB + 前端 22 KB，gzip 後各約 9 KB），在 connecto
 
 ## 授權說明
 
-規則速查依 System Reference Document 5.1（SRD 5.1）撰寫，SRD 5.1 以 Creative Commons Attribution 4.0 International（CC-BY 4.0）授權釋出。劇本《霧汐港與沉鐘》與霧鰻等生物為原創內容，未使用非 SRD 的版權文字、怪物或設定。
+規則速查依 System Reference Document 5.1（SRD 5.1）撰寫，SRD 5.1 以 Creative Commons Attribution 4.0 International（CC-BY 4.0）授權釋出。本站四個劇本、霧鰻等生物與角色形象皆為原創內容，未使用非 SRD 的版權文字、怪物或設定。

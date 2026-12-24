@@ -64,7 +64,7 @@ r = await call(env, "POST", `/api/rooms/${code}/combat`, { token: hostToken, act
 check("下一回合", r.data.room.combat.turnIndex === 1);
 
 // 棋子：新增 + 移動 + 他人不能移
-r = await call(env, "POST", `/api/rooms/${code}/tokens`, { token: friendToken, action: "add", tokenData: { label: "嵐", x: 1, y: 1, color: "#7fb069" } });
+r = await call(env, "POST", `/api/rooms/${code}/tokens`, { token: friendToken, action: "add", tokenData: { label: "嵐", x: 1, y: 1, color: "#7fb069", characterId: charId } });
 const tokId = r.data.room.tokens[0].id;
 r = await call(env, "POST", `/api/rooms/${code}/tokens`, { token: friendToken, action: "move", tokenData: { id: tokId, x: 3, y: 2 } });
 check("移動自己棋子", r.data.room.tokens[0].x === 3 && r.data.room.tokens[0].y === 2);
@@ -107,6 +107,63 @@ check("朋友同步看到訊息/擲骰/AI 紀錄", r.data.room.messages.length >
 // 不存在的房間
 r = await call(env, "GET", "/api/rooms/ZZZZZZ");
 check("不存在房間 404", r.status === 404);
+
+
+// ---- 劇本目錄與 DM 筆記隱私（四個劇本）----
+r = await call(env, "GET", "/api/config");
+check("config 提供 4 個劇本與形象清單", r.data.scenarios.length === 4 && r.data.portraitIds.length >= 18, JSON.stringify(r.data.scenarios?.map(x=>x.id)));
+check("config 劇本不含 DM 筆記", !JSON.stringify(r.data.scenarios).includes("DM-ONLY"));
+const scenarioSecrets = {
+  "mistbell-harbor": "DM-ONLY-MISTBELL",
+  "sunken-sun-tomb": "DM-ONLY-SUNKEN-SUN",
+  "hollowmere-manor": "DM-ONLY-HOLLOWMERE",
+  "skywhale-heist": "DM-ONLY-SKYWHALE",
+};
+for (const [scenarioId, secret] of Object.entries(scenarioSecrets)) {
+  let cr = await call(env, "POST", "/api/rooms", { name: "劇本測試", hostName: "DM", scenarioId });
+  check(`開團選劇本 ${scenarioId}`, cr.status === 201 && cr.data.room.adventure.id === scenarioId && cr.data.room.adventure.acts.length === 3 && cr.data.room.adventure.npcs.length >= 3);
+  check(`房主看得到 ${scenarioId} DM 筆記`, JSON.stringify(cr.data.room.adventure).includes(secret));
+  let jr = await call(env, "POST", `/api/rooms/${cr.data.code}/join`, { displayName: "玩家" });
+  check(`玩家看不到 ${scenarioId} DM 筆記`, jr.status === 200 && !JSON.stringify(jr.data.room.adventure).includes(secret) && !JSON.stringify(jr.data.room.adventure).includes('"dm"'));
+  check(`玩家看得到 ${scenarioId} 手冊/NPC/地點`, !!jr.data.room.adventure.playerHandout && jr.data.room.adventure.npcs[0].player && jr.data.room.adventure.locations[0].player);
+}
+// 未知劇本 fallback 到預設
+r = await call(env, "POST", "/api/rooms", { name: "未知劇本", hostName: "DM", scenarioId: "nope" });
+check("未知劇本 fallback 霧汐港", r.data.room.adventure.id === "mistbell-harbor");
+// DM 切換劇本 / 玩家不可切換
+r = await call(env, "POST", `/api/rooms/${code}/settings`, { token: friendToken, scenarioId: "skywhale-heist" });
+check("玩家切換劇本被拒 403", r.status === 403);
+r = await call(env, "POST", `/api/rooms/${code}/settings`, { token: hostToken, scenarioId: "skywhale-heist" });
+check("DM 切換劇本成功", r.status === 200 && r.data.room.adventure.id === "skywhale-heist" && r.data.room.messages.at(-1).text.includes("雲鯨"));
+r = await call(env, "POST", `/api/rooms/${code}/settings`, { token: hostToken, scenarioId: "bogus" });
+check("切換未知劇本 400", r.status === 400);
+r = await call(env, "POST", `/api/rooms/${code}/settings`, { token: hostToken, scenarioId: "mistbell-harbor" });
+check("切回原劇本", r.data.room.adventure.id === "mistbell-harbor");
+
+// ---- 角色形象 ----
+check("建角未選形象自動配圖（遊俠）", !!charId); // 阿嵐於上方建立
+r = await call(env, "GET", `/api/rooms/${code}`, null, { "x-player-token": friendToken });
+check("阿嵐預設形象 elf-ranger", r.data.room.characters.find(c=>c.id===charId)?.portraitId === "elf-ranger", JSON.stringify(r.data.room.characters));
+check("訊息帶角色形象", r.data.room.messages.some(m=>m.portraitId==="elf-ranger"));
+check("擲骰帶角色形象", r.data.room.rolls.some(x=>x.portraitId==="elf-ranger"));
+check("棋子繼承角色形象", r.data.room.tokens[0]?.portraitId === "elf-ranger", JSON.stringify(r.data.room.tokens));
+check("戰鬥單位繼承形象", r.data.room.combat.entries.find(e=>e.name==="阿嵐")?.portraitId === "elf-ranger");
+check("AI 隊友有形象", !!r.data.room.aiCompanion.portraitId);
+// 選內建形象
+r = await call(env, "POST", `/api/rooms/${code}/characters`, { token: friendToken, character: { id: charId, name: "阿嵐", ancestry: "精靈", className: "遊俠", portraitId: "elf-druid" } });
+check("選擇內建形象", r.status === 200 && r.data.character.portraitId === "elf-druid");
+// 未知形象拒絕
+r = await call(env, "POST", `/api/rooms/${code}/characters`, { token: friendToken, character: { id: charId, name: "阿嵐", portraitId: "official-art" } });
+check("未知內建形象 400", r.status === 400);
+// 自訂 URL：合法 https / 非法協定與格式
+r = await call(env, "POST", `/api/rooms/${code}/characters`, { token: friendToken, character: { id: charId, name: "阿嵐", ancestry: "精靈", className: "遊俠", portraitId: "elf-ranger", portraitUrl: "https://example.com/portrait.png" } });
+check("自訂 https 形象網址接受", r.status === 200 && r.data.character.portraitUrl === "https://example.com/portrait.png");
+for (const bad of ["http://example.com/x.png", "javascript:alert(1)", "data:image/png;base64,AAAA", "not a url", "https://user:pass@example.com/x.png"]) {
+  r = await call(env, "POST", `/api/rooms/${code}/characters`, { token: friendToken, character: { id: charId, name: "阿嵐", portraitUrl: bad } });
+  check(`非法形象網址拒絕：${bad.slice(0,28)}`, r.status === 400, JSON.stringify(r.data));
+}
+// 還原阿嵐形象，避免影響上方斷言順序（已執行完畢）
+await call(env, "POST", `/api/rooms/${code}/characters`, { token: friendToken, character: { id: charId, name: "阿嵐", ancestry: "精靈", className: "遊俠", portraitId: "elf-ranger" } });
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DND 線上跑團｜霧汐港與沉鐘</title>
+<title>骰塔編年史｜Chronicle of the Dice Tower</title>
 <meta name="theme-color" content="#58180d">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -173,12 +173,52 @@ float:left;padding:4px 10px 0 0;color:var(--burgundy);text-shadow:1px 1px 0 var(
 @media(max-width:520px){main{margin-top:0;border-left:none;border-right:none;padding:20px 14px 104px}
 .card{padding:16px 13px}.abilities{grid-template-columns:repeat(3,1fr)}
 .dice button{width:54px;height:50px}}
+
+/* ---- extra rulebook decorations (original CSS/SVG motifs) ---- */
+.header-orn{color:var(--gold);letter-spacing:1.4em;font-size:12px;margin-top:6px;text-indent:1.4em}
+main::before,main::after{content:"❧";position:absolute;font-size:34px;color:rgba(130,32,0,.35);line-height:1;pointer-events:none}
+main::before{top:8px;left:12px}main::after{bottom:8px;right:12px;transform:scale(-1,-1)}
+.divider{display:flex;align-items:center;gap:12px;margin:20px 0 6px;color:var(--gold2)}
+.divider::before,.divider::after{content:"";flex:1;height:5px;background:linear-gradient(90deg,transparent,var(--red),transparent);clip-path:polygon(0 35%,100% 0,100% 100%,0 65%)}
+.divider span{font-size:17px;letter-spacing:.6em;text-indent:.6em}
+.seal{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50% 46% 52% 48%/48% 52% 46% 54%;
+background:radial-gradient(circle at 38% 32%,#b03a1a,#7a1c08 62%,#4d1004);color:#f3d9a4;font-family:var(--display);font-weight:900;
+box-shadow:inset 0 0 0 2px rgba(243,217,164,.45),inset 0 -4px 8px rgba(0,0,0,.45),0 3px 7px rgba(60,25,8,.4);transform:rotate(-7deg)}
+.scenario-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:8px}
+@media(min-width:680px){.scenario-grid{grid-template-columns:1fr 1fr}}
+.scenario-card{text-align:left;margin:0;padding:14px 16px;width:100%;color:var(--ink);letter-spacing:0;font-family:var(--serif);
+background:linear-gradient(180deg,#fdf6e3,#f3e3bc),var(--noise);border:1px solid var(--gold2);border-radius:2px;
+box-shadow:inset 0 0 0 3px rgba(253,243,220,.8),0 3px 9px rgba(90,55,20,.2)}
+.scenario-card:hover{filter:brightness(1.03)}
+.scenario-card.selected{outline:3px solid var(--red);outline-offset:-3px;background:linear-gradient(180deg,#fff3d0,#eed9a8),var(--noise)}
+.scenario-card .sc-title{font-family:var(--display);font-size:18px;font-weight:900;color:var(--burgundy);letter-spacing:.05em}
+.scenario-card .sc-meta{font-size:12.5px;color:var(--muted);margin:3px 0}
+.scenario-card .sc-desc{font-size:13.5px;line-height:1.55;color:var(--ink2)}
+/* portraits */
+.portrait{display:inline-block;vertical-align:middle;border-radius:50%;overflow:hidden;flex:0 0 auto;
+border:2px solid var(--gold2);box-shadow:0 0 0 2px rgba(253,243,220,.9),0 2px 6px rgba(90,55,20,.35);background:#e9d7ae}
+.portrait svg,.portrait img{display:block;width:100%;height:100%;object-fit:cover}
+.portrait.sm{width:30px;height:30px}.portrait.md{width:52px;height:52px}.portrait.lg{width:104px;height:104px;border-width:3px}
+.msg{display:flex;gap:10px;align-items:flex-start}.msg .msg-body{flex:1;min-width:0}
+.portrait-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:10px;margin-top:8px}
+.portrait-option{margin:0;padding:8px 4px 6px;background:linear-gradient(180deg,#fdf6e3,#f3e3bc);color:var(--ink);
+border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-spacing:0;font-size:11.5px;text-align:center}
+.portrait-option .portrait{width:54px;height:54px}
+.portrait-option.selected{outline:3px solid var(--red);outline-offset:-3px}
+.portrait-option span{display:block;margin-top:4px;color:var(--burgundy);font-weight:700}
+.sb-head{display:flex;gap:14px;align-items:center}
+.cell{position:relative}
+.cell .token-face{position:absolute;inset:6%;border-radius:50%;overflow:hidden;border:1.5px solid var(--gold2);opacity:.96}
+.cell .token-face svg,.cell .token-face img{width:100%;height:100%;object-fit:cover;display:block}
+.cell .token-label{position:relative;z-index:1;background:rgba(253,243,220,.88);padding:0 3px;border-radius:2px}
+.adv-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.dm-note{background:linear-gradient(90deg,rgba(88,24,13,.10),transparent);border-left:4px solid var(--burgundy);padding:6px 10px}
 </style>
 </head>
 <body>
 <header>
-  <div class="crest"><svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#c9ad6a" stroke-width="4" stroke-linecap="round"><path d="M18 14 L74 70M74 70l8 8M66 78l12-12" fill="none"/><path d="M82 14 L26 70M26 70l-8 8M34 78L22 66" fill="none"/></g><circle cx="50" cy="46" r="5" fill="#c9ad6a"/></svg><div><h1>DND 線上跑團</h1><div class="subtitle">霧汐港與沉鐘 · 冒險者手冊</div></div><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#e8d29a" stroke-width="3" stroke-linejoin="round"><polygon points="50,4 92,27 92,73 50,96 8,73 8,27" fill="#431207"/><polygon points="50,20 78,66 22,66"/><path d="M50 4v16M92 27 78 66M8 27l14 39M50 96 22 66M50 96l28-30M8 73h84"/></g><text x="50" y="60" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-size="24" font-weight="900" fill="#e8d29a">20</text></svg></div>
-  <div id="roomBar">貼連結給朋友就能加入，不需要帳號。</div>
+  <div class="crest"><svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#c9ad6a" stroke-width="4" stroke-linecap="round"><path d="M18 14 L74 70M74 70l8 8M66 78l12-12" fill="none"/><path d="M82 14 L26 70M26 70l-8 8M34 78L22 66" fill="none"/></g><circle cx="50" cy="46" r="5" fill="#c9ad6a"/></svg><div><h1>骰塔編年史</h1><div class="subtitle">Chronicle of the Dice Tower</div><div class="subtitle" style="letter-spacing:.3em;margin-top:4px">D&amp;D 風格線上跑團 · 冒險者手冊</div></div><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#e8d29a" stroke-width="3" stroke-linejoin="round"><polygon points="50,4 92,27 92,73 50,96 8,73 8,27" fill="#431207"/><polygon points="50,20 78,66 22,66"/><path d="M50 4v16M92 27 78 66M8 27l14 39M50 96 22 66M50 96l28-30M8 73h84"/></g><text x="50" y="60" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-size="24" font-weight="900" fill="#e8d29a">20</text></svg></div>
+  <div class="header-orn" aria-hidden="true">✦ ❦ ✦</div><div id="roomBar">貼連結給朋友就能加入，不需要帳號。</div>
 </header>
 <main>
   <div id="err" class="err" role="alert"></div>
@@ -195,6 +235,8 @@ float:left;padding:4px 10px 0 0;color:var(--burgundy);text-shadow:1px 1px 0 var(
     </div>
     <div class="card">
       <h2><span class="chap">Chapter II · 開團</span>開新團</h2>
+      <label>選擇劇本</label>
+      <div class="scenario-grid" id="scenarioGrid"></div>
       <label>團名</label><input id="createName" maxlength="60" value="霧汐港與沉鐘">
       <label>你的顯示名稱（房主／DM）</label><input id="createHost" maxlength="30" placeholder="你的名字">
       <label>房間密碼（可留空，建議設定）</label><input id="createPassword" type="password" maxlength="100">
@@ -273,6 +315,11 @@ float:left;padding:4px 10px 0 0;color:var(--burgundy);text-shadow:1px 1px 0 var(
         <div><label>AC</label><input id="chAc" type="number" value="10"></div>
         <div><label>速度（呎）</label><input id="chSpeed" type="number" value="30"></div>
       </div>
+      <label>角色形象（內建原創圖庫）</label>
+      <div class="row" style="align-items:center"><div style="flex:0 0 auto" id="portraitPreview"></div>
+      <div><p class="muted" style="margin:0">點選下方形象，或貼上自己的 https 圖片網址；都不選會依職業自動配圖。</p>
+      <label>自訂形象圖片網址（https，可留空）</label><input id="chPortraitUrl" maxlength="500" placeholder="https://example.com/portrait.png"></div></div>
+      <div class="portrait-grid" id="portraitGrid"></div>
       <label>技能／熟練</label><input id="chSkills" maxlength="300" placeholder="察覺、隱匿、運動…">
       <label>裝備</label><textarea id="chInventory" maxlength="500"></textarea>
       <label>筆記</label><textarea id="chNotes" maxlength="1000"></textarea>
@@ -291,7 +338,7 @@ float:left;padding:4px 10px 0 0;color:var(--burgundy);text-shadow:1px 1px 0 var(
 
   <!-- 劇本 -->
   <section id="tab-adventure" class="hidden">
-    <div class="card"><h2 id="advTitle"></h2><p id="advHandout" class="dropcap"></p><div id="advActs"></div></div>
+    <div class="card"><h2 id="advTitle"></h2><div class="adv-meta" id="advMeta"></div><p id="advHandout" class="dropcap"></p><div class="divider"><span>✦</span></div><div id="advActs"></div><div id="advExtra"></div><div id="advSwitch"></div></div>
   </section>
 
   <!-- 規則 -->
@@ -299,7 +346,7 @@ float:left;padding:4px 10px 0 0;color:var(--burgundy);text-shadow:1px 1px 0 var(
     <div class="card">
       <h2><span class="chap">Appendix · Rules</span>規則速查（SRD 5.1 相容）</h2>
       <div class="rules-cols"><div class="rule"><h3>基本檢定</h3><p>擲 d20 + 能力修正值（+ 熟練加值，若熟練）≥ DC 即成功。能力修正值 =（能力值 − 10）÷ 2，無條件捨去。熟練加值：1–4 級 +2，5–8 級 +3，9–12 級 +4，13–16 級 +5，17–20 級 +6。</p></div><div class="rule"><h3>優勢與劣勢</h3><p>擲兩顆 d20 取高（優勢）或取低（劣勢）；同時有兩者時互相抵銷。</p></div><div class="rule"><h3>戰鬥回合</h3><p>先攻決定順序。每回合可移動至多速度距離、執行一個動作，另可能有附贈動作與反應。攻擊檢定 d20 + 攻擊加值 ≥ 目標 AC 即命中，再擲傷害骰。</p></div><div class="rule"><h3>死亡豁免</h3><p>HP 降至 0 時倒地，每回合擲 d20：10 以上成功一次，低於 10 失敗一次；成功 3 次穩定，失敗 3 次死亡。擲出 20 回復 1 HP，擲出 1 算失敗兩次。</p></div><div class="rule"><h3>休息</h3><p>短休至少 1 小時，可花費生命骰回復 HP。長休至少 8 小時，回復全部 HP 與一半生命骰。</p></div><div class="rule"><h3>常見狀態</h3><p>倒地（攻擊者近戰有優勢、遠程有劣勢；自身攻擊有劣勢）、中毒（攻擊與能力檢定有劣勢）、束縛（速度 0、攻擊有劣勢、被攻擊有優勢、敏捷豁免有劣勢）、昏迷（無法行動、被近距離命中自動重擊）。</p>
-      <p class="muted">本頁規則摘要依 System Reference Document 5.1（SRD 5.1）撰寫，SRD 5.1 以 Creative Commons Attribution 4.0 International（CC-BY 4.0）授權釋出。劇本《霧汐港與沉鐘》為原創內容。</p></div></div>
+      <p class="muted">本頁規則摘要依 System Reference Document 5.1（SRD 5.1）撰寫，SRD 5.1 以 Creative Commons Attribution 4.0 International（CC-BY 4.0）授權釋出。本站劇本皆為原創內容，角色形象為原創 SVG 繪製。</p></div></div>
       </div>
   </section>
 </main>
@@ -314,10 +361,94 @@ float:left;padding:4px 10px 0 0;color:var(--burgundy);text-shadow:1px 1px 0 var(
 
 <script>
 const $=id=>document.getElementById(id);
-const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null};
+const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[]};
 const ABIL=[["str","力量"],["dex","敏捷"],["con","體質"],["int","智力"],["wis","感知"],["cha","魅力"]];
 $("abilityRow").innerHTML=ABIL.map(([k,n])=>`<div><label>${n}</label><input id="ab-${k}" type="number" value="10" min="1" max="30"></div>`).join("");
 $("diceBtns").innerHTML=[4,6,8,10,12,20,100].map(s=>`<button class="ghost" data-sides="${s}">d${s}</button>`).join("");
+const SCENARIO_META=[
+{id:"mistbell-harbor",title:"霧汐港與沉鐘",genre:"海岸懸疑",tone:"潮濕、陰鬱、帶一點溫情",level:"1–3 級",party:"3–5 人",duration:"2–3 小時",playerHandout:"守燈人失蹤，燈塔的光往海裡照；今晚漲潮前查清沉鐘的秘密。"},
+{id:"sunken-sun-tomb",title:"沉日王陵與九道影門",genre:"沙漠古墓探索",tone:"乾燥、莊嚴、機關與抉擇",level:"3–5 級",party:"3–6 人",duration:"3–4 小時",playerHandout:"日食時露出的倒置王陵，九道影門後藏著王冠與失蹤的探險隊。"},
+{id:"hollowmere-manor",title:"空湖莊園的第十三位客人",genre:"哥德懸疑／社交推理",tone:"優雅、詭譎、以談判代替戰鬥",level:"2–4 級",party:"3–5 人",duration:"2–3 小時",playerHandout:"歸鄉宴多寄了一封邀請函，十三位客人中，誰才是多出來的那一位？"},
+{id:"skywhale-heist",title:"雲鯨背上的午夜拍賣會",genre:"天空島／空中飛船劫案",tone:"輕快、華麗、計畫與即興",level:"4–6 級",party:"3–6 人",duration:"3–4 小時",playerHandout:"在雲鯨背上的拍賣會，偷回『明天的一小時』，但千萬別吵醒雲鯨。"}];
+state.scenarios=SCENARIO_META;
+function renderScenarioGrid(){
+  $("scenarioGrid").innerHTML=state.scenarios.map(sc=>`<button type="button" class="scenario-card ${sc.id===state.scenarioId?"selected":""}" data-scenario="${sc.id}"><div class="sc-title">《${esc(sc.title)}》</div><div class="sc-meta">${esc(sc.genre)} · ${esc(sc.level)} · ${esc(sc.party)} · ${esc(sc.duration)}</div><div class="sc-desc">${esc(sc.playerHandout)}</div><div class="sc-meta">氛圍：${esc(sc.tone)}</div></button>`).join("");
+  $("scenarioGrid").querySelectorAll("[data-scenario]").forEach(b=>b.onclick=()=>{state.scenarioId=b.dataset.scenario;
+    const sc=state.scenarios.find(x=>x.id===state.scenarioId);
+    if(sc&&(!$("createName").value||SCENARIO_META.some(x=>x.title===$("createName").value)))$("createName").value=sc.title;
+    renderScenarioGrid();});
+}
+// 原創 SVG 角色形象圖庫：以種族特徵+職業徽記組合繪製，無外部圖片
+const PORTRAITS=[
+["human-fighter","人類戰士","#e8b48c","#4a2c17","#7a2410","#c9ad6a","none","sword"],
+["elf-ranger","精靈遊俠","#f0c8a0","#d8c58a","#2f4a2a","#a8c686","ears","bow"],
+["dwarf-cleric","矮人牧師","#d99a68","#8a8a8a","#58180d","#e8d29a","beard","sun"],
+["halfling-rogue","半身人盜賊","#eebd94","#6b3a1e","#3a3a4a","#c9ad6a","hood","dagger"],
+["tiefling-warlock","提夫林邪術師","#b85c4a","#2b0c05","#3a1030","#e86a8a","horns","flame"],
+["dragonborn-paladin","龍裔聖騎士","#c98a3a","#7a4a12","#8c6a1a","#f3d9a4","snout","shield"],
+["gnome-wizard","侏儒法師","#f0c8a0","#e8e0d0","#2a3a6b","#9ab8e8","hat","staff"],
+["halforc-barbarian","半獸人野蠻人","#7a9a5a","#1d1d1d","#5a2a12","#d88a4a","tusks","axe"],
+["human-bard","人類吟遊詩人","#e8b48c","#8c2a10","#6b2a5a","#e8a8c8","feather","lute"],
+["elf-druid","精靈德魯伊","#eecfae","#5a7a3a","#2f4a2a","#c8e8a8","ears","leaf"],
+["dwarf-fighter","矮人戰士","#d99a68","#a85a2a","#4a4a52","#c9ad6a","beard","hammer"],
+["human-monk","人類武僧","#d8a878","#241a12","#a85a1a","#f3d9a4","none","fist"],
+["halfelf-sorcerer","半精靈術士","#eecfae","#3a2a5a","#2a1a4a","#b89ae8","ears","star"],
+["tiefling-rogue","提夫林盜賊","#c46a52","#1d0c14","#241a2a","#e86a8a","horns","dagger"],
+["dragonborn-sorcerer","龍裔術士","#b84a3a","#5a1a12","#6b1a12","#f0a84a","snout","flame"],
+["gnome-cleric","侏儒牧師","#f0c8a0","#c8b898","#7a5a1a","#f3d9a4","hat","sun"],
+["halfling-bard","半身人吟遊詩人","#eebd94","#a85a2a","#2a5a4a","#a8e8c8","feather","lute"],
+["human-cleric","人類牧師","#e8b48c","#5a3a22","#e8e0cc","#c9ad6a","hood","sun"],
+["ai-companion","AI 隊友","#eecfae","#2a3a4a","#2a4a5a","#a8d8e8","ears","moon"],
+["ai-dm","AI DM","#d8c8a8","#241a12","#58180d","#e8d29a","hood","d20"]];
+const PORTRAIT_MAP=Object.fromEntries(PORTRAITS.map(p=>[p[0],p]));
+const CLASS_PORTRAIT={"戰士":"human-fighter","法師":"gnome-wizard","牧師":"human-cleric","盜賊":"halfling-rogue","遊俠":"elf-ranger","聖騎士":"dragonborn-paladin","野蠻人":"halforc-barbarian","吟遊詩人":"human-bard","德魯伊":"elf-druid","武僧":"human-monk","術士":"halfelf-sorcerer","邪術師":"tiefling-warlock"};
+function emblem(kind,c){const g={
+sword:`<path d="M50 78 L50 58 M42 66h16 M50 78l-4 8h8z" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+bow:`<path d="M38 56 Q58 72 38 90 M38 56 L38 90 M38 73h18 M52 68l6 5-6 5" stroke="${c}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`,
+sun:`<circle cx="50" cy="72" r="8" fill="${c}"/><path d="M50 56v6M50 82v6M34 72h6M60 72h6M39 61l4 4M61 61l-4 4M39 83l4-4M61 83l-4-4" stroke="${c}" stroke-width="3.5" stroke-linecap="round"/>`,
+dagger:`<path d="M42 90 L60 60 M54 62l8 8M60 60l4-6" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+flame:`<path d="M50 56 Q64 72 56 84 Q50 90 44 84 Q36 72 50 56" fill="${c}"/>`,
+shield:`<path d="M50 56 L66 62 V76 Q66 88 50 94 Q34 88 34 76 V62 Z" fill="none" stroke="${c}" stroke-width="4"/><path d="M50 62v24M40 70h20" stroke="${c}" stroke-width="3"/>`,
+staff:`<path d="M50 92 V62" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="56" r="7" fill="${c}"/>`,
+axe:`<path d="M44 92 L58 58 M58 58 Q72 62 68 76 Q60 72 54 74" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+lute:`<circle cx="46" cy="80" r="12" fill="none" stroke="${c}" stroke-width="4"/><path d="M54 70 L68 54" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`,
+leaf:`<path d="M50 92 Q34 76 40 58 Q58 58 62 74 Q60 90 50 92 M50 92 Q50 74 58 62" fill="${c}" opacity=".9"/>`,
+fist:`<circle cx="50" cy="74" r="13" fill="none" stroke="${c}" stroke-width="4"/><path d="M42 68h16M42 76h16" stroke="${c}" stroke-width="3"/>`,
+star:`<path d="M50 56 L55 68 L68 68 L58 76 L62 90 L50 81 L38 90 L42 76 L32 68 L45 68 Z" fill="${c}"/>`,
+moon:`<path d="M62 56 Q44 66 50 82 Q54 92 66 92 Q50 96 40 84 Q32 68 44 58 Q54 50 62 56" fill="${c}"/>`,
+hammer:`<path d="M46 92 L56 66 M40 58h24v12H40z" stroke="${c}" stroke-width="4" fill="none"/>`,
+d20:`<polygon points="50,54 68,64 68,84 50,94 32,84 32,64" fill="none" stroke="${c}" stroke-width="3.5"/><polygon points="50,64 60,82 40,82" fill="none" stroke="${c}" stroke-width="2.5"/>`};
+return g[kind]||g.star}
+function portraitSVG(id){
+  const p=PORTRAIT_MAP[id]||PORTRAIT_MAP["human-fighter"];
+  const[,label,skin,hair,cloth,accent,feature,emb]=p;
+  let feat="";
+  if(feature==="ears")feat=`<path d="M30 42 L14 30 L28 54Z M70 42 L86 30 L72 54Z" fill="${skin}"/>`;
+  if(feature==="horns")feat=`<path d="M34 28 Q24 8 38 4 Q36 18 42 26Z M66 28 Q76 8 62 4 Q64 18 58 26Z" fill="#e8dcc0"/>`;
+  if(feature==="beard")feat=`<path d="M32 52 Q50 96 68 52 Q64 78 50 82 Q36 78 32 52" fill="${hair}"/>`;
+  if(feature==="hood")feat=`<path d="M50 8 Q82 16 80 52 L68 52 Q70 24 50 20 Q30 24 32 52 L20 52 Q18 16 50 8" fill="${cloth}"/>`;
+  if(feature==="hat")feat=`<path d="M50 2 L68 34 L32 34Z" fill="${cloth}"/><ellipse cx="50" cy="36" rx="30" ry="6" fill="${cloth}"/>`;
+  if(feature==="feather")feat=`<path d="M66 24 Q86 8 88 22 Q76 34 64 32Z" fill="${accent}"/>`;
+  if(feature==="snout")feat=`<ellipse cx="50" cy="56" rx="15" ry="10" fill="${skin}"/><circle cx="44" cy="54" r="2" fill="#241a12"/><circle cx="56" cy="54" r="2" fill="#241a12"/><path d="M34 26 L28 10 L42 20Z M66 26 L72 10 L58 20Z" fill="${accent}"/>`;
+  if(feature==="tusks")feat=`<path d="M40 62 L42 52 L46 62Z M60 62 L58 52 L54 62Z" fill="#fdf6e3"/>`;
+  return `<svg viewBox="0 0 100 100" role="img" aria-label="${label}"><rect width="100" height="100" fill="#efe0bd"/><path d="M8 100 V34 Q8 6 50 6 Q92 6 92 34 V100Z" fill="${cloth}" opacity=".28"/><circle cx="50" cy="44" r="34" fill="${accent}" opacity=".22"/>${feat}<path d="M18 100 Q24 72 50 70 Q76 72 82 100Z" fill="${cloth}"/><path d="M38 72 L50 86 L62 72 L56 70 L50 78 L44 70Z" fill="${accent}"/><ellipse cx="50" cy="44" rx="19" ry="23" fill="${skin}"/><path d="M31 40 Q32 18 50 17 Q68 18 69 40 Q62 26 50 27 Q38 26 31 40" fill="${hair}"/><circle cx="43" cy="45" r="2.4" fill="#241a12"/><circle cx="57" cy="45" r="2.4" fill="#241a12"/><path d="M44 58 Q50 62 56 58" stroke="#7a3a2a" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="37" cy="53" r="3.4" fill="#d88a6a" opacity=".55"/><circle cx="63" cy="53" r="3.4" fill="#d88a6a" opacity=".55"/>${emblem(emb,accent)}</svg>`;
+}
+function portraitHTML(portraitId,portraitUrl,size="md"){
+  if(portraitUrl)return `<span class="portrait ${size}"><img src="${esc(portraitUrl)}" alt="角色形象" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML=window.__fallbackPortrait||''"></span>`;
+  return `<span class="portrait ${size}">${portraitSVG(portraitId||"human-fighter")}</span>`;
+}
+window.__fallbackPortrait=portraitSVG("human-fighter");
+function renderPortraitGrid(){
+  $("portraitGrid").innerHTML=PORTRAITS.filter(p=>!p[0].startsWith("ai-")).map(p=>`<button type="button" class="portrait-option ${state.portraitId===p[0]?"selected":""}" data-portrait="${p[0]}">${portraitHTML(p[0],null,"md")}<span>${p[1]}</span></button>`).join("");
+  $("portraitGrid").querySelectorAll("[data-portrait]").forEach(b=>b.onclick=()=>{state.portraitId=b.dataset.portrait;$("chPortraitUrl").value="";renderPortraitGrid();updatePortraitPreview();});
+  updatePortraitPreview();
+}
+function updatePortraitPreview(){
+  const url=$("chPortraitUrl").value.trim();
+  const fallback=CLASS_PORTRAIT[$("chClass").value]||"human-fighter";
+  $("portraitPreview").innerHTML=portraitHTML(state.portraitId||fallback,url||null,"lg");
+}
+
 function err(t){$("err").textContent=t||""}
 async function api(path,opts={}){
   const res=await fetch(path,{method:opts.method||"GET",headers:{"content-type":"application/json",...(state.token?{"x-player-token":state.token}:{})},body:opts.body?JSON.stringify(opts.body):undefined});
@@ -343,7 +474,7 @@ $("dmAi").onclick=()=>{state.aiDmChoice=true;$("dmAi").classList.add("selected")
 $("dmHuman").click();
 
 $("createBtn").onclick=async()=>{err("");
-  try{const d=await api("/api/rooms",{method:"POST",body:{name:$("createName").value,hostName:$("createHost").value,password:$("createPassword").value,aiDm:state.aiDmChoice}});
+  try{const d=await api("/api/rooms",{method:"POST",body:{name:$("createName").value,hostName:$("createHost").value,password:$("createPassword").value,aiDm:state.aiDmChoice,scenarioId:state.scenarioId}});
   enterRoom(d)}catch(e){err(e.message)}};
 $("joinBtn").onclick=async()=>{err("");
   const code=$("joinCode").value.trim().toUpperCase();
@@ -355,8 +486,9 @@ $("sendBtn").onclick=async()=>{const t=$("msgText").value.trim();if(!t)return;aw
 $("diceBtns").addEventListener("click",e=>{const s=e.target.dataset.sides;if(!s)return;
   post("roll",{sides:+s,count:1,modifier:+$("rollMod").value||0,advantage:$("rollAdv").value||undefined,label:$("rollLabel").value,characterId:$("speakAs").value||undefined}).catch(()=>{})});
 $("chSave").onclick=()=>{const abilities={};ABIL.forEach(([k])=>abilities[k]=+$("ab-"+k).value);
-  post("characters",{character:{id:state.myCharacterId||undefined,name:$("chName").value,level:+$("chLevel").value,ancestry:$("chAncestry").value,className:$("chClass").value,abilities,hp:+$("chHp").value,maxHp:+$("chMaxHp").value,ac:+$("chAc").value,speed:+$("chSpeed").value,skills:$("chSkills").value,inventory:$("chInventory").value,notes:$("chNotes").value}}).catch(()=>{})};
-$("tokenAdd").onclick=()=>post("tokens",{action:"add",tokenData:{label:$("tokenLabel").value||"棋子",color:$("tokenColor").value,x:0,y:0}}).catch(()=>{});
+  post("characters",{character:{id:state.myCharacterId||undefined,name:$("chName").value,level:+$("chLevel").value,ancestry:$("chAncestry").value,className:$("chClass").value,abilities,hp:+$("chHp").value,maxHp:+$("chMaxHp").value,ac:+$("chAc").value,speed:+$("chSpeed").value,skills:$("chSkills").value,inventory:$("chInventory").value,notes:$("chNotes").value,portraitId:state.portraitId||undefined,portraitUrl:$("chPortraitUrl").value.trim()||undefined}}).then(()=>{state.formLoadedFor=null}).catch(()=>{})};
+$("chClass").onchange=updatePortraitPreview;$("chPortraitUrl").oninput=updatePortraitPreview;
+$("tokenAdd").onclick=()=>post("tokens",{action:"add",tokenData:{label:$("tokenLabel").value||undefined,color:$("tokenColor").value,x:0,y:0,characterId:state.myCharacterId||undefined}}).catch(()=>{});
 $("aiDmBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="🎭 AI DM 思考中…";
   try{await post("ai",{mode:"dm",prompt:$("aiPrompt").value})}catch(_){}e.target.disabled=false;e.target.textContent="🎭 AI DM 推進劇情"};
 $("aiCompanionBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="🤖 AI 隊友思考中…";
@@ -376,10 +508,16 @@ function render(){
     <button class="small ghost" id="copyLink">複製邀請連結</button> <span class="muted">${esc(link)}</span>`;
   $("copyLink").onclick=()=>navigator.clipboard?.writeText(link).then(()=>err("邀請連結已複製，貼給朋友即可。"));
   // 紀錄
-  $("log").innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)}"><span class="who">${esc(m.author)}</span> ${esc(m.text)}</div>`).join("");
+  $("log").innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span> ${esc(m.text)}</div></div>`).join("");
   $("log").scrollTop=$("log").scrollHeight;
   const mine=r.characters.filter(c=>c.ownerId===state.playerId);
-  if(mine[0])state.myCharacterId=mine[0].id;
+  if(mine[0]){state.myCharacterId=mine[0].id;
+    if(state.formLoadedFor!==mine[0].id+mine[0].updatedAt){state.formLoadedFor=mine[0].id+mine[0].updatedAt;const c=mine[0];
+      $("chName").value=c.name;$("chLevel").value=c.level;$("chAncestry").value=c.ancestry;$("chClass").value=c.className;
+      ABIL.forEach(([k])=>$("ab-"+k).value=c.abilities[k]);
+      $("chHp").value=c.hp;$("chMaxHp").value=c.maxHp;$("chAc").value=c.ac;$("chSpeed").value=c.speed;
+      $("chSkills").value=c.skills||"";$("chInventory").value=c.inventory||"";$("chNotes").value=c.notes||"";
+      state.portraitId=c.portraitId||null;$("chPortraitUrl").value=c.portraitUrl||"";renderPortraitGrid();}}
   $("speakAs").innerHTML='<option value="">用顯示名稱</option>'+mine.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
   // AI 區
   $("aiState").textContent=state.aiConfigured
@@ -396,7 +534,7 @@ function render(){
   let cells="";
   for(let y=0;y<8;y++)for(let x=0;x<10;x++){
     const toks=r.tokens.filter(t=>t.x===x&&t.y===y);
-    cells+=`<div class="cell ${toks.some(t=>t.id===state.selectedToken)?"sel":""}" data-x="${x}" data-y="${y}">${toks.map(t=>`<span data-token="${t.id}" style="color:${esc(t.color)};font-weight:700">${esc(t.label)}</span>`).join(" ")}</div>`;
+    cells+=`<div class="cell ${toks.some(t=>t.id===state.selectedToken)?"sel":""}" data-x="${x}" data-y="${y}">${toks.map(t=>`<span class="token-face" data-token="${t.id}">${t.portraitUrl?`<img src="${esc(t.portraitUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:portraitSVG(t.portraitId||"human-fighter")}</span><span class="token-label" data-token="${t.id}" style="color:${esc(t.color)};font-weight:700">${esc(t.label)}</span>`).join(" ")}</div>`;
   }
   $("grid").innerHTML=cells;
   $("grid").querySelectorAll(".cell").forEach(cell=>cell.onclick=()=>{
@@ -406,11 +544,12 @@ function render(){
   });
   // 隊伍
   const mod=v=>{const m=Math.floor((v-10)/2);return (m>=0?"+":"")+m};
-  $("party").innerHTML=r.characters.length?r.characters.map(c=>`<div class="statblock"><div class="sb-name">${esc(c.name)}</div><div class="sb-sub">${esc(c.ancestry)} ${esc(c.className)}，${c.level} 級 · 玩家：${esc(c.ownerName)}</div><p class="sb-line"><b>護甲等級</b> ${c.ac}　<b>生命值</b> ${c.hp}／${c.maxHp}　<b>速度</b> ${c.speed} 呎</p><div class="abilities">${ABIL.map(([k,n])=>`<div><b>${n}</b><span>${c.abilities[k]}</span><i>(${mod(c.abilities[k])})</i></div>`).join("")}</div>${c.skills?`<p class="sb-line"><b>技能</b> ${esc(c.skills)}</p>`:""}${c.inventory?`<p class="sb-line"><b>裝備</b> ${esc(c.inventory)}</p>`:""}</div>`).join(""):'<p class="muted">尚無角色，在下方建立你的角色。</p>';
+  $("party").innerHTML=r.characters.length?r.characters.map(c=>`<div class="statblock"><div class="sb-head">${portraitHTML(c.portraitId,c.portraitUrl,"md")}<div><div class="sb-name">${esc(c.name)}</div><div class="sb-sub">${esc(c.ancestry)} ${esc(c.className)}，${c.level} 級 · 玩家：${esc(c.ownerName)}</div></div></div><p class="sb-line"><b>護甲等級</b> ${c.ac}　<b>生命值</b> ${c.hp}／${c.maxHp}　<b>速度</b> ${c.speed} 呎</p><div class="abilities">${ABIL.map(([k,n])=>`<div><b>${n}</b><span>${c.abilities[k]}</span><i>(${mod(c.abilities[k])})</i></div>`).join("")}</div>${c.skills?`<p class="sb-line"><b>技能</b> ${esc(c.skills)}</p>`:""}${c.inventory?`<p class="sb-line"><b>裝備</b> ${esc(c.inventory)}</p>`:""}</div>`).join(""):'<p class="muted">尚無角色，在下方建立你的角色。</p>';
+  if(r.aiCompanion)$("party").innerHTML+=`<div class="statblock"><div class="sb-head">${portraitHTML(r.aiCompanion.portraitId||"ai-companion",r.aiCompanion.portraitUrl,"md")}<div><div class="sb-name">🤖 ${esc(r.aiCompanion.name)}</div><div class="sb-sub">AI 隊友 · ${esc(r.aiCompanion.className)} · ${esc(r.aiCompanion.personality||"")}</div></div></div></div>`;
   // 戰鬥
   const cb=r.combat;
   $("combatView").innerHTML=cb.active
-    ?`<p>第 ${cb.round} 輪</p><table><tr><th>先攻</th><th>名稱</th><th>HP</th><th>AC</th><th>狀態</th></tr>${cb.entries.map((e,i)=>`<tr class="${i===cb.turnIndex?"turn":""}"><td>${e.initiative}</td><td>${esc(e.name)}${e.isNpc?"（NPC）":""}</td><td>${e.hp}/${e.maxHp}</td><td>${e.ac}</td><td>${esc(e.conditions)}</td></tr>`).join("")}</table>`
+    ?`<p>第 ${cb.round} 輪</p><table><tr><th>先攻</th><th>形象</th><th>名稱</th><th>HP</th><th>AC</th><th>狀態</th></tr>${cb.entries.map((e,i)=>`<tr class="${i===cb.turnIndex?"turn":""}"><td>${e.initiative}</td><td>${portraitHTML(e.portraitId,e.portraitUrl,"sm")}</td><td>${esc(e.name)}${e.isNpc?"（NPC）":""}</td><td>${e.hp}/${e.maxHp}</td><td>${e.ac}</td><td>${esc(e.conditions)}</td></tr>`).join("")}</table>`
     :'<p class="muted">尚未開始戰鬥。</p>';
   $("combatHost").innerHTML=r.isHost?`
     <h3>DM 戰鬥工具</h3>
@@ -432,14 +571,22 @@ function render(){
     $("hpApply").onclick=()=>post("combat",{action:"update",entryId:$("hpEntry").value,hp:+$("hpValue").value}).catch(()=>{});
   }
   // 劇本
-  $("advTitle").textContent="《"+r.adventure.title+"》";
+  $("advTitle").innerHTML=`<span class="chap">Adventure</span>《${esc(r.adventure.title)}》`;
+  $("advMeta").innerHTML=`<span class="seal" aria-hidden="true">✦</span><span class="badge">${esc(r.adventure.genre||"")}</span><span class="badge">${esc(r.adventure.level||"")}</span><span class="badge">${esc(r.adventure.party||"")}</span><span class="badge">${esc(r.adventure.duration||"")}</span><span class="muted">${esc(r.adventure.tone||"")}</span>`;
   $("advHandout").textContent=r.adventure.playerHandout;
-  $("advActs").innerHTML=r.adventure.acts.map(a=>`<h3>${esc(a.name)}</h3><p>${esc(a.player)}</p>${a.dm?`<p class="muted">DM 筆記：${esc(a.dm)}</p>`:""}`).join("");
+  const dmNote=x=>x.dm?`<p class="dm-note muted">DM 筆記：${esc(x.dm)}</p>`:"";
+  $("advActs").innerHTML=r.adventure.acts.map(a=>`<h3>${esc(a.name)}</h3><p>${esc(a.player)}</p>${dmNote(a)}`).join("");
+  const section=(title,arr)=>arr&&arr.length?`<div class="divider"><span>❦</span></div><h3>${title}</h3>`+arr.map(x=>`<p><b>${esc(x.name||"")}</b>${x.name?"：":""}${esc(x.player||"")}</p>${dmNote(x)}`).join(""):"";
+  $("advExtra").innerHTML=section("登場人物",r.adventure.npcs)+section("重要地點",r.adventure.locations)+section("遭遇",r.adventure.encounters)+section("劇情鉤子",r.adventure.hooks);
+  $("advSwitch").innerHTML=r.isHost?`<div class="divider"><span>✦</span></div><label>DM 切換劇本</label><div class="row"><select id="scenarioSwitch">${state.scenarios.map(sc=>`<option value="${sc.id}" ${sc.id===r.adventure.id?"selected":""}>《${esc(sc.title)}》· ${esc(sc.genre)}</option>`).join("")}</select><button class="small ghost" id="scenarioSwitchBtn">切換劇本</button></div><p class="muted">切換會立即同步給全團，DM 筆記仍只有房主看得到。</p>`:"";
+  if(r.isHost)$("scenarioSwitchBtn").onclick=()=>post("settings",{scenarioId:$("scenarioSwitch").value}).catch(()=>{});
 }
 
 // 啟動：連結代碼 / 還原 session / AI 設定狀態
 (async()=>{
-  try{state.aiConfigured=(await api("/api/config")).aiConfigured}catch(_){}
+  renderScenarioGrid();renderPortraitGrid();
+  try{const cfg=await api("/api/config");state.aiConfigured=cfg.aiConfigured;
+    if(cfg.scenarios&&cfg.scenarios.length){state.scenarios=cfg.scenarios;renderScenarioGrid();}}catch(_){}
   const params=new URLSearchParams(location.search);
   const code=(params.get("room")||"").toUpperCase();
   if(code){$("joinCode").value=code;

@@ -39,20 +39,167 @@ function clampInt(v, lo, hi, dflt) {
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
 }
 
-export function seedAdventure() {
-  return {
-    title: "霧汐港與沉鐘",
-    playerHandout:
-      "霧汐港是座靠潮汐吃飯的小港。三年前港外沉了一口鑄鐘，之後每逢大霧，港裡就有人聽見鐘聲，聽見的人會忘記自己剛才要去哪。昨夜，守燈人老陶失蹤了，燈塔的燈卻還亮著——只是光是往海裡照的。鎮長請你們在今晚漲潮前查清楚。",
+// ---- 原創劇本目錄（SRD 相容；player 為玩家可見，dm 僅房主可見）----
+export const SCENARIOS = [
+  {
+    id: "mistbell-harbor", title: "霧汐港與沉鐘", genre: "海岸懸疑", tone: "潮濕、陰鬱、帶一點溫情",
+    level: "1–3 級", party: "3–5 人", duration: "2–3 小時",
+    playerHandout: "霧汐港是座靠潮汐吃飯的小港。三年前港外沉了一口鑄鐘，之後每逢大霧，港裡就有人聽見鐘聲，聽見的人會忘記自己剛才要去哪。昨夜，守燈人老陶失蹤了，燈塔的燈卻還亮著——只是光是往海裡照的。鎮長請你們在今晚漲潮前查清楚。",
     acts: [
-      { name: "第一幕・霧裡的港", player: "在港邊打聽老陶的去向，檢查燈塔與碼頭的異常。", dm: "線索：碼頭木樁有新鮮的濕腳印往海裡走；酒館老闆娘記得老陶買了三份晚餐；燈塔樓梯有海草，但門是從裡面閂上的。遭遇（可選）：2 隻霧鰻（原創生物，AC 12、HP 11、咬擊 +4，1d6+2）從排水溝竄出。" },
+      { name: "第一幕・霧裡的港", player: "在港邊打聽老陶的去向，檢查燈塔與碼頭的異常。", dm: "DM-ONLY-MISTBELL：線索：碼頭木樁有新鮮的濕腳印往海裡走；酒館老闆娘記得老陶買了三份晚餐；燈塔樓梯有海草，但門是從裡面閂上的。遭遇（可選）：2 隻霧鰻（原創生物，AC 12、HP 11、咬擊 +4，1d6+2）從排水溝竄出。" },
       { name: "第二幕・退潮的石階", player: "退潮時港外露出一道石階，通往沉鐘所在的礁洞。", dm: "石階濕滑（敏捷豁免 DC 12，失敗滑倒受 1d6 傷害）。礁洞壁上有潮汐刻痕，記錄著『鐘響三次，霧就記住一個名字』。老陶被困在洞內結界後，神智清醒但說不出自己的名字。" },
-      { name: "第三幕・沉鐘", player: "沉鐘半埋在礁洞深處，霧正從鐘口往外湧。", dm: "抉擇：敲鐘（全員感知豁免 DC 13，成功者想起被霧偷走的記憶，霧退散）、封鐘（需完成智力（奧秘）DC 14 的儀式檢定連續成功 2 次，期間霧鰻增援）、或帶老陶逃離（鐘聲追隨，留下續集鉤子）。獎勵建議：每人 300 XP、港務局謝禮 150 gp、老陶的手繪潮汐圖（劇情道具）。" },
+      { name: "第三幕・沉鐘", player: "沉鐘半埋在礁洞深處，霧正從鐘口往外湧。", dm: "抉擇：敲鐘（全員感知豁免 DC 13，成功者想起被霧偷走的記憶，霧退散）、封鐘（智力（奧秘）DC 14 連續成功 2 次，期間霧鰻增援）、或帶老陶逃離（鐘聲追隨，留下續集鉤子）。獎勵建議：每人 300 XP、謝禮 150 gp、老陶的手繪潮汐圖。" },
     ],
-  };
+    npcs: [
+      { name: "老陶（守燈人）", player: "守了燈塔四十年的老人，記性極好，唯獨不記得自己昨夜做了什麼。", dm: "他自願用名字換霧退三年；救他的方法是讓三個記得他的人同時喊他的全名陶守潮。" },
+      { name: "阿葵（酒館老闆娘）", player: "消息靈通，免費請冒險者喝薑茶，條件是講一個外地故事。", dm: "她聽過鐘聲，忘記的是亡夫的臉；若玩家幫她想起，她會交出老陶寄放的鑰匙。" },
+      { name: "鎮長羅衡", player: "急著在漲潮前結案，願意付謝禮，但不希望消息傳到鄰港。", dm: "他年輕時參與沉鐘，怕真相曝光；可用魅力（說服）DC 13 逼他說出沉鐘位置。" },
+    ],
+    locations: [
+      { name: "燈塔", player: "燈光往海裡照，樓梯有海草，門從裡面閂上。", dm: "窗台有三份未拆的晚餐，暗示老陶在等『霧裡的客人』。" },
+      { name: "退潮石階", player: "只在退潮時出現的石階，通往礁洞。", dm: "石階刻著潮汐表，讀懂者（智力 DC 12）可預知霧的漲退。" },
+      { name: "沉鐘礁洞", player: "半埋的鑄鐘，霧從鐘口湧出。", dm: "鐘內刻著歷任守燈人的名字，最後一個位置空著。" },
+    ],
+    encounters: [
+      { name: "排水溝霧鰻", player: "霧裡竄出的滑溜生物，咬人後鑽回霧中。", dm: "2 隻霧鰻（AC 12、HP 11、咬擊 +4，1d6+2）；被火光照到時攻擊劣勢。" },
+      { name: "忘名霧牆", player: "霧牆擋住礁洞入口，靠近就想不起自己要做什麼。", dm: "感知豁免 DC 12，失敗者忘記當前目標一輪；說出同伴名字可給予優勢。" },
+    ],
+    hooks: [
+      { player: "老陶失蹤前買了三份晚餐——另外兩份是給誰的？", dm: "給霧裡兩位前任守燈人的亡魂，他們是談判對象而非敵人。" },
+      { player: "鄰港的商船說，霧汐港的燈昨夜照出了一條不存在的航道。", dm: "航道通往沉鐘的鑄造地，可接續集《鑄鐘師的遺囑》。" },
+    ],
+  },
+  {
+    id: "sunken-sun-tomb", title: "沉日王陵與九道影門", genre: "沙漠古墓探索", tone: "乾燥、莊嚴、機關與抉擇",
+    level: "3–5 級", party: "3–6 人", duration: "3–4 小時",
+    playerHandout: "沙海中央每逢日食會露出一座倒置的金字塔尖。商隊嚮導說，沉日王把王冠與影子一起埋了進去；三天前，一支探險隊進去後只回來一隻駱駝，鞍上綁著一面寫滿警告的銅鏡。你們受雇在下一次日食結束前，把探險隊的測繪圖帶出來——或者把人帶出來。",
+    acts: [
+      { name: "第一幕・鏡面沙丘", player: "穿越會反射人影的沙丘，找到倒置塔尖的入口與探險隊營地。", dm: "DM-ONLY-SUNKEN-SUN：沙丘反射的是『慢一拍的影子』；跟影子對視（感知 DC 13 失敗）會被影子先一步走進王陵，之後機關都像被預知。營地日誌顯示探險隊共五人，隊長故意留下銅鏡警告『不要數門』。" },
+      { name: "第二幕・九道影門", player: "王陵內有九道一模一樣的石門，每道門後傳來不同的聲音：水聲、鐘聲、哭聲、風聲……", dm: "只有三道是真門（水、風、寂靜），其餘是影門：推開會複製推門者的影子成為敵人（用其能力值，HP 半）。智力（調查）DC 14 可從門縫灰塵判斷真門；數門超過九次會觸發流沙陷阱（敏捷 DC 13，2d6 傷害並被掩埋需救援）。" },
+      { name: "第三幕・無影王座", player: "墓室中央，王冠懸在王座上方，探險隊被困在影子的牢籠裡。", dm: "沉日王的影子守衛王冠（原創敵人：AC 15、HP 45、影刃 +6，1d8+3 黯蝕；強光下攻擊劣勢）。抉擇：奪冠（影子附身奪冠者，續集鉤子）、以鏡換冠（用銅鏡反射日食光封印影子，探險隊獲救）、或只救人撤退（王陵再度沉沒，測繪圖成為下次鑰匙）。獎勵：每人 600 XP、測繪圖、王陵陪葬的星圖寶石（250 gp）。" },
+    ],
+    npcs: [
+      { name: "嚮導薩米拉", player: "沙漠商隊嚮導，只送你們到塔尖，絕不進王陵，理由是『我影子欠它錢』。", dm: "她祖先是守陵人，知道真門口訣『聽水、聞風、敬寂靜』，需好感或 50 gp 才肯說。" },
+      { name: "探險隊長賀蘭", player: "被困在影籠裡，仍冷靜地記錄每一次日食的時間。", dm: "她已摸清影子弱點：強光與真名；救出後她會把測繪圖副本交給隊伍。" },
+      { name: "銅鏡裡的聲音", player: "銅鏡偶爾映出不屬於任何人的臉，低聲報出倒數。", dm: "那是沉日王的影子在試探；回答它問題三次，它就能借回答者的聲音開門。" },
+    ],
+    locations: [
+      { name: "鏡面沙丘", player: "沙面如鏡，影子總是慢一拍。", dm: "在此休息會夢見王陵地圖，但醒來影子會短一截（敘事效果）。" },
+      { name: "九門迴廊", player: "九道石門，門後聲音各異。", dm: "真門：水聲、風聲、完全寂靜；其餘為影門。" },
+      { name: "無影王座室", player: "王冠懸空，室內沒有任何影子——除了你們的。", dm: "王座下藏著日食計時沙漏，翻轉它可延長停留十分鐘。" },
+    ],
+    encounters: [
+      { name: "影子複製體", player: "推開影門的人，會看見自己的影子站起來。", dm: "複製體用原角色攻擊加值，HP 為其一半，強光下每輪受 1d6 光耀傷害。" },
+      { name: "流沙陷阱", player: "地面忽然變成流動的沙。", dm: "敏捷豁免 DC 13，失敗受 2d6 傷害並被困，需同伴力量檢定 DC 12 拉出。" },
+      { name: "沉日王之影", player: "沒有臉的王影，手持影刃守護王冠。", dm: "AC 15、HP 45、影刃 +6（1d8+3 黯蝕）；被銅鏡反射的日光照中時定身一輪。" },
+    ],
+    hooks: [
+      { player: "回來的駱駝鞍上，除了銅鏡還有一袋不屬於沙漠的海鹽。", dm: "暗示王陵與霧汐港沉鐘同源：都是『用名字/影子換平安』的古老交易。" },
+      { player: "測繪圖邊緣畫著第十道門，但王陵只有九道。", dm: "第十道門在日食全食的瞬間出現在王座後，通往續集《第十門後的日出》。" },
+    ],
+  },
+  {
+    id: "hollowmere-manor", title: "空湖莊園的第十三位客人", genre: "哥德懸疑／社交推理", tone: "優雅、詭譎、以談判代替戰鬥",
+    level: "2–4 級", party: "3–5 人", duration: "2–3 小時",
+    playerHandout: "空湖莊園每十年舉辦一次『歸鄉宴』，邀請離鄉的遊子回來吃一頓飯。今年邀請函多寄了一封，收件人寫著你們的名字——但你們從未住過空湖鎮。管家說，宴席必須湊滿十三位客人，少一位，莊園就『不完整』。你們抵達時，其他十二位客人已經入座，而且每個人都說：自己是被多寄的那一封邀請來的。",
+    acts: [
+      { name: "第一幕・入席", player: "與十二位客人寒暄，查明各自的來歷與邀請函的差異。", dm: "DM-ONLY-HOLLOWMERE：十二位客人中有十一位是莊園記憶凝成的『回聲』，只有一位是真人（老郵差，十年前誤投了邀請函）。分辨方法：回聲說不出邀請函背面的字、沒有影子、餐具不會留下指紋。社交檢定 DC 12–14 逐步揭露。" },
+      { name: "第二幕・莊園的規矩", player: "晚宴開始，管家宣讀規矩：不可離席、不可說謊、不可拒絕主人的提問。", dm: "規矩是莊園的束縛法術：違反者感知豁免 DC 13，失敗者被迫坐回並遺忘剛才的念頭。主人『空湖夫人』只以畫像與聲音出現，她在挑選一位客人留下來當第十三位『家人』，被選中者將成為下一個十年的回聲。" },
+      { name: "第三幕・第十三把椅子", player: "主菜上桌，第十三把椅子自己滑了出來，夫人請你們推薦一位客人入座。", dm: "抉擇：推薦回聲（它會微笑入座，宴席圓滿，但真人老郵差被留下）、揭穿真相（全員魅力豁免 DC 14，成功則回聲消散、莊園沉睡，夫人留下詛咒鉤子）、或自願入座一人（該角色獲得『空湖家人』印記與莊園鑰匙，成為續集核心）、或找出夫人的真名（書房族譜，智力 DC 15）喊名解除束縛。獎勵：每人 450 XP、莊園銀器謝禮、老郵差的未投信件束（劇情道具）。" },
+    ],
+    npcs: [
+      { name: "管家默先生", player: "禮貌得無可挑剔，記得每位客人十年前的口味。", dm: "他是第一位回聲，渴望被揭穿以獲得解脫；私下會給暗示。" },
+      { name: "老郵差阿伯", player: "十二位客人中最緊張的一位，不停摸口袋裡的信。", dm: "唯一真人，十年前誤投邀請函導致一位客人沒來，莊園因此『不完整』至今。" },
+      { name: "空湖夫人", player: "只見畫像與聲音，說話如晚宴主持人般溫柔。", dm: "真名寫在書房族譜最後一頁：沈空湖。她不是惡意，只是寂寞到把記憶做成客人。" },
+    ],
+    locations: [
+      { name: "宴會廳", player: "長桌十三個座位，燭光永遠不晃。", dm: "第十三把椅子會自己移動到被夫人注視的人身後。" },
+      { name: "畫像廊", player: "歷代家人的畫像，每幅都少了一個人。", dm: "數畫像人數可發現少的那位正是老郵差誤投的客人。" },
+      { name: "書房", player: "族譜、未寄出的信、十年前的菜單。", dm: "族譜最後一頁寫著夫人真名與解除束縛的方法。" },
+    ],
+    encounters: [
+      { name: "規矩束縛", player: "想離席或說謊時，身體先一步坐了回去。", dm: "感知豁免 DC 13；連續成功兩次者可短暫離席探索莊園。" },
+      { name: "回聲的質問", player: "客人輪流向你們提問，問題越來越私密。", dm: "魅力（表演/說服）DC 12–14；答得真誠可獲得回聲的好感與線索。" },
+    ],
+    hooks: [
+      { player: "邀請函背面有一行小字：『請帶一位你想念的人來。』", dm: "若玩家說出想念的人的名字，該回聲客人會短暫變成那個人的模樣，給予關鍵提示。" },
+      { player: "老郵差口袋裡的信，收件人是十年前的你們。", dm: "信中是警告與莊園地圖，拆信時機由玩家決定，適合續集開場。" },
+    ],
+  },
+  {
+    id: "skywhale-heist", title: "雲鯨背上的午夜拍賣會", genre: "天空島／空中飛船劫案", tone: "輕快、華麗、計畫與即興",
+    level: "4–6 級", party: "3–6 人", duration: "3–4 小時",
+    playerHandout: "每年最長的夜晚，雲鯨『慢吞吞』會浮上雲海，背上的拍賣會只賣一件東西：今年是『明天的一小時』——買下它的人，明天將多出一小時，代價是今晚少睡一小時。僱主請你們不是去買，而是去偷：把那一小時偷回來，因為它本來是從整座城市的人夢裡一點一點借走的。拍賣會守衛森嚴，但規矩只有一條：不許在雲鯨背上打架，吵醒它，大家一起掉下去。",
+    acts: [
+      { name: "第一幕・登上雲鯨", player: "以賓客、樂手或侍者身分混上雲鯨，摸清拍賣廳、寶庫與守衛輪班。", dm: "DM-ONLY-SKYWHALE：混入檢定（魅力/敏捷 DC 13）決定起始身分與可活動區域。守衛隊長是退役海盜，認錢不認人；拍賣師是隻會說話的渡鴉，愛聽笑話。雲鯨的鼾聲是天然掩護：每輪擲 d6，5–6 時所有隱匿檢定有優勢。" },
+      { name: "第二幕・拍賣與調包", player: "『明天的一小時』被裝在沙漏裡展示，競標開始，你們的計畫必須在落槌前完成。", dm: "沙漏真品在寶庫，展示的是贗品；寶庫門需兩把鑰匙（守衛隊長與拍賣師各一）或盜賊工具 DC 16。競標環節用社交檢定拖延時間，每成功一次多一輪行動。被發現時守衛只會驅逐不會攻擊（怕吵醒雲鯨），但會把人丟進『醒酒籠』吊在鯨側。" },
+      { name: "第三幕・把時間還給城市", player: "得手後必須在雲鯨下沉前離開，並決定那一小時的去向。", dm: "抉擇：歸還城市（全城人今晚多睡一小時，僱主付雙倍酬勞）、自己留用（隊伍獲得『額外一小時』劇情資源，城市繼續被借夢）、或賣給最高出價者（巨額金幣，但渡鴉拍賣師會記仇，續集鉤子）。逃離需駕駛滑翔翼（敏捷 DC 13）或說服雲鯨噴水送客（動物 handling DC 14）。獎勵：每人 700 XP、酬勞 400 gp、渡鴉的羽毛信物。" },
+    ],
+    npcs: [
+      { name: "渡鴉拍賣師呱先生", player: "西裝筆挺的渡鴉，落槌前必講一個冷笑話。", dm: "它知道沙漏是借來的時間，立場中立；講贏它的笑話（魅力 DC 14）可換一把鑰匙的線索。" },
+      { name: "守衛隊長羅莎", player: "退役海盜，巡邏時哼著船歌，口袋裡總有骰子。", dm: "可被賭局拖住：贏她三局骰子（對抗檢定）她會『剛好』去巡邏另一邊。" },
+      { name: "僱主『守夜人』", player: "只以紙條聯絡，從不露面，酬勞先付一半。", dm: "他是城市鐘樓的守鐘人，那一小時是他年輕時借給雲鯨的，現在想贖回給臨終的妻子。" },
+    ],
+    locations: [
+      { name: "雲鯨背脊花園", player: "雲霧做成的花園，賓客在此寒暄，腳下是鯨魚溫暖的背。", dm: "花園的雲椅會記住坐過的人的夢，坐下可窺見他人夢境片段（線索來源）。" },
+      { name: "拍賣廳", player: "水晶穹頂下，沙漏在台上發光。", dm: "穹頂可開啟通往寶庫通風道，敏捷（特技）DC 13 可攀爬。" },
+      { name: "寶庫與醒酒籠", player: "寶庫門有兩把鎖；鯨側吊著關醉客的籠子。", dm: "醒酒籠的鎖很鬆（盜賊工具 DC 10），被關者反而能從鯨側接近寶庫窗。" },
+    ],
+    encounters: [
+      { name: "守衛巡邏", player: "守衛提著燈籠走過，鼾聲忽大忽小。", dm: "隱匿對抗察覺；被發現先警告驅逐，第二次才關醒酒籠。" },
+      { name: "競標拖延戰", player: "出價聲此起彼落，落槌隨時可能敲下。", dm: "每輪社交檢定 DC 13，成功延後落槌一輪；失敗則價格翻倍、賓客起疑。" },
+      { name: "雲鯨翻身", player: "整座拍賣會忽然傾斜，酒杯滑向一邊。", dm: "全員敏捷豁免 DC 12，失敗者滑到牆邊並暴露位置；成功者可趁亂行動。" },
+    ],
+    hooks: [
+      { player: "賓客名單上有一位客人，名字欄寫著『明天』。", dm: "那是時間本身的人形化身，它來看看誰會買走它的一小時，態度好奇而非敵對。" },
+      { player: "雲鯨的夢話裡反覆出現一座沉鐘的聲音。", dm: "與《霧汐港與沉鐘》跨劇本彩蛋：雲鯨曾在霧汐港上空睡過。" },
+    ],
+  },
+];
+export function scenarioById(id) {
+  return SCENARIOS.find((x) => x.id === id) || SCENARIOS[0];
+}
+export function seedAdventure(scenarioId) {
+  return JSON.parse(JSON.stringify(scenarioById(scenarioId)));
+}
+export function scenarioCatalog() {
+  return SCENARIOS.map(({ id, title, genre, tone, level, party, duration, playerHandout }) =>
+    ({ id, title, genre, tone, level, party, duration, playerHandout }));
 }
 
-function newRoom({ name, hostName, passwordHash, aiDm, _forceCode }) {
+// ---- 角色形象（內建原創 SVG 圖庫 ID；前端以 SVG 繪製，無外部圖片）----
+export const PORTRAIT_IDS = [
+  "human-fighter","elf-ranger","dwarf-cleric","halfling-rogue","tiefling-warlock","dragonborn-paladin",
+  "gnome-wizard","halforc-barbarian","human-bard","elf-druid","dwarf-fighter","human-monk",
+  "halfelf-sorcerer","tiefling-rogue","dragonborn-sorcerer","gnome-cleric","halfling-bard","human-cleric",
+  "ai-dm","ai-companion",
+];
+const CLASS_PORTRAIT = { "戰士":"human-fighter","法師":"gnome-wizard","牧師":"human-cleric","盜賊":"halfling-rogue","遊俠":"elf-ranger","聖騎士":"dragonborn-paladin","野蠻人":"halforc-barbarian","吟遊詩人":"human-bard","德魯伊":"elf-druid","武僧":"human-monk","術士":"halfelf-sorcerer","邪術師":"tiefling-warlock" };
+const ANCESTRY_PORTRAIT = { "精靈":"elf-ranger","矮人":"dwarf-fighter","半身人":"halfling-rogue","侏儒":"gnome-wizard","半精靈":"halfelf-sorcerer","半獸人":"halforc-barbarian","提夫林":"tiefling-warlock","龍裔":"dragonborn-paladin","人類":"human-fighter" };
+export function defaultPortrait(ancestry, className) {
+  return CLASS_PORTRAIT[className] || ANCESTRY_PORTRAIT[ancestry] || "human-fighter";
+}
+export function validatePortraitUrl(v) {
+  if (v === undefined || v === null || v === "") return { ok: true, url: null };
+  const url = String(v).trim();
+  if (url.length > 500) return { ok: false, error: "形象圖片網址太長（上限 500 字元）" };
+  let u;
+  try { u = new URL(url); } catch { return { ok: false, error: "形象圖片網址格式不正確" }; }
+  if (u.protocol !== "https:") return { ok: false, error: "形象圖片只接受 https:// 網址" };
+  if (u.username || u.password) return { ok: false, error: "形象圖片網址不可包含帳號密碼" };
+  if (!u.hostname.includes(".")) return { ok: false, error: "形象圖片網址主機名稱不正確" };
+  return { ok: true, url };
+}
+function resolvePortrait(body, ancestry, className) {
+  const checked = validatePortraitUrl(body?.portraitUrl);
+  if (!checked.ok) return checked;
+  let portraitId = body?.portraitId ? String(body.portraitId) : null;
+  if (portraitId && !PORTRAIT_IDS.includes(portraitId)) return { ok: false, error: "未知的內建形象，請從圖庫選擇" };
+  if (!portraitId) portraitId = defaultPortrait(ancestry, className);
+  return { ok: true, portraitId, portraitUrl: checked.url };
+}
+
+function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, _forceCode }) {
   const hostId = uid();
   return {
     code: _forceCode || roomCode(),
@@ -69,7 +216,7 @@ function newRoom({ name, hostName, passwordHash, aiDm, _forceCode }) {
     rolls: [],
     combat: { active: false, round: 0, turnIndex: 0, entries: [] },
     tokens: [],
-    adventure: seedAdventure(),
+    adventure: seedAdventure(scenarioId),
     aiCalls: [],
   };
 }
@@ -83,19 +230,26 @@ function publicView(room, viewerId) {
     updatedAt: room.updatedAt,
     hasPassword: !!room.passwordHash,
     aiDm: room.aiDm,
-    aiCompanion: room.aiCompanion,
+    aiCompanion: room.aiCompanion ? { portraitId: "ai-companion", portraitUrl: null, ...room.aiCompanion } : null,
     isHost,
     players: room.players.map((p) => ({ id: p.id, displayName: p.displayName, isHost: p.isHost, joinedAt: p.joinedAt })),
-    characters: room.characters,
+    characters: room.characters.map((c) => ({ portraitId: defaultPortrait(c.ancestry, c.className), portraitUrl: null, ...c })),
     messages: room.messages.slice(-200),
     rolls: room.rolls.slice(-100),
     combat: room.combat,
     tokens: room.tokens,
-    adventure: {
-      title: room.adventure.title,
-      playerHandout: room.adventure.playerHandout,
-      acts: room.adventure.acts.map((a) => ({ name: a.name, player: a.player, dm: isHost ? a.dm : undefined })),
-    },
+    adventure: (() => {
+      const adv = room.adventure || seedAdventure();
+      const strip = (arr) => (arr || []).map((x) => ({ name: x.name, player: x.player, dm: isHost ? x.dm : undefined }));
+      return {
+        id: adv.id || "mistbell-harbor", title: adv.title, genre: adv.genre || "海岸懸疑",
+        tone: adv.tone || "", level: adv.level || "", party: adv.party || "", duration: adv.duration || "",
+        playerHandout: adv.playerHandout,
+        acts: (adv.acts || []).map((a) => ({ name: a.name, player: a.player, dm: isHost ? a.dm : undefined })),
+        npcs: strip(adv.npcs), locations: strip(adv.locations),
+        encounters: strip(adv.encounters), hooks: strip(adv.hooks),
+      };
+    })(),
   };
 }
 
@@ -214,6 +368,8 @@ export async function handleRoomOp(room, op, body, env) {
   switch (op) {
     case "character": {
       const c = body.character || {};
+      const portrait = resolvePortrait(c, c.ancestry, c.className);
+      if (!portrait.ok) return { room, status: 400, data: { error: portrait.error } };
       const existing = room.characters.find((x) => x.ownerId === player.id && x.id === c.id);
       const rec = {
         id: existing ? existing.id : uid(),
@@ -231,6 +387,8 @@ export async function handleRoomOp(room, op, body, env) {
         skills: clampStr(c.skills, 300),
         inventory: clampStr(c.inventory, 500),
         notes: clampStr(c.notes, 1000),
+        portraitId: portrait.portraitId,
+        portraitUrl: portrait.portraitUrl,
         updatedAt: now(),
       };
       if (existing) Object.assign(existing, rec); else room.characters.push(rec);
@@ -241,18 +399,19 @@ export async function handleRoomOp(room, op, body, env) {
       const text = clampStr(body.text, 1000).trim();
       if (!text) return { room, status: 400, data: { error: "訊息不能是空的" } };
       const ch = room.characters.find((x) => x.id === body.characterId && x.ownerId === player.id);
-      room.messages.push({ id: uid(), at: now(), author: ch ? ch.name : player.displayName, kind: "chat", text });
+      room.messages.push({ id: uid(), at: now(), author: ch ? ch.name : player.displayName, kind: "chat", text, characterId: ch?.id || null, portraitId: ch?.portraitId || null, portraitUrl: ch?.portraitUrl || null });
       touch();
       return { room, status: 200, data: { room: publicView(room, player.id) } };
     }
     case "roll": {
       const r = rollDice(body);
       const ch = room.characters.find((x) => x.id === body.characterId && x.ownerId === player.id);
-      const rec = { id: uid(), at: now(), author: ch ? ch.name : player.displayName, label: clampStr(body.label, 60), ...r };
+      const rec = { id: uid(), at: now(), author: ch ? ch.name : player.displayName, label: clampStr(body.label, 60), characterId: ch?.id || null, portraitId: ch?.portraitId || null, portraitUrl: ch?.portraitUrl || null, ...r };
       room.rolls.push(rec);
       room.messages.push({
         id: uid(), at: now(), author: rec.author, kind: "roll",
         text: `🎲 ${rec.label ? rec.label + "：" : ""}d${r.sides}${r.advantage ? "（" + r.advantage + "）" : ""} 擲出 [${r.dice.join(", ")}]${r.modifier ? (r.modifier > 0 ? " +" : " ") + r.modifier : ""} = ${r.total}`,
+        characterId: rec.characterId, portraitId: rec.portraitId, portraitUrl: rec.portraitUrl,
       });
       touch();
       return { room, status: 200, data: { roll: rec, room: publicView(room, player.id) } };
@@ -261,11 +420,17 @@ export async function handleRoomOp(room, op, body, env) {
       if (!isHost) return { room, status: 403, data: { error: "只有 DM（房主）能操作戰鬥追蹤" } };
       const action = body.action;
       if (action === "start") {
-        const entries = (Array.isArray(body.entries) ? body.entries : []).slice(0, 30).map((e) => ({
-          id: uid(), name: clampStr(e.name, 40), initiative: clampInt(e.initiative, -10, 50, 10),
-          hp: clampInt(e.hp, 0, 999, 10), maxHp: clampInt(e.maxHp, 1, 999, 10),
-          ac: clampInt(e.ac, 0, 30, 10), conditions: clampStr(e.conditions, 120), isNpc: !!e.isNpc,
-        })).sort((a, b) => b.initiative - a.initiative);
+        const entries = (Array.isArray(body.entries) ? body.entries : []).slice(0, 30).map((e) => {
+          const ch = room.characters.find((x) => x.id === e.characterId) || room.characters.find((x) => x.name === clampStr(e.name, 40));
+          const portraitId = PORTRAIT_IDS.includes(e.portraitId) ? e.portraitId : (ch?.portraitId || (e.isNpc ? "ai-dm" : defaultPortrait("", "")));
+          const checked = validatePortraitUrl(e.portraitUrl);
+          return {
+            id: uid(), name: clampStr(e.name, 40), initiative: clampInt(e.initiative, -10, 50, 10),
+            hp: clampInt(e.hp, 0, 999, 10), maxHp: clampInt(e.maxHp, 1, 999, 10),
+            ac: clampInt(e.ac, 0, 30, 10), conditions: clampStr(e.conditions, 120), isNpc: !!e.isNpc,
+            characterId: ch?.id || null, portraitId, portraitUrl: checked.ok ? (checked.url || ch?.portraitUrl || null) : null,
+          };
+        }).sort((a, b) => b.initiative - a.initiative);
         room.combat = { active: true, round: 1, turnIndex: 0, entries };
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `⚔️ 戰鬥開始！先攻順序：${entries.map((e) => e.name).join(" → ")}` });
       } else if (action === "next") {
@@ -292,7 +457,10 @@ export async function handleRoomOp(room, op, body, env) {
       const t = body.tokenData || {};
       if (body.action === "add") {
         if (room.tokens.length >= 40) return { room, status: 400, data: { error: "棋子數量已達上限" } };
-        room.tokens.push({ id: uid(), label: clampStr(t.label || "棋子", 20), x: clampInt(t.x, 0, 9, 0), y: clampInt(t.y, 0, 7, 0), color: clampStr(t.color || "#b8860b", 20), ownerId: player.id });
+        const tch = room.characters.find((x) => x.id === t.characterId && (isHost || x.ownerId === player.id));
+        const tChecked = validatePortraitUrl(t.portraitUrl);
+        if (!tChecked.ok) return { room, status: 400, data: { error: tChecked.error } };
+        room.tokens.push({ id: uid(), label: clampStr(t.label || tch?.name || "棋子", 20), x: clampInt(t.x, 0, 9, 0), y: clampInt(t.y, 0, 7, 0), color: clampStr(t.color || "#b8860b", 20), ownerId: player.id, characterId: tch?.id || null, portraitId: PORTRAIT_IDS.includes(t.portraitId) ? t.portraitId : (tch?.portraitId || null), portraitUrl: tChecked.url || tch?.portraitUrl || null });
       } else if (body.action === "move") {
         const tok = room.tokens.find((x) => x.id === t.id);
         if (!tok) return { room, status: 404, data: { error: "找不到棋子" } };
@@ -309,10 +477,18 @@ export async function handleRoomOp(room, op, body, env) {
     case "settings": {
       if (!isHost) return { room, status: 403, data: { error: "只有房主能改房間設定" } };
       if (body.aiDm !== undefined) room.aiDm = !!body.aiDm;
+      if (body.scenarioId !== undefined) {
+        const sc = SCENARIOS.find((x) => x.id === body.scenarioId);
+        if (!sc) return { room, status: 400, data: { error: "未知的劇本" } };
+        room.adventure = seedAdventure(sc.id);
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `📜 劇本切換為《${sc.title}》（${sc.genre}，${sc.level}，${sc.duration}）。` });
+      }
       if (body.aiCompanion !== undefined) {
-        room.aiCompanion = body.aiCompanion
-          ? { name: clampStr(body.aiCompanion.name || "霧子", 30), className: clampStr(body.aiCompanion.className || "遊俠", 30), personality: clampStr(body.aiCompanion.personality || "沉穩、好奇心強", 200) }
-          : null;
+        if (body.aiCompanion) {
+          const portrait = resolvePortrait(body.aiCompanion, "", body.aiCompanion.className || "遊俠");
+          if (!portrait.ok) return { room, status: 400, data: { error: portrait.error } };
+          room.aiCompanion = { name: clampStr(body.aiCompanion.name || "霧子", 30), className: clampStr(body.aiCompanion.className || "遊俠", 30), personality: clampStr(body.aiCompanion.personality || "沉穩、好奇心強", 200), portraitId: body.aiCompanion.portraitId ? portrait.portraitId : (portrait.portraitId === "elf-ranger" ? "ai-companion" : portrait.portraitId), portraitUrl: portrait.portraitUrl };
+        } else room.aiCompanion = null;
       }
       touch();
       return { room, status: 200, data: { room: publicView(room, player.id) } };
@@ -330,7 +506,7 @@ export async function handleRoomOp(room, op, body, env) {
       const recent = room.messages.slice(-20).map((m) => `${m.author}：${m.text}`).join("\n");
       const party = room.characters.map((c) => `${c.name}（${c.ancestry} ${c.className} Lv${c.level}，HP ${c.hp}/${c.maxHp}）`).join("、") || "（尚無角色）";
       const context = mode === "dm"
-        ? `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事與裁定。劇本《${room.adventure.title}》：${room.adventure.playerHandout}\n幕次與 DM 筆記：\n${room.adventure.acts.map((a) => `${a.name}\n玩家面：${a.player}\nDM筆記：${a.dm}`).join("\n")}\n隊伍：${party}\n規則：需要檢定時明確說出檢定種類與 DC，請玩家用站內擲骰，不要自己編造擲骰結果；不要替玩家決定行動。`
+        ? `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事與裁定。劇本《${room.adventure.title}》：${room.adventure.playerHandout}\n幕次與 DM 筆記：\n${room.adventure.acts.map((a) => `${a.name}\n玩家面：${a.player}\nDM筆記：${a.dm}`).join("\n")}\nNPC：${(room.adventure.npcs||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n地點：${(room.adventure.locations||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n遭遇：${(room.adventure.encounters||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n鉤子：${(room.adventure.hooks||[]).map((n)=>`${n.player}（DM：${n.dm||""}）`).join("；")}\n隊伍：${party}\n規則：需要檢定時明確說出檢定種類與 DC，請玩家用站內擲骰，不要自己編造擲骰結果；不要替玩家決定行動。`
         : `你是桌上角色扮演遊戲的 AI 隊友「${room.aiCompanion.name}」（${room.aiCompanion.className}，個性：${room.aiCompanion.personality}），用繁體中文以角色身分說話與行動。隊伍：${party}。不要替其他玩家或 DM 做決定；需要檢定時說出你想做的檢定。`;
       const prompt = `最近的冒險紀錄：\n${recent}\n\n玩家請求：${clampStr(body.prompt || "請推進劇情", 500)}`;
       let text;
@@ -341,7 +517,7 @@ export async function handleRoomOp(room, op, body, env) {
       }
       room.aiCalls.push(Date.now());
       const author = mode === "dm" ? "🎭 AI DM" : `🤖 ${room.aiCompanion.name}`;
-      room.messages.push({ id: uid(), at: now(), author, kind: "ai", text });
+      room.messages.push({ id: uid(), at: now(), author, kind: "ai", text, portraitId: mode === "dm" ? "ai-dm" : (room.aiCompanion.portraitId || "ai-companion"), portraitUrl: mode === "dm" ? null : (room.aiCompanion.portraitUrl || null) });
       touch();
       return { room, status: 200, data: { text, room: publicView(room, player.id) } };
     }
@@ -407,7 +583,7 @@ export default {
 async function route(request, env, url, path) {
 
     if (path === "/api/health") return json({ ok: true, aiConfigured: aiConfigured(env), storage: env.ROOMS ? "durable-object" : "memory-dev-only" });
-    if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: env.AI_PROVIDER || "openai-compatible", publicBaseUrl: env.PUBLIC_BASE_URL || null });
+    if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: env.AI_PROVIDER || "openai-compatible", publicBaseUrl: env.PUBLIC_BASE_URL || null, scenarios: scenarioCatalog(), portraitIds: PORTRAIT_IDS });
 
     if (path === "/api/rooms" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
