@@ -165,5 +165,143 @@ for (const bad of ["http://example.com/x.png", "javascript:alert(1)", "data:imag
 // 還原阿嵐形象，避免影響上方斷言順序（已執行完畢）
 await call(env, "POST", `/api/rooms/${code}/characters`, { token: friendToken, character: { id: charId, name: "阿嵐", ancestry: "精靈", className: "遊俠", portraitId: "elf-ranger" } });
 
+
+// ---- Top 5 + Discord ----
+// config 內容
+r = await call(env, "GET", "/api/config");
+check("config 怪物庫/法術/內建地圖", r.data.monsters.length >= 20 && r.data.spells.length >= 30 && r.data.builtinMaps.length >= 5);
+check("怪物含哥布林與 NPC", r.data.monsters.some(m=>m.id==="goblin") && r.data.monsters.some(m=>m.type==="NPC"));
+
+// Discord 連結
+r = await call(env, "POST", `/api/rooms/${code}/settings`, { token: friendToken, discordUrl: "https://discord.gg/abc123" });
+check("玩家改 Discord 被拒 403", r.status === 403);
+r = await call(env, "POST", `/api/rooms/${code}/settings`, { token: hostToken, discordUrl: "https://evil.example.com/discord" });
+check("非 Discord 網域拒絕 400", r.status === 400);
+r = await call(env, "POST", `/api/rooms/${code}/settings`, { token: hostToken, discordUrl: "http://discord.gg/abc" });
+check("http Discord 拒絕 400", r.status === 400);
+r = await call(env, "POST", `/api/rooms/${code}/settings`, { token: hostToken, discordUrl: "https://discord.gg/abc123" });
+check("DM 設定 Discord 語音連結", r.status === 200 && r.data.room.discordUrl === "https://discord.gg/abc123");
+r = await call(env, "GET", `/api/rooms/${code}`, null, { "x-player-token": friendToken });
+check("玩家看得到 Discord 連結", r.data.room.discordUrl === "https://discord.gg/abc123");
+
+// 地圖 + fog
+r = await call(env, "POST", `/api/rooms/${code}/map`, { token: friendToken, action: "set", cols: 12 });
+check("玩家設地圖被拒 403", r.status === 403);
+r = await call(env, "POST", `/api/rooms/${code}/map`, { token: hostToken, action: "set", imageUrl: "http://example.com/map.png" });
+check("http 地圖圖拒絕 400", r.status === 400);
+r = await call(env, "POST", `/api/rooms/${code}/map`, { token: hostToken, action: "set", imageUrl: "https://example.com/map.png", cols: 12, rows: 9, fogEnabled: true });
+check("DM 設定地圖圖片+格數+fog", r.status === 200 && r.data.room.map.cols === 12 && r.data.room.map.fogEnabled === true && r.data.room.map.imageUrl.includes("map.png"));
+r = await call(env, "POST", `/api/rooms/${code}/map`, { token: hostToken, action: "set", builtin: "nope" });
+check("未知內建地圖 400", r.status === 400);
+// DM 在未揭露區放 NPC 棋子，玩家看不到；揭露後看得到
+r = await call(env, "POST", `/api/rooms/${code}/tokens`, { token: hostToken, action: "add", tokenData: { label: "伏兵", x: 10, y: 8 } });
+const ambushTok = r.data.room.tokens.find(t=>t.label==="伏兵");
+check("DM 新增伏兵棋子", !!ambushTok);
+r = await call(env, "GET", `/api/rooms/${code}`, null, { "x-player-token": friendToken });
+check("fog 未揭露區棋子對玩家隱藏", !r.data.room.tokens.some(t=>t.label==="伏兵"));
+check("玩家自己的棋子 fog 下仍可見", r.data.room.tokens.some(t=>t.id===tokId));
+r = await call(env, "POST", `/api/rooms/${code}/map`, { token: hostToken, action: "reveal", cells: [{x:10,y:8}] });
+check("DM 揭露格子", r.data.room.map.revealed.includes("10,8"));
+r = await call(env, "GET", `/api/rooms/${code}`, null, { "x-player-token": friendToken });
+check("揭露後玩家看得到伏兵", r.data.room.tokens.some(t=>t.label==="伏兵"));
+r = await call(env, "POST", `/api/rooms/${code}/map`, { token: hostToken, action: "hideAll" });
+check("全部遮蔽", r.data.room.map.revealed.length === 0);
+r = await call(env, "POST", `/api/rooms/${code}/map`, { token: hostToken, action: "revealAll" });
+check("全部揭露", r.data.room.map.revealed.length === 108);
+r = await call(env, "POST", `/api/rooms/${code}/map`, { token: hostToken, action: "set", builtin: "harbor-docks", imageUrl: null, cols: 10, rows: 8, fogEnabled: false });
+check("切回內建地圖 10x8 無 fog", r.data.room.map.builtin === "harbor-docks" && r.data.room.map.cols === 10 && r.data.room.map.imageUrl === null);
+
+// Handout 草稿/展示
+r = await call(env, "POST", `/api/rooms/${code}/handouts`, { token: friendToken, action: "create", title: "x", caption: "y" });
+check("玩家建 handout 被拒 403", r.status === 403);
+r = await call(env, "POST", `/api/rooms/${code}/handouts`, { token: hostToken, action: "create", title: "守燈人的信", caption: "信上寫著潮汐時間。", imageUrl: "https://example.com/letter.png", revealed: false });
+check("DM 建 handout 草稿", r.status === 200 && r.data.room.handouts.length === 1 && r.data.room.handouts[0].revealed === false);
+const hoId = r.data.room.handouts[0].id;
+r = await call(env, "GET", `/api/rooms/${code}`, null, { "x-player-token": friendToken });
+check("玩家看不到 handout 草稿", r.data.room.handouts.length === 0);
+r = await call(env, "POST", `/api/rooms/${code}/handouts`, { token: hostToken, action: "create", title: "壞圖", imageUrl: "javascript:alert(1)" });
+check("非法 handout 圖片拒絕", r.status === 400);
+r = await call(env, "POST", `/api/rooms/${code}/handouts`, { token: hostToken, action: "reveal", handoutId: hoId });
+check("DM 展示 handout 並寫入紀錄", r.data.room.handouts[0].revealed === true && r.data.room.messages.at(-1).text.includes("守燈人的信"));
+r = await call(env, "GET", `/api/rooms/${code}`, null, { "x-player-token": friendToken });
+check("玩家看得到已展示 handout", r.data.room.handouts.length === 1);
+
+// Recap 手動 + AI 未設定 + AI 產生 + 記憶注入
+r = await call(env, "POST", `/api/rooms/${code}/recap`, { token: friendToken, action: "save", text: "x" });
+check("玩家存 recap 被拒 403", r.status === 403);
+r = await call(env, "POST", `/api/rooms/${code}/recap`, { token: hostToken, action: "generate" });
+check("AI 未設定 recap 產生回 501", r.status === 501 && r.data.aiConfigured === false);
+r = await call(env, "POST", `/api/rooms/${code}/recap`, { token: hostToken, action: "save", title: "第一場", text: "隊伍查了燈塔，發現濕腳印。", summary: "老陶失蹤，霧偷名字。", threads: "三份晚餐給誰？", npcNotes: "阿葵忘記亡夫的臉。" });
+check("手動 recap + 劇情記憶儲存", r.status === 200 && r.data.room.recaps.at(-1).text.includes("濕腳印") && r.data.room.storyMemory.threads.includes("晚餐"));
+globalThis.fetch = async (url, opts) => {
+  const body = JSON.parse(opts.body);
+  check("recap AI mode/context 含既有記憶", body.mode === "recap" && body.context.includes("老陶失蹤"));
+  return new Response(JSON.stringify({ text: "提要：隊伍進入燈塔。未解線索：沉鐘。NPC 筆記：老陶。" }), { headers: { "content-type": "application/json" } });
+};
+r = await call(envAi, "POST", `/api/rooms/${code}/recap`, { token: hostToken, action: "generate" });
+check("AI 產生 recap 並更新記憶", r.status === 200 && r.data.recap.source === "ai" && r.data.room.storyMemory.summary.includes("燈塔"));
+globalThis.fetch = async (url, opts) => {
+  const body = JSON.parse(opts.body);
+  check("AI DM context 注入劇情記憶與上回提要", body.context.includes("上回提要") && body.context.includes("未解線索"));
+  return new Response(JSON.stringify({ text: "霧中傳來鐘聲……" }), { headers: { "content-type": "application/json" } });
+};
+r = await call(envAi, "POST", `/api/rooms/${code}/ai`, { token: hostToken, mode: "dm", prompt: "繼續" });
+check("AI DM 帶記憶回應", r.status === 200);
+globalThis.fetch = realFetch;
+
+// 角色深度
+r = await call(env, "POST", `/api/rooms/${code}/characters`, { token: friendToken, character: { id: charId, name: "阿嵐", ancestry: "精靈", className: "遊俠", level: 2, hp: 5, maxHp: 16, ac: 14, abilities: { str:10,dex:15,con:12,int:13,wis:14,cha:8 },
+  spellSlots: { 1: { max: 2, used: 0 } }, spellsKnown: ["獵人印記","治療傷勢"], spellsPrepared: ["獵人印記"],
+  equipmentItems: [{name:"長弓",qty:1},{name:"治療藥水",qty:2}], currency: { gp: 35, sp: 8, cp: 4 }, xp: 250, hitDice: { die: 10, total: 2, used: 0 } } });
+check("角色深度欄位儲存", r.status === 200 && r.data.character.spellSlots[1].max === 2 && r.data.character.equipmentItems.length === 2 && r.data.character.currency.gp === 35);
+r = await call(env, "POST", `/api/rooms/${code}/character-actions`, { token: friendToken, characterId: charId, action: "spellSlot", level: 1, use: true });
+check("使用法術位", r.data.character.spellSlots[1].used === 1);
+r = await call(env, "POST", `/api/rooms/${code}/character-actions`, { token: friendToken, characterId: charId, action: "spellSlot", level: 1, use: true });
+r = await call(env, "POST", `/api/rooms/${code}/character-actions`, { token: friendToken, characterId: charId, action: "spellSlot", level: 1, use: true });
+check("法術位用完被拒 400", r.status === 400);
+r = await call(env, "POST", `/api/rooms/${code}/character-actions`, { token: friendToken, characterId: charId, action: "shortRest", hitDiceSpend: 1 });
+check("短休花生命骰回血", r.status === 200 && r.data.character.hitDice.used === 1 && r.data.character.hp > 5 && r.data.character.hp <= 16, JSON.stringify(r.data.character?.hp));
+r = await call(env, "POST", `/api/rooms/${code}/character-actions`, { token: friendToken, characterId: charId, action: "longRest" });
+check("長休全滿+法術位回復", r.data.character.hp === 16 && r.data.character.spellSlots[1].used === 0);
+r = await call(env, "POST", `/api/rooms/${code}/character-actions`, { token: friendToken, characterId: charId, action: "deathSave", result: "success" });
+check("死亡豁免紀錄", r.data.character.deathSaves.success === 1);
+r = await call(env, "POST", `/api/rooms/${code}/character-actions`, { token: friendToken, characterId: charId, action: "deathSave" });
+check("死亡豁免擲骰有結果", r.status === 200 && r.data.room.messages.at(-1).text.includes("死亡豁免"));
+r = await call(env, "POST", `/api/rooms/${code}/character-actions`, { token: friendToken, characterId: charId, action: "xp", amount: 700 });
+check("XP 累積升級至 3 級", r.data.character.xp === 950 && r.data.character.level === 3, JSON.stringify(r.data.character));
+r = await call(env, "POST", `/api/rooms/${code}/character-actions`, { token: friendToken, characterId: charId, action: "inventory", add: { name: "潮汐圖", qty: 1 } });
+check("裝備新增", r.data.character.equipmentItems.some(i=>i.name==="潮汐圖"));
+r = await call(env, "POST", `/api/rooms/${code}/character-actions`, { token: friendToken, characterId: charId, action: "currency", delta: { gp: -10 } });
+check("金幣增減", r.data.character.currency.gp === 25);
+// DM 調整他人角色
+r = await call(env, "POST", `/api/rooms/${code}/character-actions`, { token: hostToken, characterId: charId, action: "xp", amount: 50 });
+check("DM 可調整玩家角色 XP", r.status === 200 && r.data.character.xp === 1000);
+
+// 怪物庫 + encounter
+r = await call(env, "POST", `/api/rooms/${code}/encounters`, { token: friendToken, action: "addMonster", monsterId: "goblin", count: 2 });
+check("玩家加怪物被拒 403", r.status === 403);
+r = await call(env, "POST", `/api/rooms/${code}/encounters`, { token: hostToken, action: "addMonster", monsterId: "goblin", count: 3 });
+const goblins = r.data.room.combat.entries.filter(e=>e.name.startsWith("哥布林"));
+check("怪物一鍵入先攻 x3 帶 HP/AC", goblins.length === 3 && goblins[0].hp === 7 && goblins[0].ac === 15);
+check("怪物棋子上圖", r.data.room.tokens.some(t=>t.label.startsWith("哥布林")));
+r = await call(env, "POST", `/api/rooms/${code}/encounters`, { token: hostToken, action: "addMonster", monsterId: "not-a-monster" });
+check("未知怪物 404", r.status === 404);
+r = await call(env, "POST", `/api/rooms/${code}/encounters`, { token: hostToken, action: "customMonster", monster: { name: "霧鰻王", cr: 2, ac: 14, hp: 40, attacks: "咬擊 +6，2d6+3", traits: "霧中隱匿" } });
+check("自訂怪物建立", r.status === 200 && r.data.room.customMonsters.some(m=>m.name==="霧鰻王"));
+const customId = r.data.room.customMonsters[0].id;
+r = await call(env, "POST", `/api/rooms/${code}/encounters`, { token: hostToken, action: "saveEncounter", name: "碼頭伏擊", items: [{monsterId:"wolf",count:2},{monsterId:customId,count:1}] });
+check("Encounter builder 儲存", r.status === 200 && r.data.room.encounters.length === 1);
+const encId = r.data.room.encounters[0].id;
+const beforeEntries = r.data.room.combat.entries.length;
+r = await call(env, "POST", `/api/rooms/${code}/encounters`, { token: hostToken, action: "deployEncounter", encounterId: encId });
+check("Encounter 展開入先攻", r.data.room.combat.entries.length === beforeEntries + 3 && r.data.room.messages.at(-1).text.includes("碼頭伏擊"));
+r = await call(env, "POST", `/api/rooms/${code}/encounters`, { token: hostToken, action: "saveEncounter", name: "空", items: [{monsterId:"bogus",count:1}] });
+check("空 encounter 拒絕 400", r.status === 400);
+
+// 舊房間相容：新欄位預設存在
+r = await call(env, "POST", "/api/rooms", { name: "相容測試", hostName: "DM" });
+check("新房間含 map/handouts/recaps/discord 預設", !!r.data.room.map && Array.isArray(r.data.room.handouts) && Array.isArray(r.data.room.recaps) && r.data.room.discordUrl === null);
+
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

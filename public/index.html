@@ -213,6 +213,29 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
 .cell .token-label{position:relative;z-index:1;background:rgba(253,243,220,.88);padding:0 3px;border-radius:2px}
 .adv-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
 .dm-note{background:linear-gradient(90deg,rgba(88,24,13,.10),transparent);border-left:4px solid var(--burgundy);padding:6px 10px}
+
+.map-wrap{position:relative;border:2px solid var(--gold2);border-radius:4px;overflow:hidden;background:#e9d9ae}
+.map-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.92}
+.map-bg.builtin-parchment-grid{background:radial-gradient(circle at 30% 20%,#f7ead0,#e6cf9e 60%,#d9bd82)}
+.map-bg.builtin-harbor-docks{background:linear-gradient(180deg,#9db8b0 0 45%,#6f8f86 45% 55%,#c9a86a 55%),repeating-linear-gradient(90deg,transparent 0 46px,rgba(88,24,13,.35) 46px 52px)}
+.map-bg.builtin-tomb-chamber{background:radial-gradient(circle at 50% 50%,#8a7a5c,#4a3f30 75%),repeating-linear-gradient(0deg,transparent 0 38px,rgba(0,0,0,.25) 38px 40px)}
+.map-bg.builtin-manor-hall{background:linear-gradient(90deg,#5a2a3a,#7a3a4a 50%,#5a2a3a),repeating-linear-gradient(0deg,transparent 0 52px,rgba(232,210,154,.25) 52px 55px)}
+.map-bg.builtin-skywhale-deck{background:linear-gradient(180deg,#bcd8e8,#eef6fb 55%,#d8c8a8 56%)}
+.map-bg.builtin-forest-clearing{background:radial-gradient(circle at 50% 45%,#cfe0ae,#7a9a5a 65%,#3f5a34)}
+#grid{position:relative;display:grid;gap:0}
+.cell{aspect-ratio:1;border:1px solid rgba(88,24,13,.35);display:flex;align-items:center;justify-content:center;font-size:11px;cursor:pointer;min-height:34px}
+.cell.fog{background:rgba(24,16,10,.88)!important;color:#c9ad6a}
+.cell.fog .token-face,.cell.fog .token-label{display:none}
+.handout-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.handout-card{border:1px solid var(--gold2);border-radius:4px;padding:8px;background:#fdf6e3}
+.handout-card img{width:100%;height:110px;object-fit:cover;border-radius:3px}
+.modal{position:fixed;inset:0;background:rgba(20,10,5,.82);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal-box{background:#fdf6e3;border:3px double var(--gold2);max-width:760px;width:100%;max-height:90vh;overflow:auto;padding:16px;border-radius:6px}
+.modal-box img{width:100%;max-height:60vh;object-fit:contain}
+.chip{display:inline-block;border:1px solid var(--gold2);border-radius:999px;padding:1px 8px;margin:2px;font-size:12px;background:#fff8e6}
+.slot-pip{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid var(--burgundy);margin:1px;vertical-align:middle}
+.slot-pip.used{background:var(--burgundy)}
+.monster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 </style>
 </head>
 <body>
@@ -278,14 +301,22 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
       <button id="aiCompanionBtn" class="ghost">🤖 請 AI 隊友行動</button>
     </div>
     <div class="card">
-      <h2><span class="chap">Battle Map</span>戰棋（10×8）</h2>
+      <h2><span class="chap">Handouts</span>場景圖／Handout</h2>
+      <div id="handoutView"></div><div id="handoutHost"></div>
+    </div>
+    <div class="card">
+      <h2><span class="chap">Session Recap</span>上回提要與劇情記憶</h2>
+      <div id="recapView"></div><div id="recapHost"></div>
+    </div>
+    <div class="card">
+      <h2><span class="chap">Battle Map</span>戰棋地圖</h2><div id="mapTools"></div>
       <div class="row">
         <div><label>棋子名稱</label><input id="tokenLabel" maxlength="20" placeholder="角色名縮寫"></div>
         <div><label>顏色</label><input id="tokenColor" type="color" value="#822000"></div>
       </div>
       <button id="tokenAdd" class="small">新增棋子到左上角</button>
       <span class="muted">點棋子選取，再點格子移動（只能移自己的，DM 可移全部）。</span>
-      <div id="grid" style="margin-top:10px"></div>
+      <div class="map-wrap" style="margin-top:10px"><div class="map-bg" id="mapBg"></div><div id="grid"></div></div><p class="muted" id="fogHint"></p>
     </div>
   </section>
 
@@ -323,7 +354,20 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
       <label>技能／熟練</label><input id="chSkills" maxlength="300" placeholder="察覺、隱匿、運動…">
       <label>裝備</label><textarea id="chInventory" maxlength="500"></textarea>
       <label>筆記</label><textarea id="chNotes" maxlength="1000"></textarea>
+      <h3>法術與資源</h3>
+      <div class="row"><div><label>XP</label><input id="chXp" type="number" value="0"></div>
+      <div><label>臨時 HP</label><input id="chTempHp" type="number" value="0"></div>
+      <div><label>生命骰</label><select id="chHitDie"><option value="6">d6</option><option value="8" selected>d8</option><option value="10">d10</option><option value="12">d12</option></select></div></div>
+      <div id="spellSlotRow" class="row"></div>
+      <label>已知法術（SRD，逗號分隔）</label><input id="chSpellsKnown" maxlength="600" placeholder="火焰箭、魔法飛彈">
+      <div id="spellPicker" class="muted"></div>
+      <label>已準備法術（逗號分隔）</label><input id="chSpellsPrepared" maxlength="600">
+      <label>裝備清單（每行：名稱 x數量）</label><textarea id="chEquipmentItems" maxlength="1200" placeholder="長劍 x1&#10;治療藥水 x2"></textarea>
+      <div class="row"><div><label>金幣 gp</label><input id="chGp" type="number" value="0"></div>
+      <div><label>銀幣 sp</label><input id="chSp" type="number" value="0"></div>
+      <div><label>銅幣 cp</label><input id="chCp" type="number" value="0"></div></div>
       <button id="chSave">儲存角色</button>
+      <div id="charActions"></div>
     </div>
   </section>
 
@@ -333,6 +377,10 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
       <h2><span class="chap">Combat</span>先攻與戰鬥</h2>
       <div id="combatView"></div>
       <div id="combatHost"></div>
+    </div>
+    <div class="card">
+      <h2><span class="chap">Bestiary</span>怪物／NPC 庫與 Encounter</h2>
+      <div id="monsterView"></div>
     </div>
   </section>
 
@@ -351,6 +399,7 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
   </section>
 </main>
 
+<div id="handoutModal" class="modal hidden"></div>
 <nav class="tabs hidden" id="tabs">
   <button data-tab="table" class="on"><span class="ic">⚜</span>桌面</button>
   <button data-tab="characters"><span class="ic">♞</span>角色</button>
@@ -361,9 +410,10 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
 
 <script>
 const $=id=>document.getElementById(id);
-const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[]};
+const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[]};
 const ABIL=[["str","力量"],["dex","敏捷"],["con","體質"],["int","智力"],["wis","感知"],["cha","魅力"]];
 $("abilityRow").innerHTML=ABIL.map(([k,n])=>`<div><label>${n}</label><input id="ab-${k}" type="number" value="10" min="1" max="30"></div>`).join("");
+$("spellSlotRow").innerHTML=[1,2,3,4,5].map(lv=>`<div><label>${lv} 環法術位上限</label><input id="slot-${lv}" type="number" value="0" min="0" max="20"></div>`).join("");
 $("diceBtns").innerHTML=[4,6,8,10,12,20,100].map(s=>`<button class="ghost" data-sides="${s}">d${s}</button>`).join("");
 const SCENARIO_META=[
 {id:"mistbell-harbor",title:"霧汐港與沉鐘",genre:"海岸懸疑",tone:"潮濕、陰鬱、帶一點溫情",level:"1–3 級",party:"3–5 人",duration:"2–3 小時",playerHandout:"守燈人失蹤，燈塔的光往海裡照；今晚漲潮前查清沉鐘的秘密。"},
@@ -486,7 +536,13 @@ $("sendBtn").onclick=async()=>{const t=$("msgText").value.trim();if(!t)return;aw
 $("diceBtns").addEventListener("click",e=>{const s=e.target.dataset.sides;if(!s)return;
   post("roll",{sides:+s,count:1,modifier:+$("rollMod").value||0,advantage:$("rollAdv").value||undefined,label:$("rollLabel").value,characterId:$("speakAs").value||undefined}).catch(()=>{})});
 $("chSave").onclick=()=>{const abilities={};ABIL.forEach(([k])=>abilities[k]=+$("ab-"+k).value);
-  post("characters",{character:{id:state.myCharacterId||undefined,name:$("chName").value,level:+$("chLevel").value,ancestry:$("chAncestry").value,className:$("chClass").value,abilities,hp:+$("chHp").value,maxHp:+$("chMaxHp").value,ac:+$("chAc").value,speed:+$("chSpeed").value,skills:$("chSkills").value,inventory:$("chInventory").value,notes:$("chNotes").value,portraitId:state.portraitId||undefined,portraitUrl:$("chPortraitUrl").value.trim()||undefined}}).then(()=>{state.formLoadedFor=null}).catch(()=>{})};
+  post("characters",{character:{id:state.myCharacterId||undefined,name:$("chName").value,level:+$("chLevel").value,ancestry:$("chAncestry").value,className:$("chClass").value,abilities,hp:+$("chHp").value,maxHp:+$("chMaxHp").value,ac:+$("chAc").value,speed:+$("chSpeed").value,skills:$("chSkills").value,inventory:$("chInventory").value,notes:$("chNotes").value,portraitId:state.portraitId||undefined,portraitUrl:$("chPortraitUrl").value.trim()||undefined,
+xp:+$("chXp").value||0,tempHp:+$("chTempHp").value||0,hitDice:{die:+$("chHitDie").value,total:+$("chLevel").value||1},
+spellSlots:Object.fromEntries([1,2,3,4,5,6,7,8,9].map(lv=>[lv,{max:+($("slot-"+lv)?.value||0),used:state.mySlotsUsed?.[lv]||0}])),
+spellsKnown:$("chSpellsKnown").value.split(/[,，]/).map(x=>x.trim()).filter(Boolean),
+spellsPrepared:$("chSpellsPrepared").value.split(/[,，]/).map(x=>x.trim()).filter(Boolean),
+equipmentItems:$("chEquipmentItems").value.split("\n").filter(Boolean).map(line=>{const m=line.match(/^(.+?)\s*x\s*(\d+)$/i);return m?{name:m[1].trim(),qty:+m[2]}:{name:line.trim(),qty:1}}),
+currency:{gp:+$("chGp").value||0,sp:+$("chSp").value||0,cp:+$("chCp").value||0}}}).then(()=>{state.formLoadedFor=null}).catch(()=>{})};
 $("chClass").onchange=updatePortraitPreview;$("chPortraitUrl").oninput=updatePortraitPreview;
 $("tokenAdd").onclick=()=>post("tokens",{action:"add",tokenData:{label:$("tokenLabel").value||undefined,color:$("tokenColor").value,x:0,y:0,characterId:state.myCharacterId||undefined}}).catch(()=>{});
 $("aiDmBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="🎭 AI DM 思考中…";
@@ -499,6 +555,123 @@ $("tabs").addEventListener("click",e=>{const t=e.target.dataset.tab;if(!t)return
   ["table","characters","combat","adventure","rules"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==t))});
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+function slotPips(c){if(!c.spellSlots)return"";return Object.entries(c.spellSlots).filter(([,v])=>v.max>0).map(([lv,v])=>`<span class="chip">${lv}環 ${Array.from({length:v.max},(_,i)=>`<span class="slot-pip ${i<v.used?"used":""}"></span>`).join("")} ${v.max-v.used}/${v.max}</span>`).join("")}
+function renderTop5(r){
+  // Discord 語音按鈕（房間列）
+  // Handouts
+  const handouts=r.handouts||[];
+  $("handoutView").innerHTML=handouts.length?`<div class="handout-grid">${handouts.map(h=>`<div class="handout-card">${h.imageUrl?`<img src="${esc(h.imageUrl)}" alt="${esc(h.title)}" loading="lazy" referrerpolicy="no-referrer">`:""}<b>${esc(h.title)}</b>${h.revealed?"":' <span class="badge">草稿</span>'}<p class="muted">${esc(h.caption||"")}</p><button class="small ghost" data-handout-open="${h.id}">放大查看</button>${r.isHost?`<button class="small ghost" data-handout-toggle="${h.id}">${h.revealed?"收回":"展示給全團"}</button><button class="small ghost" data-handout-del="${h.id}">刪除</button>`:""}</div>`).join("")}</div>`:'<p class="muted">尚無 handout。DM 可展示場景圖、信件或 NPC 肖像給全團。</p>';
+  $("handoutView").querySelectorAll("[data-handout-open]").forEach(b=>b.onclick=()=>{const h=handouts.find(x=>x.id===b.dataset.handoutOpen);if(!h)return;
+    $("handoutModal").innerHTML=`<div class="modal-box"><h2>${esc(h.title)}</h2>${h.imageUrl?`<img src="${esc(h.imageUrl)}" alt="${esc(h.title)}" referrerpolicy="no-referrer">`:""}<p>${esc(h.caption||"")}</p><button id="handoutClose">關閉</button></div>`;
+    $("handoutModal").classList.remove("hidden");$("handoutClose").onclick=()=>$("handoutModal").classList.add("hidden");});
+  if(r.isHost){
+    $("handoutView").querySelectorAll("[data-handout-toggle]").forEach(b=>b.onclick=()=>{const h=handouts.find(x=>x.id===b.dataset.handoutToggle);post("handouts",{action:h.revealed?"hide":"reveal",handoutId:h.id}).catch(()=>{})});
+    $("handoutView").querySelectorAll("[data-handout-del]").forEach(b=>b.onclick=()=>post("handouts",{action:"delete",handoutId:b.dataset.handoutDel}).catch(()=>{}));
+    $("handoutHost").innerHTML=`<h3>DM 新增 Handout</h3><label>標題</label><input id="hoTitle" maxlength="80" placeholder="例如：守燈人的信">
+      <label>圖片網址（https，可留空）</label><input id="hoUrl" maxlength="500" placeholder="https://example.com/scene.png">
+      <label>說明文字</label><textarea id="hoCaption" maxlength="1000"></textarea>
+      <div class="row"><button class="small" id="hoReveal">展示給全團</button><button class="small ghost" id="hoDraft">存為草稿</button></div>`;
+    const createHo=revealed=>post("handouts",{action:"create",title:$("hoTitle").value,imageUrl:$("hoUrl").value.trim()||undefined,caption:$("hoCaption").value,revealed}).catch(()=>{});
+    $("hoReveal").onclick=()=>createHo(true);$("hoDraft").onclick=()=>createHo(false);
+  } else $("handoutHost").innerHTML="";
+  // Recap / story memory
+  const recaps=r.recaps||[], mem=r.storyMemory||{};
+  $("recapView").innerHTML=(mem.summary?`<p><b>劇情記憶</b></p><p>${esc(mem.summary)}</p>`:"")+(mem.threads?`<p><b>未解線索</b></p><p>${esc(mem.threads)}</p>`:"")+(mem.npcNotes?`<p><b>NPC 筆記</b></p><p>${esc(mem.npcNotes)}</p>`:"")
+    +(recaps.length?recaps.slice().reverse().map(x=>`<div class="handout-card" style="margin:8px 0"><b>${esc(x.title)}</b> <span class="muted">${x.source==="ai"?"AI 產生":"手動"} · ${esc((x.at||"").slice(0,10))}</span><p>${esc(x.text)}</p></div>`).join(""):'<p class="muted">尚無提要。結束一場後，DM 可用 AI 產生或手動撰寫，下場 AI DM 會自動記得。</p>');
+  if(r.isHost){
+    const last=recaps.at(-1);
+    $("recapHost").innerHTML=`<h3>DM 提要工具</h3>
+      <button class="small" id="recapGen">🤖 AI 產生本場提要</button>
+      <label>提要標題</label><input id="recapTitle" maxlength="80" value="${esc(last?last.title:"")}">
+      <label>提要內容（可編輯 AI 結果）</label><textarea id="recapText" maxlength="4000">${esc(last?last.text:"")}</textarea>
+      <label>劇情記憶（注入 AI context）</label><textarea id="memSummary" maxlength="2000">${esc(mem.summary||"")}</textarea>
+      <label>未解線索</label><textarea id="memThreads" maxlength="2000">${esc(mem.threads||"")}</textarea>
+      <label>NPC 筆記</label><textarea id="memNpc" maxlength="2000">${esc(mem.npcNotes||"")}</textarea>
+      <button class="small ghost" id="recapSave">儲存提要與記憶</button>`;
+    $("recapGen").onclick=async e=>{e.target.disabled=true;e.target.textContent="AI 整理中…";try{await post("recap",{action:"generate"})}catch(_){}e.target.disabled=false;e.target.textContent="🤖 AI 產生本場提要"};
+    $("recapSave").onclick=()=>post("recap",{action:"save",recapId:last?.id,title:$("recapTitle").value,text:$("recapText").value,summary:$("memSummary").value,threads:$("memThreads").value,npcNotes:$("memNpc").value}).catch(()=>{});
+  } else $("recapHost").innerHTML="";
+  // Map tools
+  const m=r.map||{cols:10,rows:8,revealed:[],fogEnabled:false,builtin:"parchment-grid"};
+  $("fogHint").textContent=m.fogEnabled?(r.isHost?"Fog 開啟：開啟「揭露模式」後點格子揭露/遮蔽，玩家只看得到已揭露區與自己的棋子。":"Fog 開啟：未揭露區被迷霧遮住。"):"";
+  if(r.isHost){
+    $("mapTools").innerHTML=`<div class="row"><div><label>內建地圖</label><select id="mapBuiltin">${(state.builtinMaps.length?state.builtinMaps:[{id:"parchment-grid",name:"羊皮紙戰棋"}]).map(b=>`<option value="${b.id}" ${b.id===m.builtin?"selected":""}>${esc(b.name)}</option>`).join("")}</select></div>
+      <div><label>地圖圖片網址（https，優先於內建）</label><input id="mapUrl" maxlength="500" value="${esc(m.imageUrl||"")}" placeholder="https://example.com/map.png"></div></div>
+      <div class="row"><div><label>欄數</label><input id="mapCols" type="number" value="${m.cols}" min="4" max="30"></div>
+      <div><label>列數</label><input id="mapRows" type="number" value="${m.rows}" min="4" max="30"></div>
+      <div><label>Fog of war</label><select id="mapFog"><option value="off" ${!m.fogEnabled?"selected":""}>關閉</option><option value="on" ${m.fogEnabled?"selected":""}>開啟</option></select></div></div>
+      <button class="small" id="mapApply">套用地圖設定</button>
+      <button class="small ghost" id="fogBrushBtn">${state.fogBrush?"🖌️ 揭露模式：開（點格切換）":"🖌️ 揭露模式：關"}</button>
+      <button class="small ghost" id="fogAll">全部揭露</button><button class="small ghost" id="fogNone">全部遮蔽</button>`;
+    $("mapApply").onclick=()=>post("map",{action:"set",builtin:$("mapBuiltin").value,imageUrl:$("mapUrl").value.trim()||null,cols:+$("mapCols").value,rows:+$("mapRows").value,fogEnabled:$("mapFog").value==="on"}).catch(()=>{});
+    $("fogBrushBtn").onclick=()=>{state.fogBrush=!state.fogBrush;render()};
+    $("fogAll").onclick=()=>post("map",{action:"revealAll"}).catch(()=>{});
+    $("fogNone").onclick=()=>post("map",{action:"hideAll"}).catch(()=>{});
+  } else $("mapTools").innerHTML="";
+  // Character actions (own character)
+  const mine=r.characters.filter(c=>c.ownerId===state.playerId);
+  const mc=mine[0];
+  if(mc){
+    state.mySlotsUsed=Object.fromEntries(Object.entries(mc.spellSlots||{}).map(([lv,v])=>[lv,v.used]));
+    $("charActions").innerHTML=`<h3>${esc(mc.name)} 快速操作</h3>
+      <p class="muted">XP ${mc.xp||0} · 生命骰 d${mc.hitDice?.die||8} 剩 ${(mc.hitDice?.total||1)-(mc.hitDice?.used||0)}/${mc.hitDice?.total||1} · 死亡豁免 成功 ${mc.deathSaves?.success||0}/3 失敗 ${mc.deathSaves?.failure||0}/3</p>
+      <div>${slotPips(mc)||'<span class="muted">無法術位（在上方設定上限後儲存）</span>'}</div>
+      <div class="row"><button class="small ghost" id="actShortRest">🌙 短休（花 1 生命骰）</button><button class="small ghost" id="actLongRest">☀️ 長休</button>
+      <button class="small ghost" id="actDeathSave">💀 死亡豁免擲骰</button><button class="small ghost" id="actLevelUp">⭐ 升級</button></div>
+      <div class="row"><div><label>使用法術位環階</label><input id="actSlotLv" type="number" value="1" min="1" max="9"></div>
+      <button class="small ghost" id="actSlotUse">使用法術位</button><button class="small ghost" id="actSlotRestore">回復法術位</button></div>`;
+    const act=body=>post("character-actions",{characterId:mc.id,...body}).then(()=>{state.formLoadedFor=null}).catch(()=>{});
+    $("actShortRest").onclick=()=>act({action:"shortRest",hitDiceSpend:1});
+    $("actLongRest").onclick=()=>act({action:"longRest"});
+    $("actDeathSave").onclick=()=>act({action:"deathSave"});
+    $("actLevelUp").onclick=()=>act({action:"levelUp"});
+    $("actSlotUse").onclick=()=>act({action:"spellSlot",level:+$("actSlotLv").value,use:true});
+    $("actSlotRestore").onclick=()=>act({action:"spellSlot",level:+$("actSlotLv").value,use:false});
+  } else $("charActions").innerHTML="";
+  // Monster library / encounter builder
+  const allMonsters=[...(state.monsters||[]),...(r.customMonsters||[])];
+  const crs=[...new Set(allMonsters.map(x=>x.cr))].sort((a,b)=>a-b);
+  const types=[...new Set(allMonsters.map(x=>x.type))];
+  $("monsterView").innerHTML=`
+    <div class="row"><div><label>搜尋</label><input id="monSearch" placeholder="名稱關鍵字"></div>
+    <div><label>CR</label><select id="monCr"><option value="">全部</option>${crs.map(c=>`<option value="${c}">${c}</option>`).join("")}</select></div>
+    <div><label>類型</label><select id="monType"><option value="">全部</option>${types.map(t=>`<option>${esc(t)}</option>`).join("")}</select></div></div>
+    <div class="monster-grid" id="monsterGrid"></div>
+    ${r.isHost?`<h3>Encounter Builder</h3><div id="encDraft" class="muted">${state.encounterDraft.length?state.encounterDraft.map((it,i)=>{const mm=allMonsters.find(x=>x.id===it.monsterId);return `<span class="chip">${esc(mm?mm.name:it.monsterId)} x${it.count} <button class="small ghost" data-enc-remove="${i}">✕</button></span>`}).join(""):"在怪物卡按「加入遭遇」組隊，再儲存或直接展開。"}</div>
+    <div class="row"><div><label>遭遇名稱</label><input id="encName" maxlength="60" placeholder="例如：碼頭伏擊"></div></div>
+    <button class="small" id="encSave">儲存遭遇</button>
+    <div>${(r.encounters||[]).map(e=>`<p><b>${esc(e.name)}</b> <span class="muted">${e.items.map(it=>{const mm=allMonsters.find(x=>x.id===it.monsterId);return esc(mm?mm.name:it.monsterId)+" x"+it.count}).join("、")}</span> <button class="small ghost" data-enc-deploy="${e.id}">展開上圖入先攻</button><button class="small ghost" data-enc-del="${e.id}">刪除</button></p>`).join("")}</div>
+    <h3>自訂怪物／NPC</h3>
+    <div class="row"><div><label>名稱</label><input id="cmName" maxlength="40"></div><div><label>CR</label><input id="cmCr" type="number" step="0.125" value="1"></div>
+    <div><label>AC</label><input id="cmAc" type="number" value="12"></div><div><label>HP</label><input id="cmHp" type="number" value="20"></div></div>
+    <label>攻擊</label><input id="cmAttacks" maxlength="300"><label>特性</label><input id="cmTraits" maxlength="300">
+    <button class="small ghost" id="cmAdd">新增自訂怪物</button>`:'<p class="muted">怪物庫由 DM 操作；玩家可瀏覽 SRD 怪物資料。</p>'}
+    <p class="muted">怪物資料依 SRD 5.1（CC-BY 4.0）精簡整理。</p>`;
+  const drawMonsters=()=>{
+    const q=($("monSearch").value||"").trim(), cr=$("monCr").value, ty=$("monType").value;
+    const list=allMonsters.filter(x=>(!q||x.name.includes(q))&&(cr===""||String(x.cr)===cr)&&(!ty||x.type===ty));
+    $("monsterGrid").innerHTML=list.map(x=>`<div class="statblock"><div class="sb-name">${esc(x.name)}</div><div class="sb-sub">${esc(x.type)} · CR ${x.cr}</div>
+      <p class="sb-line"><b>AC</b> ${x.ac}　<b>HP</b> ${x.hp}　<b>速度</b> ${x.speed} 呎</p>
+      <p class="sb-line">${esc(x.attacks||"")}</p>${x.traits&&x.traits!=="—"?`<p class="sb-line muted">${esc(x.traits)}</p>`:""}
+      ${r.isHost?`<div class="row"><input type="number" value="1" min="1" max="20" id="cnt-${esc(x.id)}" style="max-width:70px">
+      <button class="small" data-mon-add="${esc(x.id)}">上圖入先攻</button><button class="small ghost" data-mon-enc="${esc(x.id)}">加入遭遇</button></div>`:""}</div>`).join("")||'<p class="muted">沒有符合的怪物。</p>';
+    if(r.isHost){
+      $("monsterGrid").querySelectorAll("[data-mon-add]").forEach(b=>b.onclick=()=>post("encounters",{action:"addMonster",monsterId:b.dataset.monAdd,count:+($("cnt-"+b.dataset.monAdd)?.value||1)}).catch(()=>{}));
+      $("monsterGrid").querySelectorAll("[data-mon-enc]").forEach(b=>b.onclick=()=>{state.encounterDraft.push({monsterId:b.dataset.monEnc,count:+($("cnt-"+b.dataset.monEnc)?.value||1)});render()});
+    }
+  };
+  ["monSearch","monCr","monType"].forEach(id=>$(id).oninput=drawMonsters);
+  drawMonsters();
+  if(r.isHost){
+    $("monsterView").querySelectorAll("[data-enc-remove]").forEach(b=>b.onclick=()=>{state.encounterDraft.splice(+b.dataset.encRemove,1);render()});
+    $("monsterView").querySelectorAll("[data-enc-deploy]").forEach(b=>b.onclick=()=>post("encounters",{action:"deployEncounter",encounterId:b.dataset.encDeploy}).catch(()=>{}));
+    $("monsterView").querySelectorAll("[data-enc-del]").forEach(b=>b.onclick=()=>post("encounters",{action:"deleteEncounter",encounterId:b.dataset.encDel}).catch(()=>{}));
+    $("encSave").onclick=()=>post("encounters",{action:"saveEncounter",name:$("encName").value,items:state.encounterDraft}).then(()=>{state.encounterDraft=[]}).catch(()=>{});
+    $("cmAdd").onclick=()=>post("encounters",{action:"customMonster",monster:{name:$("cmName").value,cr:+$("cmCr").value,ac:+$("cmAc").value,hp:+$("cmHp").value,attacks:$("cmAttacks").value,traits:$("cmTraits").value}}).catch(()=>{});
+  }
+}
+
 function render(){
   const r=state.room;if(!r)return;
   $("entry").classList.add("hidden");$("tabs").classList.remove("hidden");
@@ -506,7 +679,10 @@ function render(){
   const link=location.origin+location.pathname+"?room="+r.code;
   $("roomBar").innerHTML=`<span class="badge">房間 ${esc(r.code)}</span>${r.aiDm?'<span class="badge">🎭 AI DM 開啟中</span>':""}<span class="badge">${r.players.length} 人</span>
     <button class="small ghost" id="copyLink">複製邀請連結</button> <span class="muted">${esc(link)}</span>`;
+  if(r.discordUrl)$("roomBar").innerHTML+=` <a href="${esc(r.discordUrl)}" target="_blank" rel="noopener"><button class="small">🎧 加入 Discord 語音</button></a>`;
+  if(r.isHost)$("roomBar").innerHTML+=` <span class="row" style="display:inline-flex;gap:6px;vertical-align:middle"><input id="discordUrl" maxlength="500" placeholder="Discord 語音邀請連結" value="${esc(r.discordUrl||"")}" style="max-width:260px"><button class="small ghost" id="discordSave">儲存語音連結</button></span>`;
   $("copyLink").onclick=()=>navigator.clipboard?.writeText(link).then(()=>err("邀請連結已複製，貼給朋友即可。"));
+  if(r.isHost&&$("discordSave"))$("discordSave").onclick=()=>post("settings",{discordUrl:$("discordUrl").value.trim()||null}).catch(()=>{});
   // 紀錄
   $("log").innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span> ${esc(m.text)}</div></div>`).join("");
   $("log").scrollTop=$("log").scrollHeight;
@@ -517,7 +693,12 @@ function render(){
       ABIL.forEach(([k])=>$("ab-"+k).value=c.abilities[k]);
       $("chHp").value=c.hp;$("chMaxHp").value=c.maxHp;$("chAc").value=c.ac;$("chSpeed").value=c.speed;
       $("chSkills").value=c.skills||"";$("chInventory").value=c.inventory||"";$("chNotes").value=c.notes||"";
-      state.portraitId=c.portraitId||null;$("chPortraitUrl").value=c.portraitUrl||"";renderPortraitGrid();}}
+      state.portraitId=c.portraitId||null;$("chPortraitUrl").value=c.portraitUrl||"";renderPortraitGrid();
+      $("chXp").value=c.xp||0;$("chTempHp").value=c.tempHp||0;$("chHitDie").value=String(c.hitDice?.die||8);
+      [1,2,3,4,5].forEach(lv=>{const el=$("slot-"+lv);if(el)el.value=c.spellSlots?.[lv]?.max||0});
+      $("chSpellsKnown").value=(c.spellsKnown||[]).join("、");$("chSpellsPrepared").value=(c.spellsPrepared||[]).join("、");
+      $("chEquipmentItems").value=(c.equipmentItems||[]).map(it=>it.name+" x"+it.qty).join("\n");
+      $("chGp").value=c.currency?.gp||0;$("chSp").value=c.currency?.sp||0;$("chCp").value=c.currency?.cp||0;}}
   $("speakAs").innerHTML='<option value="">用顯示名稱</option>'+mine.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
   // AI 區
   $("aiState").textContent=state.aiConfigured
@@ -530,21 +711,34 @@ function render(){
     $("toggleAiDm").onclick=()=>post("settings",{aiDm:!r.aiDm}).catch(()=>{});
     $("addCompanion").onclick=()=>post("settings",{aiCompanion:r.aiCompanion?null:{name:"霧子",className:"遊俠",personality:"沉穩、好奇心強，說話簡短"}}).catch(()=>{});
   }
-  // 棋盤
+  // 棋盤（地圖圖片/內建底圖 + fog）
+  const map=r.map||{cols:10,rows:8,revealed:[],fogEnabled:false,builtin:"parchment-grid"};
+  const revealed=new Set(map.revealed||[]);
+  const bg=$("mapBg");
+  bg.className="map-bg builtin-"+(map.builtin||"parchment-grid");
+  bg.style.backgroundImage=map.imageUrl?`url("${map.imageUrl.replace(/"/g,"")}")`:"";
+  $("grid").style.gridTemplateColumns=`repeat(${map.cols},1fr)`;
   let cells="";
-  for(let y=0;y<8;y++)for(let x=0;x<10;x++){
+  for(let y=0;y<map.rows;y++)for(let x=0;x<map.cols;x++){
+    const fogged=map.fogEnabled&&!revealed.has(x+","+y);
     const toks=r.tokens.filter(t=>t.x===x&&t.y===y);
-    cells+=`<div class="cell ${toks.some(t=>t.id===state.selectedToken)?"sel":""}" data-x="${x}" data-y="${y}">${toks.map(t=>`<span class="token-face" data-token="${t.id}">${t.portraitUrl?`<img src="${esc(t.portraitUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:portraitSVG(t.portraitId||"human-fighter")}</span><span class="token-label" data-token="${t.id}" style="color:${esc(t.color)};font-weight:700">${esc(t.label)}</span>`).join(" ")}</div>`;
+    cells+=`<div class="cell ${fogged?"fog":""} ${toks.some(t=>t.id===state.selectedToken)?"sel":""}" data-x="${x}" data-y="${y}" title="${fogged?"迷霧":""}">${fogged&&!r.isHost?"☁":toks.map(t=>`<span class="token-face" data-token="${t.id}">${t.portraitUrl?`<img src="${esc(t.portraitUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:portraitSVG(t.portraitId||"human-fighter")}</span><span class="token-label" data-token="${t.id}" style="color:${esc(t.color)};font-weight:700">${esc(t.label)}</span>`).join(" ")}</div>`;
   }
   $("grid").innerHTML=cells;
   $("grid").querySelectorAll(".cell").forEach(cell=>cell.onclick=()=>{
+    const cx=+cell.dataset.x, cy=+cell.dataset.y;
+    if(r.isHost&&state.fogBrush){const isRev=revealed.has(cx+","+cy);post("map",{action:isRev?"hide":"reveal",cells:[{x:cx,y:cy}]}).catch(()=>{});return}
     const tokEl=cell.querySelector("[data-token]");
     if(tokEl&&state.selectedToken!==tokEl.dataset.token){state.selectedToken=tokEl.dataset.token;render();return}
-    if(state.selectedToken)post("tokens",{action:"move",tokenData:{id:state.selectedToken,x:+cell.dataset.x,y:+cell.dataset.y}}).catch(()=>{});
+    if(state.selectedToken)post("tokens",{action:"move",tokenData:{id:state.selectedToken,x:cx,y:cy}}).catch(()=>{});
   });
   // 隊伍
   const mod=v=>{const m=Math.floor((v-10)/2);return (m>=0?"+":"")+m};
-  $("party").innerHTML=r.characters.length?r.characters.map(c=>`<div class="statblock"><div class="sb-head">${portraitHTML(c.portraitId,c.portraitUrl,"md")}<div><div class="sb-name">${esc(c.name)}</div><div class="sb-sub">${esc(c.ancestry)} ${esc(c.className)}，${c.level} 級 · 玩家：${esc(c.ownerName)}</div></div></div><p class="sb-line"><b>護甲等級</b> ${c.ac}　<b>生命值</b> ${c.hp}／${c.maxHp}　<b>速度</b> ${c.speed} 呎</p><div class="abilities">${ABIL.map(([k,n])=>`<div><b>${n}</b><span>${c.abilities[k]}</span><i>(${mod(c.abilities[k])})</i></div>`).join("")}</div>${c.skills?`<p class="sb-line"><b>技能</b> ${esc(c.skills)}</p>`:""}${c.inventory?`<p class="sb-line"><b>裝備</b> ${esc(c.inventory)}</p>`:""}</div>`).join(""):'<p class="muted">尚無角色，在下方建立你的角色。</p>';
+  $("party").innerHTML=r.characters.length?r.characters.map(c=>`<div class="statblock"><div class="sb-head">${portraitHTML(c.portraitId,c.portraitUrl,"md")}<div><div class="sb-name">${esc(c.name)}</div><div class="sb-sub">${esc(c.ancestry)} ${esc(c.className)}，${c.level} 級 · 玩家：${esc(c.ownerName)}</div></div></div><p class="sb-line"><b>護甲等級</b> ${c.ac}　<b>生命值</b> ${c.hp}／${c.maxHp}　<b>速度</b> ${c.speed} 呎</p><div class="abilities">${ABIL.map(([k,n])=>`<div><b>${n}</b><span>${c.abilities[k]}</span><i>(${mod(c.abilities[k])})</i></div>`).join("")}</div>${c.skills?`<p class="sb-line"><b>技能</b> ${esc(c.skills)}</p>`:""}${c.inventory?`<p class="sb-line"><b>裝備</b> ${esc(c.inventory)}</p>`:""}
+${(c.equipmentItems||[]).length?`<p class="sb-line"><b>物品</b> ${c.equipmentItems.map(it=>esc(it.name)+" x"+it.qty).join("、")}</p>`:""}
+${slotPips(c)?`<p class="sb-line"><b>法術位</b> ${slotPips(c)}</p>`:""}
+${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsPrepared.map(esc).join("、")}</p>`:(c.spellsKnown||[]).length?`<p class="sb-line"><b>已知法術</b> ${c.spellsKnown.map(esc).join("、")}</p>`:""}
+<p class="sb-line muted">XP ${c.xp||0} · ${c.currency?.gp||0} gp ${c.currency?.sp||0} sp ${c.currency?.cp||0} cp${c.tempHp?` · 臨時 HP ${c.tempHp}`:""}${(c.deathSaves?.success||c.deathSaves?.failure)?` · 死亡豁免 ✓${c.deathSaves.success} ✗${c.deathSaves.failure}`:""}</p></div>`).join(""):'<p class="muted">尚無角色，在下方建立你的角色。</p>';
   if(r.aiCompanion)$("party").innerHTML+=`<div class="statblock"><div class="sb-head">${portraitHTML(r.aiCompanion.portraitId||"ai-companion",r.aiCompanion.portraitUrl,"md")}<div><div class="sb-name">🤖 ${esc(r.aiCompanion.name)}</div><div class="sb-sub">AI 隊友 · ${esc(r.aiCompanion.className)} · ${esc(r.aiCompanion.personality||"")}</div></div></div></div>`;
   // 戰鬥
   const cb=r.combat;
@@ -580,13 +774,17 @@ function render(){
   $("advExtra").innerHTML=section("登場人物",r.adventure.npcs)+section("重要地點",r.adventure.locations)+section("遭遇",r.adventure.encounters)+section("劇情鉤子",r.adventure.hooks);
   $("advSwitch").innerHTML=r.isHost?`<div class="divider"><span>✦</span></div><label>DM 切換劇本</label><div class="row"><select id="scenarioSwitch">${state.scenarios.map(sc=>`<option value="${sc.id}" ${sc.id===r.adventure.id?"selected":""}>《${esc(sc.title)}》· ${esc(sc.genre)}</option>`).join("")}</select><button class="small ghost" id="scenarioSwitchBtn">切換劇本</button></div><p class="muted">切換會立即同步給全團，DM 筆記仍只有房主看得到。</p>`:"";
   if(r.isHost)$("scenarioSwitchBtn").onclick=()=>post("settings",{scenarioId:$("scenarioSwitch").value}).catch(()=>{});
+  renderTop5(r);
 }
 
 // 啟動：連結代碼 / 還原 session / AI 設定狀態
 (async()=>{
   renderScenarioGrid();renderPortraitGrid();
   try{const cfg=await api("/api/config");state.aiConfigured=cfg.aiConfigured;
-    if(cfg.scenarios&&cfg.scenarios.length){state.scenarios=cfg.scenarios;renderScenarioGrid();}}catch(_){}
+    if(cfg.scenarios&&cfg.scenarios.length){state.scenarios=cfg.scenarios;renderScenarioGrid();}
+    state.monsters=cfg.monsters||[];state.spells=cfg.spells||[];state.builtinMaps=cfg.builtinMaps||[];
+    $("spellPicker").innerHTML=state.spells.length?("SRD 法術速選："+state.spells.map(sp=>`<button type="button" class="chip" data-spell="${esc(sp.name)}" title="${esc(sp.level===0?"戲法":sp.level+"環")} ${esc(sp.school)} ${esc(sp.summary)}">${esc(sp.name)}</button>`).join("")):"";
+    $("spellPicker").querySelectorAll("[data-spell]").forEach(b=>b.onclick=()=>{const cur=$("chSpellsKnown").value;if(!cur.includes(b.dataset.spell))$("chSpellsKnown").value=(cur?cur+"、":"")+b.dataset.spell;});}catch(_){}
   const params=new URLSearchParams(location.search);
   const code=(params.get("room")||"").toUpperCase();
   if(code){$("joinCode").value=code;

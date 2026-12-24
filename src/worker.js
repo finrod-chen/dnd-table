@@ -199,6 +199,141 @@ function resolvePortrait(body, ancestry, className) {
   return { ok: true, portraitId, portraitUrl: checked.url };
 }
 
+// ---- Top 5：地圖 / recap / handout / 角色深度 / 怪物庫 / Discord ----
+export const BUILTIN_MAPS = [
+  { id: "parchment-grid", name: "羊皮紙戰棋", desc: "原創羊皮紙底圖，適合任何遭遇" },
+  { id: "harbor-docks", name: "霧港碼頭", desc: "原創碼頭與倉庫佈局" },
+  { id: "tomb-chamber", name: "古墓墓室", desc: "原創石室與石棺佈局" },
+  { id: "manor-hall", name: "莊園宴會廳", desc: "原創長桌宴會廳佈局" },
+  { id: "skywhale-deck", name: "雲鯨甲板", desc: "原創雲端甲板佈局" },
+  { id: "forest-clearing", name: "森林空地", desc: "原創林間空地佈局" },
+];
+export function validateHttpsUrl(v, label = "圖片") {
+  if (v === undefined || v === null || v === "") return { ok: true, url: null };
+  const url = String(v).trim();
+  if (url.length > 500) return { ok: false, error: `${label}網址太長（上限 500 字元）` };
+  let u; try { u = new URL(url); } catch { return { ok: false, error: `${label}網址格式不正確` }; }
+  if (u.protocol !== "https:") return { ok: false, error: `${label}只接受 https:// 網址` };
+  if (u.username || u.password) return { ok: false, error: `${label}網址不可包含帳號密碼` };
+  if (!u.hostname.includes(".")) return { ok: false, error: `${label}網址主機名稱不正確` };
+  return { ok: true, url };
+}
+export function validateDiscordUrl(v) {
+  if (v === undefined || v === null || v === "") return { ok: true, url: null };
+  const checked = validateHttpsUrl(v, "Discord 連結");
+  if (!checked.ok) return checked;
+  const u = new URL(checked.url);
+  const host = u.hostname.toLowerCase();
+  if (!["discord.gg", "discord.com", "www.discord.com", "discordapp.com"].includes(host)) {
+    return { ok: false, error: "Discord 語音連結只接受 discord.gg 或 discord.com 網址" };
+  }
+  return checked;
+}
+export const XP_THRESHOLDS = [0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000,120000,140000,165000,195000,225000,265000,305000,355000];
+export function levelForXp(xp) { let lv = 1; XP_THRESHOLDS.forEach((t, i) => { if (xp >= t) lv = i + 1; }); return Math.min(20, lv); }
+// SRD 5.1 法術（僅名稱/環階/學派/職業，摘要為原創簡述；CC-BY 4.0）
+export const SPELLS = [
+  ["光亮術",0,"塑能","吟遊詩人/牧師/術士/法師","觸碰物件發光一小時"],
+  ["法師之手",0,"咒法","吟遊詩人/術士/邪術師/法師","幽靈手操控小物件"],
+  ["火焰箭",0,"塑能","術士/法師","遠程火焰攻擊"],
+  ["冷凍射線",0,"塑能","術士/法師","冷凍射線並減速"],
+  ["電爪",0,"塑能","術士/法師","近戰閃電攻擊"],
+  ["聖火術",0,"塑能","牧師","聖光落下，敏捷豁免"],
+  ["維生術",0,"死靈","牧師","穩定瀕死生物"],
+  ["惡毒嘲弄",0,"附魔","吟遊詩人/邪術師","心靈傷害並使下次攻擊劣勢"],
+  ["德魯伊伎倆",0,"變化","德魯伊","小型自然戲法"],
+  ["荊棘鞭",0,"變化","德魯伊","拉近目標的荊棘鞭"],
+  ["魔法飛彈",1,"塑能","術士/法師","三發必中力場飛鏢"],
+  ["護盾術",1,"防護","術士/法師","反應 +5 AC"],
+  ["法師護甲",1,"防護","術士/法師","無甲者 AC 13+敏捷"],
+  ["睡眠術",1,"附魔","吟遊詩人/術士/法師","使低生命生物沉睡"],
+  ["魅惑人類",1,"附魔","吟遊詩人/德魯伊/術士/邪術師/法師","使人類視你為友善"],
+  ["治療傷勢",1,"塑能","吟遊詩人/牧師/德魯伊/聖騎士/遊俠","觸碰回復生命"],
+  ["治癒真言",1,"塑能","吟遊詩人/牧師/德魯伊","附贈動作遠程小治療"],
+  ["祝福術",1,"附魔","牧師/聖騎士","三名盟友攻擊與豁免 +1d4"],
+  ["偵測魔法",1,"預言","吟遊詩人/牧師/德魯伊/聖騎士/遊俠/術士/法師","感知魔法靈光"],
+  ["獵人印記",1,"預言","遊俠","標記目標額外傷害"],
+  ["雷鳴波",1,"塑能","吟遊詩人/德魯伊/術士/法師","雷鳴衝擊推開周圍敵人"],
+  ["燃燒之手",1,"塑能","術士/法師","錐形火焰"],
+  ["隱形術",2,"幻術","吟遊詩人/術士/邪術師/法師","目標隱形至攻擊或施法"],
+  ["迷蹤步",2,"咒法","術士/邪術師/法師","附贈動作短距傳送"],
+  ["蛛網術",2,"咒法","術士/法師","蛛網束縛區域"],
+  ["灼熱射線",2,"塑能","術士/法師","三道火焰射線"],
+  ["次級復原術",2,"防護","吟遊詩人/牧師/德魯伊/聖騎士/遊俠","解除一種狀態或疾病"],
+  ["人類定身術",2,"附魔","吟遊詩人/牧師/德魯伊/術士/邪術師/法師","麻痺一名人類"],
+  ["火球術",3,"塑能","術士/法師","大範圍火焰爆炸"],
+  ["閃電束",3,"塑能","術士/法師","直線閃電"],
+  ["飛行術",3,"變化","術士/邪術師/法師","目標獲得飛行速度"],
+  ["解除魔法",3,"防護","吟遊詩人/牧師/德魯伊/聖騎士/術士/邪術師/法師","解除目標法術效果"],
+  ["死者交談",3,"死靈","吟遊詩人/牧師","向屍體提問"],
+  ["群體治癒真言",3,"塑能","吟遊詩人/牧師/德魯伊","多名盟友小治療"],
+].map(([name, level, school, classes, summary]) => ({ name, level, school, classes, summary }));
+// SRD 5.1 怪物/NPC（精簡 stat block；CC-BY 4.0。攻擊文字為原創簡述）
+export const MONSTERS = [
+  ["goblin","哥布林",0.25,"類人生物",15,7,30,"彎刀 +4，1d6+2 揮砍；短弓 +4，1d6+2 穿刺","靈活逃脫：附贈動作撤離或躲藏"],
+  ["orc","獸人",0.5,"類人生物",13,15,30,"巨斧 +5，1d12+3 揮砍","侵略：附贈動作朝敵人移動"],
+  ["skeleton","骷髏",0.25,"不死生物",13,13,30,"短劍 +4，1d6+2 穿刺；短弓 +4","免疫毒素"],
+  ["zombie","殭屍",0.25,"不死生物",8,22,20,"重擊 +3，1d6+1 鈍擊","不死堅韌：致命傷可能剩 1 HP"],
+  ["wolf","狼",0.25,"野獸",13,11,40,"咬擊 +4，2d4+2 穿刺，可能擊倒","成群戰術：盟友在旁攻擊優勢"],
+  ["giant-rat","巨鼠",0.125,"野獸",12,7,30,"咬擊 +4，1d4+2 穿刺","成群戰術"],
+  ["bandit","強盜",0.125,"類人生物",12,11,30,"彎刀 +3，1d6+1；輕弩 +3","—"],
+  ["cultist","邪教徒",0.125,"類人生物",12,9,30,"彎刀 +3，1d6+1","黑暗虔誠：對魅惑/恐懼豁免優勢"],
+  ["guard","守衛",0.125,"類人生物",16,11,30,"長矛 +3，1d6+1 穿刺","—"],
+  ["acolyte","侍僧",0.25,"類人生物",10,9,30,"棍棒 +2；施法：聖火術、治療傷勢、祝福術","一環法術位 3"],
+  ["bugbear","熊地精",1,"類人生物",16,27,30,"晨星 +4，2d8+2；標槍 +4","奇襲：突襲回合額外傷害"],
+  ["hobgoblin","大地精",0.5,"類人生物",18,11,30,"長劍 +3，1d8+1；長弓 +3","武術優勢：盟友在旁額外傷害"],
+  ["ogre","食人魔",2,"巨人",11,59,40,"巨棒 +6，2d8+4 鈍擊","—"],
+  ["troll","巨魔",5,"巨人",15,84,30,"撕咬 +7，1d6+4；爪擊 +7，2d6+4","再生：每回合回復 10（酸/火抑制）"],
+  ["owlbear","梟熊",3,"怪獸",13,59,40,"喙擊 +7，1d10+5；爪擊 +7，2d8+5","敏銳嗅覺與視覺"],
+  ["mimic","寶箱怪",2,"怪獸",12,58,15,"偽足 +5，1d8+3；咬擊 +5，1d8+3+1d8 酸","形狀變化、黏著"],
+  ["gelatinous-cube","膠質方塊",2,"泥怪",6,84,15,"偽足 +4，3d6 酸；吞噬","透明：未察覺者可能撞入"],
+  ["green-dragon-wyrmling","綠龍雛龍",2,"龍",17,38,30,"咬擊 +4，1d10+2+1d6 毒；毒息","免疫毒素；兩棲"],
+  ["vampire-spawn","吸血鬼衍體",5,"不死生物",15,82,30,"爪擊 +6，2d4+3；咬擊吸血","再生、蛛行、弱點陽光"],
+  ["dire-wolf","恐狼",1,"野獸",14,37,50,"咬擊 +5，2d6+3，可能擊倒","成群戰術"],
+  ["ghoul","食屍鬼",1,"不死生物",12,22,30,"咬擊 +2，2d6+2；爪擊 +4 可能麻痺","免疫毒素與魅惑"],
+  ["gargoyle","石像鬼",2,"元素生物",15,52,30,"撕咬/爪擊 +4，1d6+2","偽裝成石像；抗非魔法武器"],
+  ["npc-innkeeper","NPC・旅店老闆",0,"NPC",10,8,30,"無武裝或棍棒 +2","消息靈通，熟悉鎮上八卦"],
+  ["npc-priest","NPC・神殿祭司",1,"NPC",12,27,30,"棍棒 +3；治療傷勢、祝福術","可提供治療與神聖知識"],
+  ["npc-captain","NPC・衛兵隊長",3,"NPC",18,52,30,"長劍 +5，1d8+3 兩次攻擊","指揮守衛，維護治安"],
+  ["npc-merchant","NPC・行商",0,"NPC",11,12,30,"匕首 +3，1d4+1","販售補給與奇物，消息來源"],
+].map(([id, name, cr, type, ac, hp, speed, attacks, traits]) => ({ id, name, cr, type, ac, hp, speed, attacks, traits }));
+function defaultMap() { return { imageUrl: null, builtin: "parchment-grid", cols: 10, rows: 8, fogEnabled: false, revealed: [] }; }
+function ensureRoomShape(room) {
+  if (!room.map) room.map = defaultMap();
+  if (!Array.isArray(room.handouts)) room.handouts = [];
+  if (!Array.isArray(room.recaps)) room.recaps = [];
+  if (!room.storyMemory) room.storyMemory = { summary: "", threads: "", npcNotes: "" };
+  if (!Array.isArray(room.customMonsters)) room.customMonsters = [];
+  if (!Array.isArray(room.encounters)) room.encounters = [];
+  if (room.discordUrl === undefined) room.discordUrl = null;
+  return room;
+}
+function sanitizeCharacterDepth(c, existing) {
+  const base = existing || {};
+  const slots = {};
+  for (let lv = 1; lv <= 9; lv++) {
+    const src = c.spellSlots?.[lv] ?? c.spellSlots?.[String(lv)] ?? base.spellSlots?.[lv] ?? {};
+    const max = clampInt(src.max, 0, 20, 0);
+    slots[lv] = { max, used: Math.min(max, clampInt(src.used, 0, 20, 0)) };
+  }
+  const strList = (v, fb) => (Array.isArray(v) ? v : (fb || [])).slice(0, 60).map((x) => clampStr(x, 60)).filter(Boolean);
+  const items = (Array.isArray(c.equipmentItems) ? c.equipmentItems : (base.equipmentItems || [])).slice(0, 80)
+    .map((it) => ({ name: clampStr(it?.name, 60), qty: clampInt(it?.qty, 1, 999, 1), notes: clampStr(it?.notes, 120) })).filter((it) => it.name);
+  const cur = c.currency || base.currency || {};
+  return {
+    spellSlots: slots,
+    spellsKnown: strList(c.spellsKnown, base.spellsKnown),
+    spellsPrepared: strList(c.spellsPrepared, base.spellsPrepared),
+    equipmentItems: items,
+    currency: Object.fromEntries(["pp","gp","ep","sp","cp"].map((k) => [k, clampInt(cur[k], 0, 999999, 0)])),
+    xp: clampInt(c.xp ?? base.xp, 0, 999999, 0),
+    tempHp: clampInt(c.tempHp ?? base.tempHp, 0, 999, 0),
+    inspiration: !!(c.inspiration ?? base.inspiration),
+    hitDice: { die: [6,8,10,12].includes(c.hitDice?.die) ? c.hitDice.die : (base.hitDice?.die || 8), total: clampInt(c.hitDice?.total ?? base.hitDice?.total, 1, 20, clampInt(c.level, 1, 20, 1)), used: clampInt(c.hitDice?.used ?? base.hitDice?.used, 0, 20, 0) },
+    deathSaves: { success: clampInt(c.deathSaves?.success ?? base.deathSaves?.success, 0, 3, 0), failure: clampInt(c.deathSaves?.failure ?? base.deathSaves?.failure, 0, 3, 0) },
+  };
+}
+
 function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, _forceCode }) {
   const hostId = uid();
   return {
@@ -218,11 +353,21 @@ function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, _forceCode })
     tokens: [],
     adventure: seedAdventure(scenarioId),
     aiCalls: [],
+    discordUrl: null,
+    map: defaultMap(),
+    handouts: [],
+    recaps: [],
+    storyMemory: { summary: "", threads: "", npcNotes: "" },
+    customMonsters: [],
+    encounters: [],
   };
 }
 
 function publicView(room, viewerId) {
+  ensureRoomShape(room);
   const isHost = viewerId === room.hostId;
+  const revealedSet = new Set(room.map.revealed || []);
+  const visibleTokens = room.tokens.filter((t) => isHost || !room.map.fogEnabled || revealedSet.has(`${t.x},${t.y}`) || t.ownerId === viewerId);
   return {
     code: room.code,
     name: room.name,
@@ -233,11 +378,18 @@ function publicView(room, viewerId) {
     aiCompanion: room.aiCompanion ? { portraitId: "ai-companion", portraitUrl: null, ...room.aiCompanion } : null,
     isHost,
     players: room.players.map((p) => ({ id: p.id, displayName: p.displayName, isHost: p.isHost, joinedAt: p.joinedAt })),
-    characters: room.characters.map((c) => ({ portraitId: defaultPortrait(c.ancestry, c.className), portraitUrl: null, ...c })),
+    characters: room.characters.map((c) => ({ portraitId: defaultPortrait(c.ancestry, c.className), portraitUrl: null, ...sanitizeCharacterDepth({}, c), ...c })),
     messages: room.messages.slice(-200),
     rolls: room.rolls.slice(-100),
     combat: room.combat,
-    tokens: room.tokens,
+    tokens: visibleTokens,
+    discordUrl: room.discordUrl || null,
+    map: { ...room.map, revealed: [...(room.map.revealed || [])] },
+    handouts: room.handouts.filter((h) => isHost || h.revealed),
+    recaps: room.recaps,
+    storyMemory: room.storyMemory,
+    customMonsters: room.customMonsters,
+    encounters: room.encounters,
     adventure: (() => {
       const adv = room.adventure || seedAdventure();
       const strip = (arr) => (arr || []).map((x) => ({ name: x.name, player: x.player, dm: isHost ? x.dm : undefined }));
@@ -353,6 +505,7 @@ export async function handleRoomOp(room, op, body, env) {
     return { room, status: 200, data: { code: room.code, playerId: player.id, token: rawToken, room: publicView(room, player.id) } };
   }
 
+  ensureRoomShape(room);
   const player = await findPlayer(room, env, body.token);
   if (op === "view") {
     // 未加入者只能看到基本資訊（房名、是否需要密碼），看不到內容
@@ -370,11 +523,11 @@ export async function handleRoomOp(room, op, body, env) {
       const c = body.character || {};
       const portrait = resolvePortrait(c, c.ancestry, c.className);
       if (!portrait.ok) return { room, status: 400, data: { error: portrait.error } };
-      const existing = room.characters.find((x) => x.ownerId === player.id && x.id === c.id);
+      const existing = room.characters.find((x) => x.id === c.id && (isHost || x.ownerId === player.id));
       const rec = {
         id: existing ? existing.id : uid(),
-        ownerId: player.id,
-        ownerName: player.displayName,
+        ownerId: existing ? existing.ownerId : player.id,
+        ownerName: existing ? existing.ownerName : player.displayName,
         name: clampStr(c.name || "未命名角色", 40),
         ancestry: clampStr(c.ancestry, 30),
         className: clampStr(c.className, 30),
@@ -389,6 +542,7 @@ export async function handleRoomOp(room, op, body, env) {
         notes: clampStr(c.notes, 1000),
         portraitId: portrait.portraitId,
         portraitUrl: portrait.portraitUrl,
+        ...sanitizeCharacterDepth(c, existing),
         updatedAt: now(),
       };
       if (existing) Object.assign(existing, rec); else room.characters.push(rec);
@@ -460,12 +614,12 @@ export async function handleRoomOp(room, op, body, env) {
         const tch = room.characters.find((x) => x.id === t.characterId && (isHost || x.ownerId === player.id));
         const tChecked = validatePortraitUrl(t.portraitUrl);
         if (!tChecked.ok) return { room, status: 400, data: { error: tChecked.error } };
-        room.tokens.push({ id: uid(), label: clampStr(t.label || tch?.name || "棋子", 20), x: clampInt(t.x, 0, 9, 0), y: clampInt(t.y, 0, 7, 0), color: clampStr(t.color || "#b8860b", 20), ownerId: player.id, characterId: tch?.id || null, portraitId: PORTRAIT_IDS.includes(t.portraitId) ? t.portraitId : (tch?.portraitId || null), portraitUrl: tChecked.url || tch?.portraitUrl || null });
+        room.tokens.push({ id: uid(), label: clampStr(t.label || tch?.name || "棋子", 20), x: clampInt(t.x, 0, (room.map?.cols || 10) - 1, 0), y: clampInt(t.y, 0, (room.map?.rows || 8) - 1, 0), color: clampStr(t.color || "#b8860b", 20), ownerId: player.id, characterId: tch?.id || null, portraitId: PORTRAIT_IDS.includes(t.portraitId) ? t.portraitId : (tch?.portraitId || null), portraitUrl: tChecked.url || tch?.portraitUrl || null });
       } else if (body.action === "move") {
         const tok = room.tokens.find((x) => x.id === t.id);
         if (!tok) return { room, status: 404, data: { error: "找不到棋子" } };
         if (!isHost && tok.ownerId !== player.id) return { room, status: 403, data: { error: "只能移動自己的棋子" } };
-        tok.x = clampInt(t.x, 0, 9, tok.x); tok.y = clampInt(t.y, 0, 7, tok.y);
+        tok.x = clampInt(t.x, 0, (room.map?.cols || 10) - 1, tok.x); tok.y = clampInt(t.y, 0, (room.map?.rows || 8) - 1, tok.y);
       } else if (body.action === "remove") {
         const tok = room.tokens.find((x) => x.id === t.id);
         if (tok && !isHost && tok.ownerId !== player.id) return { room, status: 403, data: { error: "只能移除自己的棋子" } };
@@ -477,6 +631,11 @@ export async function handleRoomOp(room, op, body, env) {
     case "settings": {
       if (!isHost) return { room, status: 403, data: { error: "只有房主能改房間設定" } };
       if (body.aiDm !== undefined) room.aiDm = !!body.aiDm;
+      if (body.discordUrl !== undefined) {
+        const checked = validateDiscordUrl(body.discordUrl);
+        if (!checked.ok) return { room, status: 400, data: { error: checked.error } };
+        room.discordUrl = checked.url;
+      }
       if (body.scenarioId !== undefined) {
         const sc = SCENARIOS.find((x) => x.id === body.scenarioId);
         if (!sc) return { room, status: 400, data: { error: "未知的劇本" } };
@@ -505,9 +664,12 @@ export async function handleRoomOp(room, op, body, env) {
       if (room.aiCalls.length >= MAX_AI_PER_HOUR) return { room, status: 429, data: { error: "本房間 AI 呼叫已達每小時上限，請稍後再試" } };
       const recent = room.messages.slice(-20).map((m) => `${m.author}：${m.text}`).join("\n");
       const party = room.characters.map((c) => `${c.name}（${c.ancestry} ${c.className} Lv${c.level}，HP ${c.hp}/${c.maxHp}）`).join("、") || "（尚無角色）";
+      const memory = room.storyMemory || { summary: "", threads: "", npcNotes: "" };
+      const lastRecap = (room.recaps || []).at(-1);
+      const memoryText = [memory.summary && `劇情記憶：${memory.summary}`, memory.threads && `未解線索：${memory.threads}`, memory.npcNotes && `NPC 筆記：${memory.npcNotes}`, lastRecap && `上回提要：${lastRecap.text}`].filter(Boolean).join("\n");
       const context = mode === "dm"
-        ? `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事與裁定。劇本《${room.adventure.title}》：${room.adventure.playerHandout}\n幕次與 DM 筆記：\n${room.adventure.acts.map((a) => `${a.name}\n玩家面：${a.player}\nDM筆記：${a.dm}`).join("\n")}\nNPC：${(room.adventure.npcs||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n地點：${(room.adventure.locations||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n遭遇：${(room.adventure.encounters||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n鉤子：${(room.adventure.hooks||[]).map((n)=>`${n.player}（DM：${n.dm||""}）`).join("；")}\n隊伍：${party}\n規則：需要檢定時明確說出檢定種類與 DC，請玩家用站內擲骰，不要自己編造擲骰結果；不要替玩家決定行動。`
-        : `你是桌上角色扮演遊戲的 AI 隊友「${room.aiCompanion.name}」（${room.aiCompanion.className}，個性：${room.aiCompanion.personality}），用繁體中文以角色身分說話與行動。隊伍：${party}。不要替其他玩家或 DM 做決定；需要檢定時說出你想做的檢定。`;
+        ? `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事與裁定。劇本《${room.adventure.title}》：${room.adventure.playerHandout}\n幕次與 DM 筆記：\n${room.adventure.acts.map((a) => `${a.name}\n玩家面：${a.player}\nDM筆記：${a.dm}`).join("\n")}\nNPC：${(room.adventure.npcs||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n地點：${(room.adventure.locations||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n遭遇：${(room.adventure.encounters||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n鉤子：${(room.adventure.hooks||[]).map((n)=>`${n.player}（DM：${n.dm||""}）`).join("；")}\n隊伍：${party}\n${memoryText}\n規則：需要檢定時明確說出檢定種類與 DC，請玩家用站內擲骰，不要自己編造擲骰結果；不要替玩家決定行動。`
+        : `你是桌上角色扮演遊戲的 AI 隊友「${room.aiCompanion.name}」（${room.aiCompanion.className}，個性：${room.aiCompanion.personality}），用繁體中文以角色身分說話與行動。隊伍：${party}。${memoryText} 不要替其他玩家或 DM 做決定；需要檢定時說出你想做的檢定。`;
       const prompt = `最近的冒險紀錄：\n${recent}\n\n玩家請求：${clampStr(body.prompt || "請推進劇情", 500)}`;
       let text;
       try {
@@ -520,6 +682,208 @@ export async function handleRoomOp(room, op, body, env) {
       room.messages.push({ id: uid(), at: now(), author, kind: "ai", text, portraitId: mode === "dm" ? "ai-dm" : (room.aiCompanion.portraitId || "ai-companion"), portraitUrl: mode === "dm" ? null : (room.aiCompanion.portraitUrl || null) });
       touch();
       return { room, status: 200, data: { text, room: publicView(room, player.id) } };
+    }
+
+    case "map": {
+      if (!isHost) return { room, status: 403, data: { error: "只有 DM（房主）能設定地圖與 fog" } };
+      const m = room.map;
+      if (body.action === "set") {
+        if (body.imageUrl !== undefined) {
+          const checked = validateHttpsUrl(body.imageUrl, "地圖圖片");
+          if (!checked.ok) return { room, status: 400, data: { error: checked.error } };
+          m.imageUrl = checked.url;
+        }
+        if (body.builtin !== undefined) {
+          if (body.builtin && !BUILTIN_MAPS.some((b) => b.id === body.builtin)) return { room, status: 400, data: { error: "未知的內建地圖" } };
+          m.builtin = body.builtin || "parchment-grid";
+        }
+        if (body.cols !== undefined) m.cols = clampInt(body.cols, 4, 30, 10);
+        if (body.rows !== undefined) m.rows = clampInt(body.rows, 4, 30, 8);
+        if (body.fogEnabled !== undefined) m.fogEnabled = !!body.fogEnabled;
+        m.revealed = (m.revealed || []).filter((k) => { const [x, y] = k.split(",").map(Number); return x < m.cols && y < m.rows; });
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `🗺️ DM 更新了戰棋地圖（${m.cols}×${m.rows}${m.fogEnabled ? "，fog 開啟" : ""}）。` });
+      } else if (["reveal", "hide"].includes(body.action)) {
+        const cells = (Array.isArray(body.cells) ? body.cells : []).slice(0, 900);
+        const set = new Set(m.revealed || []);
+        for (const c of cells) {
+          const x = clampInt(c?.x, 0, m.cols - 1, -1), y = clampInt(c?.y, 0, m.rows - 1, -1);
+          if (x < 0 || y < 0) continue;
+          if (body.action === "reveal") set.add(`${x},${y}`); else set.delete(`${x},${y}`);
+        }
+        m.revealed = [...set];
+      } else if (body.action === "revealAll") {
+        m.revealed = Array.from({ length: m.cols * m.rows }, (_, i) => `${i % m.cols},${Math.floor(i / m.cols)}`);
+      } else if (body.action === "hideAll") {
+        m.revealed = [];
+      } else return { room, status: 400, data: { error: "未知的地圖操作" } };
+      touch();
+      return { room, status: 200, data: { room: publicView(room, player.id) } };
+    }
+    case "handout": {
+      if (!isHost) return { room, status: 403, data: { error: "只有 DM（房主）能管理 handout" } };
+      if (body.action === "create") {
+        const checked = validateHttpsUrl(body.imageUrl, "Handout 圖片");
+        if (!checked.ok) return { room, status: 400, data: { error: checked.error } };
+        if (!checked.url && !clampStr(body.caption, 500).trim()) return { room, status: 400, data: { error: "Handout 需要圖片網址或說明文字" } };
+        const h = { id: uid(), at: now(), title: clampStr(body.title || "場景", 80), caption: clampStr(body.caption, 1000), imageUrl: checked.url, revealed: !!body.revealed };
+        room.handouts.push(h);
+        if (h.revealed) room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `🖼️ DM 展示了 handout：《${h.title}》${h.caption ? " — " + h.caption : ""}` });
+      } else if (body.action === "reveal") {
+        const h = room.handouts.find((x) => x.id === body.handoutId);
+        if (!h) return { room, status: 404, data: { error: "找不到 handout" } };
+        h.revealed = true;
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `🖼️ DM 展示了 handout：《${h.title}》${h.caption ? " — " + h.caption : ""}` });
+      } else if (body.action === "hide") {
+        const h = room.handouts.find((x) => x.id === body.handoutId);
+        if (!h) return { room, status: 404, data: { error: "找不到 handout" } };
+        h.revealed = false;
+      } else if (body.action === "delete") {
+        room.handouts = room.handouts.filter((x) => x.id !== body.handoutId);
+      } else return { room, status: 400, data: { error: "未知的 handout 操作" } };
+      touch();
+      return { room, status: 200, data: { room: publicView(room, player.id) } };
+    }
+    case "recap": {
+      if (!isHost) return { room, status: 403, data: { error: "只有 DM（房主）能管理 session recap" } };
+      if (body.action === "save") {
+        const text = clampStr(body.text, 4000).trim();
+        if (!text) return { room, status: 400, data: { error: "提要不能是空的" } };
+        const existing = room.recaps.find((x) => x.id === body.recapId);
+        if (existing) { existing.text = text; existing.title = clampStr(body.title || existing.title, 80); existing.updatedAt = now(); }
+        else room.recaps.push({ id: uid(), at: now(), title: clampStr(body.title || `第 ${room.recaps.length + 1} 場提要`, 80), text, source: "manual" });
+        room.storyMemory = {
+          summary: clampStr(body.summary ?? room.storyMemory.summary, 2000),
+          threads: clampStr(body.threads ?? room.storyMemory.threads, 2000),
+          npcNotes: clampStr(body.npcNotes ?? room.storyMemory.npcNotes, 2000),
+        };
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "📖 DM 更新了 session 提要與劇情記憶。" });
+      } else if (body.action === "generate") {
+        if (!aiConfigured(env)) return { room, status: 501, data: { error: "AI 尚未設定，無法自動產生提要；仍可手動撰寫 recap。", aiConfigured: false } };
+        const hourAgo = Date.now() - 3600_000;
+        room.aiCalls = room.aiCalls.filter((t) => t > hourAgo);
+        if (room.aiCalls.length >= MAX_AI_PER_HOUR) return { room, status: 429, data: { error: "本房間 AI 呼叫已達每小時上限" } };
+        const recent = room.messages.slice(-60).map((m) => `${m.author}：${m.text}`).join("\n");
+        const context = `你是桌上角色扮演的紀錄員，用繁體中文整理 session recap。劇本《${room.adventure.title}》。既有劇情記憶：${room.storyMemory.summary || "（無）"}；未解線索：${room.storyMemory.threads || "（無）"}。只根據紀錄整理，不要編造未發生的事；擲骰結果照實引用。輸出格式：第一段提要（150-300字），接著「未解線索：」條列，最後「NPC 筆記：」條列。`;
+        let text;
+        try { text = await callAI(env, { mode: "recap", prompt: `冒險紀錄：\n${recent}\n\n請產生本場提要。`, context }); }
+        catch (e) { return { room, status: 502, data: { error: `AI 呼叫失敗：${e.message}` } }; }
+        room.aiCalls.push(Date.now());
+        const recap = { id: uid(), at: now(), title: clampStr(body.title || `第 ${room.recaps.length + 1} 場提要`, 80), text, source: "ai" };
+        room.recaps.push(recap);
+        room.storyMemory.summary = text.slice(0, 2000);
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `📖 AI 產生了 session 提要：《${recap.title}》（DM 可編輯）。` });
+        touch();
+        return { room, status: 200, data: { recap, room: publicView(room, player.id) } };
+      } else if (body.action === "delete") {
+        room.recaps = room.recaps.filter((x) => x.id !== body.recapId);
+      } else return { room, status: 400, data: { error: "未知的 recap 操作" } };
+      touch();
+      return { room, status: 200, data: { room: publicView(room, player.id) } };
+    }
+    case "characterAction": {
+      const ch = room.characters.find((x) => x.id === body.characterId && (isHost || x.ownerId === player.id));
+      if (!ch) return { room, status: 404, data: { error: "找不到角色或無權操作" } };
+      Object.assign(ch, sanitizeCharacterDepth({}, ch));
+      const act = body.action;
+      const say = (text) => room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text, characterId: ch.id, portraitId: ch.portraitId, portraitUrl: ch.portraitUrl });
+      if (act === "shortRest") {
+        const spend = Math.min(ch.hitDice.total - ch.hitDice.used, clampInt(body.hitDiceSpend, 0, 20, 0));
+        let healed = 0; const rolls = [];
+        const conMod = Math.floor(((ch.abilities?.con || 10) - 10) / 2);
+        for (let i = 0; i < spend; i++) { const r = 1 + Math.floor(Math.random() * ch.hitDice.die); rolls.push(r); healed += Math.max(0, r + conMod); }
+        ch.hitDice.used += spend;
+        ch.hp = Math.min(ch.maxHp, ch.hp + healed);
+        say(`🌙 ${ch.name} 短休：花費 ${spend} 生命骰 [${rolls.join(", ")}]，回復 ${healed} HP（${ch.hp}/${ch.maxHp}）。`);
+      } else if (act === "longRest") {
+        ch.hp = ch.maxHp; ch.tempHp = 0;
+        ch.hitDice.used = Math.max(0, ch.hitDice.used - Math.max(1, Math.floor(ch.hitDice.total / 2)));
+        for (const lv of Object.keys(ch.spellSlots)) ch.spellSlots[lv].used = 0;
+        ch.deathSaves = { success: 0, failure: 0 };
+        say(`☀️ ${ch.name} 長休：HP 全滿、法術位回復、生命骰回復一半。`);
+      } else if (act === "deathSave") {
+        if (body.result === "success") ch.deathSaves.success = Math.min(3, ch.deathSaves.success + 1);
+        else if (body.result === "failure") ch.deathSaves.failure = Math.min(3, ch.deathSaves.failure + 1);
+        else if (body.result === "reset") ch.deathSaves = { success: 0, failure: 0 };
+        else {
+          const roll = 1 + Math.floor(Math.random() * 20);
+          if (roll === 20) { ch.hp = 1; ch.deathSaves = { success: 0, failure: 0 }; say(`💀 ${ch.name} 死亡豁免擲出 20，回復 1 HP 站起來了！`); }
+          else if (roll === 1) { ch.deathSaves.failure = Math.min(3, ch.deathSaves.failure + 2); say(`💀 ${ch.name} 死亡豁免擲出 1，失敗兩次（成功 ${ch.deathSaves.success}/3、失敗 ${ch.deathSaves.failure}/3）。`); }
+          else if (roll >= 10) { ch.deathSaves.success = Math.min(3, ch.deathSaves.success + 1); say(`💀 ${ch.name} 死亡豁免 ${roll} 成功（成功 ${ch.deathSaves.success}/3、失敗 ${ch.deathSaves.failure}/3）。`); }
+          else { ch.deathSaves.failure = Math.min(3, ch.deathSaves.failure + 1); say(`💀 ${ch.name} 死亡豁免 ${roll} 失敗（成功 ${ch.deathSaves.success}/3、失敗 ${ch.deathSaves.failure}/3）。`); }
+          touch();
+          return { room, status: 200, data: { character: ch, room: publicView(room, player.id) } };
+        }
+        say(`💀 ${ch.name} 死亡豁免：成功 ${ch.deathSaves.success}/3、失敗 ${ch.deathSaves.failure}/3。`);
+      } else if (act === "xp") {
+        ch.xp = Math.max(0, ch.xp + clampInt(body.amount, -999999, 999999, 0));
+        const newLevel = levelForXp(ch.xp);
+        if (newLevel > ch.level) { ch.level = newLevel; ch.hitDice.total = Math.max(ch.hitDice.total, newLevel); say(`⭐ ${ch.name} 獲得經驗，升級到 ${newLevel} 級！（XP ${ch.xp}）`); }
+        else say(`⭐ ${ch.name} XP 變為 ${ch.xp}（${ch.level} 級）。`);
+      } else if (act === "levelUp") {
+        ch.level = Math.min(20, ch.level + 1);
+        ch.hitDice.total = Math.max(ch.hitDice.total, ch.level);
+        say(`⭐ ${ch.name} 升級到 ${ch.level} 級！`);
+      } else if (act === "spellSlot") {
+        const lv = clampInt(body.level, 1, 9, 1);
+        const slot = ch.spellSlots[lv];
+        if (body.use) { if (slot.used >= slot.max) return { room, status: 400, data: { error: `${lv} 環法術位已用完` } }; slot.used += 1; }
+        else slot.used = Math.max(0, slot.used - 1);
+        say(`✨ ${ch.name} ${lv} 環法術位：${slot.max - slot.used}/${slot.max} 可用。`);
+      } else if (act === "inventory") {
+        if (body.add?.name) ch.equipmentItems.push({ name: clampStr(body.add.name, 60), qty: clampInt(body.add.qty, 1, 999, 1), notes: clampStr(body.add.notes, 120) });
+        if (body.removeIndex !== undefined) ch.equipmentItems.splice(clampInt(body.removeIndex, 0, 999, -1), 1);
+      } else if (act === "currency") {
+        for (const k of ["pp","gp","ep","sp","cp"]) if (body.delta?.[k] !== undefined) ch.currency[k] = Math.max(0, ch.currency[k] + clampInt(body.delta[k], -999999, 999999, 0));
+      } else return { room, status: 400, data: { error: "未知的角色操作" } };
+      ch.updatedAt = now();
+      touch();
+      return { room, status: 200, data: { character: ch, room: publicView(room, player.id) } };
+    }
+    case "encounter": {
+      if (!isHost) return { room, status: 403, data: { error: "只有 DM（房主）能操作怪物庫與 encounter" } };
+      const findMonster = (id) => MONSTERS.find((m) => m.id === id) || room.customMonsters.find((m) => m.id === id);
+      const deploy = (monster, count) => {
+        const added = [];
+        for (let i = 0; i < count; i++) {
+          const suffix = count > 1 ? ` ${i + 1}` : "";
+          const entry = { id: uid(), name: monster.name + suffix, initiative: 1 + Math.floor(Math.random() * 20), hp: monster.hp, maxHp: monster.hp, ac: monster.ac, conditions: "", isNpc: true, characterId: null, portraitId: "ai-dm", portraitUrl: null, monsterId: monster.id, cr: monster.cr };
+          if (!room.combat.active) room.combat = { active: true, round: 1, turnIndex: 0, entries: [] };
+          room.combat.entries.push(entry);
+          const gx = (room.tokens.length * 2) % room.map.cols, gy = Math.floor(room.tokens.length * 2 / room.map.cols) % room.map.rows;
+          if (room.tokens.length < 60) room.tokens.push({ id: uid(), label: (monster.name + suffix).slice(0, 20), x: gx, y: gy, color: "#822000", ownerId: player.id, characterId: null, portraitId: "ai-dm", portraitUrl: null, monsterId: monster.id });
+          added.push(entry.name);
+        }
+        room.combat.entries.sort((a, b) => b.initiative - a.initiative);
+        return added;
+      };
+      if (body.action === "addMonster") {
+        const monster = findMonster(body.monsterId);
+        if (!monster) return { room, status: 404, data: { error: "找不到這個怪物/NPC" } };
+        const added = deploy(monster, clampInt(body.count, 1, 20, 1));
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `👹 ${added.join("、")} 加入戰場（CR ${monster.cr}，AC ${monster.ac}，HP ${monster.hp}）。` });
+      } else if (body.action === "saveEncounter") {
+        const items = (Array.isArray(body.items) ? body.items : []).slice(0, 20).map((it) => ({ monsterId: String(it.monsterId || ""), count: clampInt(it.count, 1, 20, 1) })).filter((it) => findMonster(it.monsterId));
+        if (!items.length) return { room, status: 400, data: { error: "Encounter 至少需要一種怪物" } };
+        const enc = { id: uid(), name: clampStr(body.name || "未命名遭遇", 60), items, notes: clampStr(body.notes, 500) };
+        room.encounters.push(enc);
+      } else if (body.action === "deployEncounter") {
+        const enc = room.encounters.find((x) => x.id === body.encounterId);
+        if (!enc) return { room, status: 404, data: { error: "找不到這個 encounter" } };
+        const names = [];
+        for (const it of enc.items) { const m = findMonster(it.monsterId); if (m) names.push(...deploy(m, it.count)); }
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `⚔️ 遭遇《${enc.name}》展開：${names.join("、")}。` });
+      } else if (body.action === "deleteEncounter") {
+        room.encounters = room.encounters.filter((x) => x.id !== body.encounterId);
+      } else if (body.action === "customMonster") {
+        const m = body.monster || {};
+        if (!clampStr(m.name, 40).trim()) return { room, status: 400, data: { error: "自訂怪物需要名稱" } };
+        const rec = { id: "custom-" + uid(), name: clampStr(m.name, 40), cr: Math.min(30, Math.max(0, parseFloat(m.cr) || 0)), type: clampStr(m.type || "自訂", 30), ac: clampInt(m.ac, 0, 30, 10), hp: clampInt(m.hp, 1, 999, 10), speed: clampInt(m.speed, 0, 120, 30), attacks: clampStr(m.attacks, 300), traits: clampStr(m.traits, 300), custom: true };
+        room.customMonsters.push(rec);
+      } else if (body.action === "deleteCustomMonster") {
+        room.customMonsters = room.customMonsters.filter((x) => x.id !== body.monsterId);
+      } else return { room, status: 400, data: { error: "未知的 encounter 操作" } };
+      touch();
+      return { room, status: 200, data: { room: publicView(room, player.id) } };
     }
     default:
       return { room, status: 400, data: { error: "未知操作" } };
@@ -583,7 +947,7 @@ export default {
 async function route(request, env, url, path) {
 
     if (path === "/api/health") return json({ ok: true, aiConfigured: aiConfigured(env), storage: env.ROOMS ? "durable-object" : "memory-dev-only" });
-    if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: env.AI_PROVIDER || "openai-compatible", publicBaseUrl: env.PUBLIC_BASE_URL || null, scenarios: scenarioCatalog(), portraitIds: PORTRAIT_IDS });
+    if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: env.AI_PROVIDER || "openai-compatible", publicBaseUrl: env.PUBLIC_BASE_URL || null, scenarios: scenarioCatalog(), portraitIds: PORTRAIT_IDS, builtinMaps: BUILTIN_MAPS, spells: SPELLS, monsters: MONSTERS });
 
     if (path === "/api/rooms" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
@@ -603,7 +967,7 @@ async function route(request, env, url, path) {
       return json({ error: "建立房間失敗，請重試" }, 500);
     }
 
-    const m = path.match(/^\/api\/rooms\/([A-Z0-9]{6})(?:\/(join|characters|messages|roll|combat|tokens|settings|ai))?$/);
+    const m = path.match(/^\/api\/rooms\/([A-Z0-9]{6})(?:\/(join|characters|messages|roll|combat|tokens|settings|ai|map|handouts|recap|character-actions|encounters))?$/);
     if (m) {
       const code = m[1];
       const sub = m[2];
@@ -613,7 +977,7 @@ async function route(request, env, url, path) {
       }
       if (request.method === "POST") {
         const body = await request.json().catch(() => ({}));
-        const opMap = { join: "join", characters: "character", messages: "message", roll: "roll", combat: "combat", tokens: "token", settings: "settings", ai: "ai" };
+        const opMap = { join: "join", characters: "character", messages: "message", roll: "roll", combat: "combat", tokens: "token", settings: "settings", ai: "ai", map: "map", handouts: "handout", recap: "recap", "character-actions": "characterAction", encounters: "encounter" };
         return dispatch(env, code, opMap[sub], body);
       }
     }

@@ -72,3 +72,13 @@ Bundle 小（worker 24 KB + 前端 22 KB，gzip 後各約 9 KB），在 connecto
 ## 授權說明
 
 規則速查依 System Reference Document 5.1（SRD 5.1）撰寫，SRD 5.1 以 Creative Commons Attribution 4.0 International（CC-BY 4.0）授權釋出。本站四個劇本、霧鰻等生物與角色形象皆為原創內容，未使用非 SRD 的版權文字、怪物或設定。
+
+## Top 5 功能（2026-12-24）
+
+1. **地圖圖片 + fog 手動揭露**：DM 可貼 https 地圖圖或選 6 種內建原創底圖，調整格數（4–30），開啟 fog 後以揭露模式點格揭露/遮蔽；玩家只看得到已揭露區與自己的棋子（伺服器端過濾未揭露區棋子）。注意：地圖圖片本身是外連 URL，玩家若直接開啟圖片連結可看到全圖，fog 是桌面揭露工具而非圖片加密。
+2. **Session recap + 劇情記憶**：DM 可 AI 產生提要（沿用 AI_PROVIDER 設定）或手動撰寫/編輯；劇情記憶、未解線索、NPC 筆記自動注入 AI DM/隊友 context。AI 未設定時手動 recap 照常可用。
+3. **Handout/場景圖**：DM 建立草稿或直接展示圖片+說明給全團，玩家可放大查看，歷史留存；草稿僅 DM 可見。
+4. **角色卡深度**：法術位（1–9 環）、已知/已準備法術（SRD 速選）、裝備清單、貨幣、XP/升級、生命骰、短休/長休、死亡豁免、臨時 HP。玩家操作自己的角色，DM 可調整任何角色。
+5. **怪物/NPC 庫 + Encounter builder**：26 種 SRD 怪物/NPC（CC-BY 4.0 精簡 stat block），依 CR/類型搜尋篩選，一鍵上圖入先攻（自動擲先攻、帶 HP/AC），可組 encounter 儲存/展開，並建立自訂怪物/NPC。
+
+語音不自建：DM 可在房間列填 Discord 語音邀請連結（僅接受 discord.gg/discord.com https），全團看到「加入 Discord 語音」按鈕。
