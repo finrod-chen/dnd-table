@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v7", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v7"));
+check("service worker served v8", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v8"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -646,7 +646,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
   check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  check("SW 快取 v7", sw.includes("dicetower-shell-v7"));
+  check("SW 快取 v8", sw.includes("dicetower-shell-v8"));
 }
 
 // ---- 自動回合流程 turnFlow 狀態機 ----
@@ -982,7 +982,33 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("發言身分輪詢保留+頂欄不換行", html.includes("speakPrev") && html.includes(".room-slim{flex-wrap:nowrap"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v7 前後端一致", sw.includes("dicetower-shell-v7") && workerSrc.includes("dicetower-shell-v7") && !sw.includes("dicetower-shell-v6"));
+  check("SW v8 前後端一致", sw.includes("dicetower-shell-v8") && workerSrc.includes("dicetower-shell-v8") && !sw.includes("dicetower-shell-v7"));
+}
+
+
+// ---- 說明流程圖垂直步驟卡 + iOS 自動朗讀修復 ----
+{
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const guide = html.slice(html.indexOf('id="tab-guide"'), html.indexOf('id="tab-settings"'));
+  check("流程圖為編號步驟清單", guide.includes('<ol class="flow"') && (guide.match(/class="step-num"/g)||[]).length===8 && guide.includes("探索回合") && guide.includes("全員行動完，AI 隊友與 AI DM 自動推進"));
+  check("流程圖無 chevron clip-path", !html.includes("clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%") && html.includes(".flow .step{position:relative;display:flex") && html.includes(".flow::before"));
+  check("流程卡手機文字可換行", html.includes(".flow .step b{") && html.includes("overflow-wrap:anywhere") && html.includes("@media(min-width:760px){.flow{display:grid"));
+  // TTS robust fixes
+  check("測試聲音按鈕在設定頁", html.includes('id="voiceTest"') && html.includes("♪ 測試聲音") && guide.includes("測試聲音"));
+  check("有聲 utterance 解鎖非空字串", html.includes('makeUtterance("語音已開啟")') && !html.includes('new SpeechSynthesisUtterance("")') && html.includes("async()=>{") && html.includes("await unlockVoice()"));
+  check("等待 voices 載入", html.includes("function waitForVoices") && html.includes("onvoiceschanged") && html.includes("await waitForVoices()"));
+  check("utterance 參照防 GC", html.includes("const liveUtterances=new Set()") && html.includes("liveUtterances.add(u)") && html.includes("liveUtterances.delete(u)"));
+  check("cancel 後延遲再 speak", html.includes("speechSynthesis.cancel();\n  await new Promise(r=>setTimeout(r,80))"));
+  check("短句分段 120 字", html.includes("chunkSpeechText(text,120)"));
+  check("iOS resume 保活", html.includes("voiceResumeTimer=setInterval") && html.includes("speechSynthesis.paused") && html.includes("speechSynthesis.resume()"));
+  check("watchdog 防朗讀中假死", html.includes("voiceWatchdog=setTimeout") && html.includes("語音朗讀逾時已重置") && html.includes("clearVoiceTimers()"));
+  check("onend/onerror 清狀態", html.includes("u.onend=()=>settle(resolve)") && html.includes("u.onerror=") && html.includes("if(seq===speakSeq)setSpeaking(null)"));
+  check("無聲音誠實提示", html.includes("尚未載入瀏覽器聲音清單") && html.includes("若沒聽到聲音，請確認不是靜音模式"));
+  check("手動朗讀走 speakText", html.includes("await speakText(m.text,m.id)") && html.includes('data-speak='));
+  const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
+  check("SW v8 前後端一致", sw.includes("dicetower-shell-v8") && workerSrc.includes("dicetower-shell-v8") && !sw.includes("dicetower-shell-v7"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -275,8 +275,16 @@ border:1px solid var(--gold2);border-radius:2px;font-family:var(--serif);letter-
 /* system guide */
 .guide-toc{columns:2;column-gap:28px}.guide-toc a{color:var(--red);font-weight:700;text-decoration:none}
 .guide-toc li{margin:5px 0;break-inside:avoid}
-.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:14px 0}
-.flow .step{flex:1 1 105px;text-align:center;padding:10px 6px;border:1px solid var(--gold2);background:linear-gradient(180deg,#fff8e6,#f1dfb2);font-weight:700;color:var(--burgundy);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%,12px 50%)}
+/* 整輪流程：垂直時間軸步驟卡（手機優先，無 clip-path 箭頭） */
+.flow{list-style:none;margin:16px 0 6px;padding:0;position:relative}
+.flow::before{content:"";position:absolute;left:19px;top:14px;bottom:14px;width:2px;background:linear-gradient(180deg,var(--gold2),var(--red),var(--gold2));opacity:.55}
+.flow .step{position:relative;display:flex;gap:14px;align-items:flex-start;margin:0 0 10px;padding:12px 14px 12px 12px;border:1px solid var(--gold2);border-radius:4px;background:linear-gradient(180deg,#fff8e6,#f3e3bc);box-shadow:0 2px 8px rgba(88,24,13,.12)}
+.flow .step:last-child{margin-bottom:0}
+.flow .step-num{flex:0 0 auto;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:900;font-size:16px;color:var(--goldlight);background:radial-gradient(circle at 35% 30%,var(--accent2),var(--accent));border:2px solid var(--gold2);box-shadow:0 0 0 3px #fff8e6;z-index:1}
+.flow .step-body{min-width:0;flex:1}
+.flow .step b{display:block;font-family:var(--display);font-size:16.5px;letter-spacing:.05em;color:var(--burgundy);line-height:1.35;overflow-wrap:anywhere}
+.flow .step span{display:block;margin-top:2px;font-size:13.5px;line-height:1.55;color:var(--ink2);overflow-wrap:anywhere}
+@media(min-width:760px){.flow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.flow::before{display:none}.flow .step{margin:0}}
 .guide ol,.guide ul{padding-left:1.35em}.guide li{margin:6px 0}
 .guide .check{border:1px dashed var(--gold2);padding:10px 14px;background:rgba(255,250,238,.6)}
 @media(max-width:560px){.guide-toc{columns:1}nav.tabs button{font-size:12.5px;letter-spacing:.08em}}
@@ -631,9 +639,16 @@ nav.tabs button .ic{display:block;font-size:15px;margin:0;line-height:1.15}
     <div class="card">
       <h2><span class="chap">System Guide</span>系統說明：整輪遊戲操作流程</h2>
       <p class="dropcap">這一頁把一場團從開團、加入、建角、探索、戰鬥、休息升級，到結束封存的完整流程寫清楚。第一次玩先看快速清單，卡住時再查對應章節。</p>
-      <div class="flow" aria-label="整輪流程圖">
-        <div class="step">開團</div><div class="step">邀請加入</div><div class="step">建角</div><div class="step">開場</div><div class="step">探索：全員行動→自動推進</div><div class="step">戰鬥</div><div class="step">休息／升級</div><div class="step">提要／封存</div>
-      </div>
+      <ol class="flow" aria-label="整輪流程">
+        <li class="step"><span class="step-num" aria-hidden="true">1</span><span class="step-body"><b>開團</b><span>房主選劇本、設密碼，決定真人 DM 或 AI DM。</span></span></li>
+        <li class="step"><span class="step-num" aria-hidden="true">2</span><span class="step-body"><b>邀請加入</b><span>把邀請連結貼給朋友，填顯示名稱就能進房。</span></span></li>
+        <li class="step"><span class="step-num" aria-hidden="true">3</span><span class="step-body"><b>建角</b><span>選職業範本一鍵建立，熟悉後再進階自訂。</span></span></li>
+        <li class="step"><span class="step-num" aria-hidden="true">4</span><span class="step-body"><b>開場</b><span>DM 展示手冊與場景，唸出開場把大家帶進故事。</span></span></li>
+        <li class="step"><span class="step-num" aria-hidden="true">5</span><span class="step-body"><b>探索回合</b><span>全員行動完，AI 隊友與 AI DM 自動推進到下一回合。</span></span></li>
+        <li class="step"><span class="step-num" aria-hidden="true">6</span><span class="step-body"><b>戰鬥</b><span>照先攻輪流行動，怪物回合自動結算跳過。</span></span></li>
+        <li class="step"><span class="step-num" aria-hidden="true">7</span><span class="step-body"><b>休息／升級</b><span>短休、長休回復狀態，XP 夠了就升級。</span></span></li>
+        <li class="step"><span class="step-num" aria-hidden="true">8</span><span class="step-body"><b>提要／封存</b><span>產生本場提要與劇情記憶，匯出備份後關閉房間。</span></span></li>
+      </ol>
       <nav class="sticky-chips" id="guideToc" aria-label="說明目錄">
         <a href="#guide-prep">開團準備</a><a href="#guide-join">加入</a><a href="#guide-character">建角</a><a href="#guide-opening">開場</a><a href="#guide-explore">探索回合</a><a href="#guide-combat">戰鬥</a><a href="#guide-rest">休息升級</a><a href="#guide-ai">AI／自動推進</a><a href="#guide-end">結束封存</a><a href="#guide-faq">常見問題</a><a href="#guide-pwa">安裝 App</a><a href="#guide-roles">權限表</a>
       </nav>
@@ -728,7 +743,7 @@ nav.tabs button .ic{display:block;font-size:15px;margin:0;line-height:1.15}
 
     <div class="card" id="guide-faq"><h2><span class="chap">FAQ</span>常見問題</h2>
       <h3>AI 顯示未設定或沒回覆</h3><p>請站長檢查 Worker 後台 <code>AI_PROVIDER</code>、<code>AI_API_KEY</code>／<code>AI_BASE_URL</code>／<code>AI_MODEL</code>，或 n8n webhook 是否有回應；Dashboard 改完會自動生效，不需重新部署；變數不要寫進 wrangler.toml。真人 DM 不受影響。</p>
-      <h3>語音沒聲音</h3><p>先手動按一次「♪ 朗讀」（瀏覽器需要使用者操作才允許播放），確認裝置音量與聲音選擇；自動朗讀只唸開啟後的新 AI 訊息，不唸歷史紀錄。</p>
+      <h3>語音沒聲音</h3><p>到「設定」分頁語音區按「♪ 測試聲音」：有聽到代表語音正常，再開自動朗讀；沒聽到請確認裝置不是靜音模式、音量已開，並換一個瀏覽器聲音再測。iPhone 需先在設定頁親手開一次自動朗讀或按測試聲音解鎖語音，之後新的 AI 訊息才會自動唸；自動朗讀只唸開啟後的新訊息，不唸歷史紀錄。若顯示「朗讀中」卻沒聲音，按「■ 停止朗讀」再按測試聲音即可重置。</p>
       <h3>朋友進不來</h3><p>確認代碼 6 碼、密碼正確、房間未關閉、未達人數上限；連結直接貼給朋友最穩。</p>
       <h3>Fog 限制</h3><p>Fog 是桌面揭露工具：未揭露區的他人棋子會被伺服器過濾，但地圖圖片是外連網址，直接開啟圖片連結可能看全圖。怕劇透就用內建底圖或裁切過的地圖。</p>
       <h3>權限差異</h3><p>見下方權限表。簡單記：房主管房間、劇本、地圖、handout、戰鬥、AI 與自動推進開關（都在設定分頁）；玩家管自己的角色、行動／場外聊天、擲骰與棋子。</p>
@@ -785,6 +800,7 @@ nav.tabs button .ic{display:block;font-size:15px;margin:0;line-height:1.15}
         <p class="muted" id="voiceState">AI DM 與 AI 隊友的訊息旁有「朗讀」按鈕。預設用你的瀏覽器語音，不需設定；站長若設定伺服器 TTS，會自動改用高品質語音，失敗時退回瀏覽器語音。</p>
         <div class="voice-row">
           <label><input type="checkbox" id="voiceAuto" style="width:auto"> 新的 AI 訊息自動朗讀</label>
+          <button type="button" class="small ghost" id="voiceTest">♪ 測試聲音</button>
           <button type="button" class="small ghost" id="voiceStop">■ 停止朗讀</button>
           <span class="muted" id="voiceStatus"></span>
         </div>
@@ -982,6 +998,8 @@ function updatePortraitPreview(){
 const voicePrefs=(()=>{try{return{auto:false,voiceURI:"",rate:1,pitch:1,...JSON.parse(localStorage.getItem("dnd-voice-prefs")||"{}")}}catch(_){return{auto:false,voiceURI:"",rate:1,pitch:1}}})();
 function saveVoicePrefs(){try{localStorage.setItem("dnd-voice-prefs",JSON.stringify(voicePrefs))}catch(_){}}
 let currentAudio=null,currentAudioUrl=null,speakSeq=0;
+let voiceUnlocked=false,voiceResumeTimer=null,voiceWatchdog=null;
+const liveUtterances=new Set(); // iOS Safari: utterance 無參照可能被 GC，onend 永遠不觸發
 function voiceStatus(t){const el=$("voiceStatus");if(el)el.innerHTML=t||""}
 function cleanSpeechText(t){
   return String(t||"").replace(/```[\s\S]*?```/g," ").replace(/[#>*_`~|]/g," ")
@@ -996,6 +1014,18 @@ function chunkSpeechText(t,max=700){
   }
   if(rest)parts.push(rest);
   return parts.filter(Boolean);
+}
+function waitForVoices(timeoutMs=1500){
+  return new Promise(resolve=>{
+    if(!("speechSynthesis" in window))return resolve([]);
+    const now=speechSynthesis.getVoices();
+    if(now.length)return resolve(now);
+    let done=false;
+    const finish=()=>{if(done)return;done=true;resolve(speechSynthesis.getVoices())};
+    const prev=speechSynthesis.onvoiceschanged;
+    speechSynthesis.onvoiceschanged=()=>{if(prev)prev();populateVoices();finish()};
+    setTimeout(finish,timeoutMs);
+  });
 }
 function pickBrowserVoice(){
   if(!("speechSynthesis" in window))return null;
@@ -1025,34 +1055,81 @@ function setSpeaking(id){
     b.textContent=on?"■ 停止":"♪ 朗讀";
     const msg=b.closest(".msg");if(msg)msg.classList.toggle("speaking",on);
   });
-  voiceStatus(id?'<span class="speaking-dot"></span>朗讀中…':"");
+  if(id)voiceStatus('<span class="speaking-dot"></span>朗讀中…');
+  else if(($("voiceStatus")||{}).innerHTML&&$("voiceStatus").innerHTML.includes("朗讀中"))voiceStatus("");
+}
+function clearVoiceTimers(){
+  if(voiceResumeTimer){clearInterval(voiceResumeTimer);voiceResumeTimer=null}
+  if(voiceWatchdog){clearTimeout(voiceWatchdog);voiceWatchdog=null}
 }
 function stopSpeaking(){
   speakSeq++;
+  clearVoiceTimers();
+  liveUtterances.clear();
   if("speechSynthesis" in window)speechSynthesis.cancel();
   if(currentAudio){currentAudio.pause();currentAudio.src="";currentAudio=null}
   if(currentAudioUrl){URL.revokeObjectURL(currentAudioUrl);currentAudioUrl=null}
   setSpeaking(null);
 }
-function speakBrowser(text,seq){
-  return new Promise((resolve,reject)=>{
-    if(!("speechSynthesis" in window))return reject(new Error("此瀏覽器不支援語音合成"));
-    const chunks=chunkSpeechText(text,220);
-    let i=0;
-    const next=()=>{
-      if(seq!==speakSeq)return resolve();
-      if(i>=chunks.length)return resolve();
-      const u=new SpeechSynthesisUtterance(chunks[i++]);
-      const v=pickBrowserVoice();
-      if(v){u.voice=v;u.lang=v.lang}else u.lang="zh-TW";
-      u.rate=Math.min(1.8,Math.max(0.5,+voicePrefs.rate||1));
-      u.pitch=Math.min(1.8,Math.max(0.5,+voicePrefs.pitch||1));
-      u.onend=next;
-      u.onerror=e=>{if(e.error==="canceled"||e.error==="interrupted")resolve();else reject(new Error("瀏覽器語音播放失敗"))};
-      speechSynthesis.speak(u);
-    };
-    next();
+function makeUtterance(text){
+  const u=new SpeechSynthesisUtterance(text);
+  const v=pickBrowserVoice();
+  if(v){u.voice=v;u.lang=v.lang}else u.lang="zh-TW";
+  u.rate=Math.min(1.8,Math.max(0.5,+voicePrefs.rate||1));
+  u.pitch=Math.min(1.8,Math.max(0.5,+voicePrefs.pitch||1));
+  u.volume=1;
+  return u;
+}
+// iOS PWA 必須在使用者手勢當下以「有內容」的 utterance 解鎖；空字串/volume=0 會被忽略
+function unlockVoice(){
+  if(!("speechSynthesis" in window))return Promise.resolve(false);
+  return waitForVoices().then(()=>{
+    const u=makeUtterance("語音已開啟");
+    liveUtterances.add(u);
+    return new Promise(resolve=>{
+      let done=false;
+      const finish=ok=>{if(done)return;done=true;liveUtterances.delete(u);voiceUnlocked=ok;resolve(ok)};
+      u.onend=()=>finish(true);
+      u.onerror=()=>finish(false);
+      try{speechSynthesis.resume();speechSynthesis.speak(u)}catch(_){finish(false)}
+      setTimeout(()=>finish(voiceUnlocked),4000);
+    });
   });
+}
+async function speakBrowser(text,seq){
+  if(!("speechSynthesis" in window))throw new Error("此瀏覽器不支援語音合成");
+  const voices=await waitForVoices();
+  if(seq!==speakSeq)return;
+  if(!voices.length)voiceStatus("尚未載入瀏覽器聲音清單，將以系統預設聲音朗讀；若沒聲音，請按「♪ 測試聲音」或換聲音再試。");
+  // cancel 後立刻 speak 在 iOS 常被吞掉：先 cancel、稍等、再 resume+speak
+  speechSynthesis.cancel();
+  await new Promise(r=>setTimeout(r,80));
+  if(seq!==speakSeq)return;
+  // 短句分段（≤120 字）避免 iOS 長 utterance 中途停住
+  const chunks=chunkSpeechText(text,120);
+  clearVoiceTimers();
+  // iOS pause bug workaround：朗讀期間定期 resume
+  voiceResumeTimer=setInterval(()=>{try{if(speechSynthesis.paused)speechSynthesis.resume()}catch(_){}},5000);
+  try{
+    for(const chunk of chunks){
+      if(seq!==speakSeq)return;
+      await new Promise((resolve,reject)=>{
+        const u=makeUtterance(chunk);
+        liveUtterances.add(u);
+        let settled=false;
+        const settle=fn=>{if(settled)return;settled=true;liveUtterances.delete(u);if(voiceWatchdog){clearTimeout(voiceWatchdog);voiceWatchdog=null}fn()};
+        u.onend=()=>settle(resolve);
+        u.onerror=e=>settle(()=>{if(e.error==="canceled"||e.error==="interrupted")resolve();else reject(new Error("瀏覽器語音播放失敗（"+(e.error||"unknown")+"）"))});
+        // watchdog：估算朗讀時間，逾時未 onend 視為卡住，重置避免「朗讀中」假死
+        const estMs=Math.min(60000,Math.max(8000,chunk.length*450/(+voicePrefs.rate||1)));
+        voiceWatchdog=setTimeout(()=>settle(()=>reject(new Error("語音朗讀逾時已重置，請按「♪ 測試聲音」確認"))),estMs);
+        try{speechSynthesis.resume();speechSynthesis.speak(u)}catch(e){settle(()=>reject(e))}
+      });
+    }
+  }finally{
+    if(voiceResumeTimer){clearInterval(voiceResumeTimer);voiceResumeTimer=null}
+    if(voiceWatchdog){clearTimeout(voiceWatchdog);voiceWatchdog=null}
+  }
 }
 async function speakServer(text,seq){
   const chunks=chunkSpeechText(text,700);
@@ -1075,30 +1152,34 @@ async function speakServer(text,seq){
     });
   }
 }
-async function speakMessage(m){
-  if(!m||m.kind!=="ai")return;
-  if(state.speakingId===m.id){stopSpeaking();return}
+async function speakText(text,id){
   stopSpeaking();
   const seq=++speakSeq;
-  const text=cleanSpeechText(m.text);
-  if(!text)return;
-  setSpeaking(m.id);
+  const clean=cleanSpeechText(text);
+  if(!clean)return;
+  setSpeaking(id||"__test__");
   try{
     if(state.ttsConfigured){
-      try{await speakServer(text,seq)}
+      try{await speakServer(clean,seq)}
       catch(e){
         if(seq!==speakSeq)return;
         voiceStatus("伺服器語音不可用（"+esc(e.message)+"），改用瀏覽器語音。");
-        await speakBrowser(text,seq);
+        await speakBrowser(clean,seq);
       }
     }else{
-      await speakBrowser(text,seq);
+      await speakBrowser(clean,seq);
     }
+    if(seq===speakSeq&&id==="__test__")voiceStatus("測試完成：若沒聽到聲音，請確認不是靜音模式、音量已開，並換一個瀏覽器聲音再測。");
   }catch(e){
-    if(seq===speakSeq)err("朗讀失敗："+e.message);
+    if(seq===speakSeq){voiceStatus("朗讀失敗："+esc(e.message));err("朗讀失敗："+e.message)}
   }finally{
     if(seq===speakSeq)setSpeaking(null);
   }
+}
+async function speakMessage(m){
+  if(!m||m.kind!=="ai")return;
+  if(state.speakingId===m.id){stopSpeaking();return}
+  await speakText(m.text,m.id);
 }
 function maybeAutoSpeak(messages){
   const ai=(messages||[]).filter(m=>m.kind==="ai");
@@ -1118,24 +1199,33 @@ function initVoiceControls(){
   auto.checked=!!voicePrefs.auto;
   rate.value=voicePrefs.rate;pitch.value=voicePrefs.pitch;
   const syncLabels=()=>{$("voiceRateVal").textContent=(+rate.value).toFixed(2)+"x";$("voicePitchVal").textContent=(+pitch.value).toFixed(2)};
-  syncLabels();populateVoices();
+  syncLabels();populateVoices();waitForVoices().then(populateVoices);
   if("speechSynthesis" in window)speechSynthesis.onvoiceschanged=populateVoices;
-  auto.onchange=()=>{voicePrefs.auto=auto.checked;saveVoicePrefs();
-    if(auto.checked){voiceStatus("自動朗讀已開啟，新的 AI 訊息會自動唸出。");
-      // 使用者手勢當下喚醒語音引擎，之後自動播放才不會被瀏覽器擋下
-      if("speechSynthesis" in window){const u=new SpeechSynthesisUtterance("");u.volume=0;speechSynthesis.speak(u)}}
-    else{stopSpeaking();voiceStatus("自動朗讀已關閉。")}};
+  auto.onchange=async()=>{
+    voicePrefs.auto=auto.checked;saveVoicePrefs();
+    if(auto.checked){
+      voiceStatus("正在開啟語音…");
+      const ok=await unlockVoice();
+      voiceStatus(ok?"自動朗讀已開啟，新的 AI 訊息會自動唸出。":"自動朗讀已開啟，但語音解鎖未確認；請按「♪ 測試聲音」確認有聲音，沒聲音時檢查靜音模式與音量。");
+    }else{stopSpeaking();voiceStatus("自動朗讀已關閉。")}
+  };
   $("voiceSelect").onchange=e=>{voicePrefs.voiceURI=e.target.value;saveVoicePrefs()};
   rate.oninput=()=>{voicePrefs.rate=+rate.value;saveVoicePrefs();syncLabels()};
   pitch.oninput=()=>{voicePrefs.pitch=+pitch.value;saveVoicePrefs();syncLabels()};
-  $("voiceStop").onclick=stopSpeaking;
+  $("voiceStop").onclick=()=>{stopSpeaking();voiceStatus("已停止朗讀。")};
+  const testBtn=$("voiceTest");
+  if(testBtn)testBtn.onclick=async()=>{
+    if(state.speakingId==="__test__"){stopSpeaking();return}
+    voiceStatus("測試聲音中…");
+    await speakText("你好，我是骰塔編年史的 AI DM，語音測試。","__test__");
+  };
   updateVoiceState();
 }
 function updateVoiceState(){
   const el=$("voiceState");if(!el)return;
   el.textContent=state.ttsConfigured
     ?`伺服器高品質語音已接通（${state.ttsProvider}），朗讀會優先用它，失敗自動退回瀏覽器語音。AI DM 與 AI 隊友訊息旁都有「朗讀」按鈕。`
-    :"目前用你的瀏覽器語音朗讀（不需設定，優先繁體中文聲音）。站長若在 Worker 設定伺服器 TTS，會自動升級為伺服器高品質語音。";
+    :"目前用你的瀏覽器語音朗讀（不需設定，優先繁體中文聲音）。先按「♪ 測試聲音」確認有聲音，再開自動朗讀。站長若在 Worker 設定伺服器 TTS，會自動升級為伺服器高品質語音。";
 }
 function err(t){$("err").textContent=t||""}
 async function api(path,opts={}){
@@ -1721,7 +1811,7 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
   if(!closed)document.querySelectorAll("main section[id^='tab-'] button, main section[id^='tab-'] input, main section[id^='tab-'] textarea, main section[id^='tab-'] select").forEach(el=>{el.disabled=false});
   // 關閉後唯讀：停用所有變更操作，保留分頁、朗讀、handout 放大、匯出與房主生命週期按鈕
   if(closed){
-    const keep=new Set(["copyLink","menuGuide","inviteLink","exportRoom","reopenRoom","deleteRoom","voiceAuto","voiceStop","voiceSelect","voiceRate","voicePitch","rulesSearch"]);
+    const keep=new Set(["copyLink","menuGuide","inviteLink","exportRoom","reopenRoom","deleteRoom","voiceAuto","voiceTest","voiceStop","voiceSelect","voiceRate","voicePitch","rulesSearch"]);
     document.querySelectorAll("main section[id^='tab-'] button, main section[id^='tab-'] input, main section[id^='tab-'] textarea, main section[id^='tab-'] select").forEach(el=>{
       if(keep.has(el.id)||el.hasAttribute("data-speak")||el.hasAttribute("data-handout-open")||el.hasAttribute("data-rule-cat"))return;
       el.disabled=true;
