@@ -315,7 +315,7 @@ export const MANIFEST = {
   ],
 };
 export const SERVICE_WORKER = `
-const CACHE = "dicetower-shell-v3";
+const CACHE = "dicetower-shell-v4";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/icon-maskable.svg", "/offline.html"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -458,6 +458,7 @@ export const SPELLS = [
   ["聖火術",0,"塑能","牧師","聖光落下，敏捷豁免"],
   ["維生術",0,"死靈","牧師","穩定瀕死生物"],
   ["惡毒嘲弄",0,"附魔","吟遊詩人/邪術師","心靈傷害並使下次攻擊劣勢"],
+  ["魔能爆",0,"塑能","邪術師","遠程力場攻擊，邪術師招牌戲法"],
   ["德魯伊伎倆",0,"變化","德魯伊","小型自然戲法"],
   ["荊棘鞭",0,"變化","德魯伊","拉近目標的荊棘鞭"],
   ["魔法飛彈",1,"塑能","術士/法師","三發必中力場飛鏢"],
@@ -485,6 +486,25 @@ export const SPELLS = [
   ["死者交談",3,"死靈","吟遊詩人/牧師","向屍體提問"],
   ["群體治癒真言",3,"塑能","吟遊詩人/牧師/德魯伊","多名盟友小治療"],
 ].map(([name, level, school, classes, summary]) => ({ name, level, school, classes, summary }));
+
+// ---- 新手預設範本：每職業一套完整 1 級設定（SRD 5.1 相容，原創人物）----
+const presetItems = (arr) => arr.map(([name, qty]) => ({ name, qty: qty || 1 }));
+export const CLASS_PRESETS = [
+  { className:"戰士", title:"可靠前鋒", ancestry:"人類", level:1, nameSuggestions:["阿嵐","鐵盾・洛恩","米拉"], abilities:{str:16,dex:15,con:14,int:11,wis:13,cha:9}, hp:12, maxHp:12, ac:18, speed:30, hitDie:10, skills:"運動、察覺", spellsKnown:[], spellsPrepared:[], spellSlots:{}, equipmentItems:presetItems([["長劍"],["盾牌"],["鏈甲"],["輕弩"],["弩矢",20],["冒險者背包"],["治療藥水"]]), inventory:"長劍、盾牌、鏈甲、輕弩與弩矢、冒險者背包、治療藥水", currency:{gp:10,sp:0,cp:0}, portraitId:"human-fighter", background:"退役守衛，想證明自己不只是聽命行事的人。", personality:"沉穩可靠，習慣站到隊友前面。", playstyle:"新手提示：站前排擋敵人，攻擊用長劍（d20+5，命中 1d8+3）；危險時先保護隊友。" },
+  { className:"法師", title:"脆皮智囊", ancestry:"侏儒", level:1, nameSuggestions:["諾姆・星塵","艾莉絲","小卷軸・芬"], abilities:{str:8,dex:14,con:14,int:17,wis:12,cha:10}, hp:8, maxHp:8, ac:12, speed:25, hitDie:6, skills:"奧秘、調查", spellsKnown:["火焰箭","法師之手","光亮術","魔法飛彈","護盾術","法師護甲","睡眠術","偵測魔法","燃燒之手"], spellsPrepared:["魔法飛彈","護盾術","法師護甲","睡眠術"], spellSlots:{1:{max:2,used:0}}, equipmentItems:presetItems([["法杖"],["法術書"],["匕首"],["學者背包"],["墨水與羽毛筆"],["治療藥水"]]), inventory:"法杖、法術書、匕首、學者背包、治療藥水", currency:{gp:10,sp:0,cp:0}, portraitId:"gnome-wizard", background:"圖書館學徒，偷偷抄了不該看的那一頁。", personality:"好奇心旺盛，講話喜歡引經據典。", playstyle:"新手提示：站後排，戲法火焰箭不用法術位；先施法師護甲 AC 變 15，魔法飛彈必中救急。" },
+  { className:"牧師", title:"治療守護者", ancestry:"矮人", level:1, nameSuggestions:["布倫希爾","石爐・朵拉","安瑟"], abilities:{str:13,dex:10,con:16,int:8,wis:16,cha:12}, hp:12, maxHp:12, ac:18, speed:25, hitDie:8, skills:"醫藥、宗教", spellsKnown:["聖火術","維生術","光亮術","治療傷勢","治癒真言","祝福術","偵測魔法"], spellsPrepared:["治療傷勢","治癒真言","祝福術","偵測魔法"], spellSlots:{1:{max:2,used:0}}, equipmentItems:presetItems([["戰錘"],["盾牌"],["鏈甲"],["聖徽"],["祭司背包"],["治療藥水"]]), inventory:"戰錘、盾牌、鏈甲、聖徽、祭司背包、治療藥水", currency:{gp:15,sp:0,cp:0}, portraitId:"dwarf-cleric", background:"神殿巡迴醫者，哪裡有傷者就往哪裡去。", personality:"溫厚堅定，不輕易放棄任何人。", playstyle:"新手提示：開戰先祝福術幫全隊；隊友倒地用治癒真言遠程拉起，聖火術是免費攻擊戲法。" },
+  { className:"盜賊", title:"靈巧斥候", ancestry:"半身人", level:1, nameSuggestions:["皮普","夜梟・莎拉","小鑰匙・提姆"], abilities:{str:8,dex:17,con:14,int:13,wis:12,cha:11}, hp:10, maxHp:10, ac:14, speed:25, hitDie:8, skills:"隱匿、巧手、察覺、欺瞞", spellsKnown:[], spellsPrepared:[], spellSlots:{}, equipmentItems:presetItems([["短劍"],["短弓"],["箭矢",20],["皮甲"],["盜賊工具"],["竊賊背包"],["治療藥水"]]), inventory:"短劍、短弓與箭矢、皮甲、盜賊工具、竊賊背包、治療藥水", currency:{gp:15,sp:0,cp:0}, portraitId:"halfling-rogue", background:"碼頭跑腿出身，認得每條小巷與每把鎖。", personality:"機靈愛笑，危險時跑得比誰都快。", playstyle:"新手提示：先隱匿探路；隊友在敵人旁邊時你的攻擊觸發偷襲額外 1d6，記得提醒 DM。" },
+  { className:"遊俠", title:"荒野嚮導", ancestry:"精靈", level:1, nameSuggestions:["霧子","葉影・瑟蘭","凱爾"], abilities:{str:12,dex:17,con:13,int:10,wis:15,cha:8}, hp:11, maxHp:11, ac:16, speed:35, hitDie:10, skills:"察覺、隱匿、生存", spellsKnown:[], spellsPrepared:[], spellSlots:{}, equipmentItems:presetItems([["長弓"],["箭矢",20],["短劍",2],["鱗甲"],["探索者背包"],["治療藥水"]]), inventory:"長弓與箭矢、雙短劍、鱗甲、探索者背包、治療藥水", currency:{gp:10,sp:0,cp:0}, portraitId:"elf-ranger", background:"邊境巡林客，追著一串不屬於任何野獸的足跡。", personality:"話少敏銳，對自然比對人有耐心。", playstyle:"新手提示：長弓遠程輸出（d20+5，1d8+3）；負責追蹤、警戒與找路，2 級開始學法術。" },
+  { className:"聖騎士", title:"誓言騎士", ancestry:"龍裔", level:1, nameSuggestions:["奧瑞克","晨誓・薇拉","巴哈"], abilities:{str:17,dex:10,con:13,int:8,wis:12,cha:15}, hp:11, maxHp:11, ac:18, speed:30, hitDie:10, skills:"運動、說服", spellsKnown:[], spellsPrepared:[], spellSlots:{}, equipmentItems:presetItems([["長劍"],["盾牌"],["鏈甲"],["標槍",5],["聖徽"],["祭司背包"],["治療藥水"]]), inventory:"長劍、盾牌、鏈甲、標槍、聖徽、祭司背包、治療藥水", currency:{gp:15,sp:0,cp:0}, portraitId:"dragonborn-paladin", background:"立誓守護弱者，誓言比盔甲更重。", personality:"正直熱忱，談判時先禮後兵。", playstyle:"新手提示：前排坦克兼交涉擔當；聖療之手可治療 5 HP，2 級開始施法與神聖懲擊。" },
+  { className:"野蠻人", title:"狂怒鬥士", ancestry:"半獸人", level:1, nameSuggestions:["格羅姆","碎岩・烏娜","巴圖"], abilities:{str:17,dex:13,con:15,int:8,wis:12,cha:10}, hp:14, maxHp:14, ac:13, speed:30, hitDie:12, skills:"運動、威嚇", spellsKnown:[], spellsPrepared:[], spellSlots:{}, equipmentItems:presetItems([["巨斧"],["手斧",2],["探索者背包"],["治療藥水"]]), inventory:"巨斧、雙手斧、探索者背包、治療藥水（無甲防禦）", currency:{gp:10,sp:0,cp:0}, portraitId:"halforc-barbarian", background:"部落獵手，為了找失蹤的族人走出荒原。", personality:"直來直往，認定朋友就拚命護著。", playstyle:"新手提示：開戰先狂暴（附贈動作），受物理傷害減半；巨斧 d20+5、命中 1d12+3。" },
+  { className:"吟遊詩人", title:"魅力支援", ancestry:"半精靈", level:1, nameSuggestions:["萊拉","銀弦・喬","梅洛迪"], abilities:{str:8,dex:15,con:13,int:10,wis:13,cha:17}, hp:9, maxHp:9, ac:13, speed:30, hitDie:8, skills:"表演、說服、欺瞞", spellsKnown:["惡毒嘲弄","法師之手","睡眠術","治療傷勢","魅惑人類","雷鳴波"], spellsPrepared:["睡眠術","治療傷勢","魅惑人類","雷鳴波"], spellSlots:{1:{max:2,used:0}}, equipmentItems:presetItems([["細劍"],["皮甲"],["魯特琴"],["藝人背包"],["匕首"],["治療藥水"]]), inventory:"細劍、皮甲、魯特琴、藝人背包、匕首、治療藥水", currency:{gp:15,sp:0,cp:0}, portraitId:"human-bard", background:"巡迴樂手，歌裡藏著聽來的所有秘密。", personality:"風趣健談，總能把場面炒熱。", playstyle:"新手提示：交涉與支援擔當；吟遊激勵給隊友 +1d6，惡毒嘲弄免費干擾敵人。" },
+  { className:"德魯伊", title:"自然守望", ancestry:"精靈", level:1, nameSuggestions:["苔衣","溪語・艾拉","芬恩"], abilities:{str:8,dex:15,con:14,int:12,wis:16,cha:10}, hp:10, maxHp:10, ac:15, speed:35, hitDie:8, skills:"自然、察覺、醫藥", spellsKnown:["德魯伊伎倆","荊棘鞭","治療傷勢","雷鳴波","魅惑人類","偵測魔法"], spellsPrepared:["治療傷勢","雷鳴波","魅惑人類","偵測魔法"], spellSlots:{1:{max:2,used:0}}, equipmentItems:presetItems([["彎刀"],["木盾"],["皮甲"],["德魯伊法器"],["探索者背包"],["治療藥水"]]), inventory:"彎刀、木盾、皮甲、德魯伊法器、探索者背包、治療藥水", currency:{gp:10,sp:0,cp:0}, portraitId:"elf-druid", background:"林地守望者，森林的聲音最近變了調。", personality:"平靜敏銳，討厭無謂的破壞。", playstyle:"新手提示：治療加控制；荊棘鞭把敵人拉近，2 級可野性變形變動物。" },
+  { className:"武僧", title:"疾風拳手", ancestry:"人類", level:1, nameSuggestions:["阿風","靜水・蓮","鐵拳・悟"], abilities:{str:13,dex:16,con:14,int:9,wis:15,cha:11}, hp:10, maxHp:10, ac:15, speed:30, hitDie:8, skills:"雜技、隱匿", spellsKnown:[], spellsPrepared:[], spellSlots:{}, equipmentItems:presetItems([["短劍"],["飛鏢",10],["探索者背包"],["治療藥水"]]), inventory:"短劍、飛鏢、探索者背包、治療藥水（無甲防禦）", currency:{gp:5,sp:0,cp:0}, portraitId:"human-monk", background:"寺院修行者下山歷練，尋找心中的答案。", personality:"自律謙和，出手卻快如疾風。", playstyle:"新手提示：徒手攻擊附贈動作再打一拳；移動快、打完就退，別跟重甲敵人硬拚。" },
+  { className:"術士", title:"天生魔力", ancestry:"半精靈", level:1, nameSuggestions:["星焰・諾亞","薇薇安","灰燼・凱"], abilities:{str:8,dex:14,con:15,int:10,wis:12,cha:17}, hp:8, maxHp:8, ac:12, speed:30, hitDie:6, skills:"奧秘、說服", spellsKnown:["火焰箭","冷凍射線","電爪","光亮術","魔法飛彈","護盾術"], spellsPrepared:["魔法飛彈","護盾術"], spellSlots:{1:{max:2,used:0}}, equipmentItems:presetItems([["匕首",2],["奧術法器"],["地城探索背包"],["治療藥水"]]), inventory:"雙匕首、奧術法器、地城探索背包、治療藥水", currency:{gp:15,sp:0,cp:0}, portraitId:"halfelf-sorcerer", background:"血脈裡流著龍焰，情緒激動時指尖冒火花。", personality:"自信耀眼，魅力就是武器。", playstyle:"新手提示：戲法多又免費，火焰箭主力輸出；護盾術保命，站位別太前。" },
+  { className:"邪術師", title:"契約施法者", ancestry:"提夫林", level:1, nameSuggestions:["夜語・莉莉絲","墨契・賽恩","烏鴉"], abilities:{str:8,dex:13,con:14,int:13,wis:10,cha:17}, hp:10, maxHp:10, ac:12, speed:30, hitDie:8, skills:"奧秘、欺瞞", spellsKnown:["魔能爆","惡毒嘲弄","魅惑人類","雷鳴波"], spellsPrepared:["魅惑人類","雷鳴波"], spellSlots:{1:{max:1,used:0}}, equipmentItems:presetItems([["輕弩"],["弩矢",20],["皮甲"],["奧術法器"],["學者背包"],["匕首"],["治療藥水"]]), inventory:"輕弩與弩矢、皮甲、奧術法器、學者背包、匕首、治療藥水", currency:{gp:15,sp:0,cp:0}, portraitId:"tiefling-warlock", background:"與神秘存在訂下契約，代價尚未揭曉。", personality:"神秘從容，說話總留三分。", playstyle:"新手提示：魔能爆是主力（免費）；契約法術位只有 1 個但短休就回復，省著用。" },
+];
+export function presetForClass(className) { return CLASS_PRESETS.find((p) => p.className === className) || null; }
+
 // SRD 5.1 怪物/NPC（精簡 stat block；CC-BY 4.0。攻擊文字為原創簡述）
 export const MONSTERS = [
   ["goblin","哥布林",0.25,"類人生物",15,7,30,"彎刀 +4，1d6+2 揮砍；短弓 +4，1d6+2 穿刺","靈活逃脫：附贈動作撤離或躲藏"],
@@ -868,7 +888,11 @@ export async function handleRoomOp(room, op, body, env) {
 
   switch (op) {
     case "character": {
-      const c = body.character || {};
+      const rawC = body.character || {};
+      const existingPre = room.characters.find((x) => x.id === rawC.id && (isHost || x.ownerId === player.id));
+      const preset = !existingPre ? presetForClass(rawC.presetClass || rawC.className) : null;
+      const c = preset ? { ...preset, name: rawC.name || preset.nameSuggestions[0], notes: rawC.notes || `${preset.background} ${preset.personality} ${preset.playstyle}`, hitDice: { die: preset.hitDie, total: 1, used: 0 }, ...rawC, abilities: { ...preset.abilities, ...(rawC.abilities || {}) }, currency: { ...preset.currency, ...(rawC.currency || {}) } } : rawC;
+      if (preset && !rawC.notes) c.notes = `${preset.background} ${preset.personality} ${preset.playstyle}`;
       const portrait = resolvePortrait(c, c.ancestry, c.className);
       if (!portrait.ok) return { room, status: 400, data: { error: portrait.error } };
       const existing = room.characters.find((x) => x.id === c.id && (isHost || x.ownerId === player.id));
@@ -1304,7 +1328,7 @@ async function route(request, env, url, path) {
     if (path === "/icon-192.png" || path === "/apple-touch-icon.png") return new Response(await iconPng(192), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
     if (path === "/icon-512.png") return new Response(await iconPng(512), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
     if (path === "/api/health") return json({ ok: true, aiConfigured: aiConfigured(env), ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), storage: env.ROOMS ? "durable-object" : "memory-dev-only" });
-    if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: env.AI_PROVIDER || "openai-compatible", ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), publicBaseUrl: env.PUBLIC_BASE_URL || null, scenarios: scenarioCatalog(), portraitIds: PORTRAIT_IDS, builtinMaps: BUILTIN_MAPS, spells: SPELLS, monsters: MONSTERS });
+    if (path === "/api/config") return json({ aiConfigured: aiConfigured(env), aiProvider: env.AI_PROVIDER || "openai-compatible", ttsProvider: ttsProvider(env), ttsConfigured: ttsConfigured(env), publicBaseUrl: env.PUBLIC_BASE_URL || null, scenarios: scenarioCatalog(), portraitIds: PORTRAIT_IDS, builtinMaps: BUILTIN_MAPS, spells: SPELLS, monsters: MONSTERS, characterPresets: CLASS_PRESETS });
 
     if (path === "/api/tts" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));

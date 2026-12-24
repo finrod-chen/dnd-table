@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v3", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v3"));
+check("service worker served v4", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v4"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -539,6 +539,36 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   check("插圖懶載入 IntersectionObserver", html.includes("IntersectionObserver") && html.includes("/art/${id}.js") && html.includes('loading="lazy"'));
   check("舊簡單 SVG 插圖已移除", !html.includes("每劇本專屬原創 SVG 插圖"));
+}
+
+
+// ---- 職業預設範本 + 精簡房間選單 ----
+{
+  const cfg = await call(env, "GET", "/api/config");
+  const presets = cfg.data.characterPresets || [];
+  const classes = ["戰士","法師","牧師","盜賊","遊俠","聖騎士","野蠻人","吟遊詩人","德魯伊","武僧","術士","邪術師"];
+  check("12 職業皆有預設範本", presets.length === 12 && classes.every(c => presets.some(p => p.className === c)), `n=${presets.length}`);
+  check("範本欄位完整", presets.every(p => p.level === 1 && p.ancestry && p.nameSuggestions.length >= 2 && p.hp > 0 && p.maxHp === p.hp && p.ac >= 10 && p.speed >= 25 && p.skills && p.equipmentItems.length >= 4 && p.currency.gp >= 0 && p.portraitId && p.background && p.personality && p.playstyle && ["str","dex","con","int","wis","cha"].every(k => p.abilities[k] >= 8 && p.abilities[k] <= 18)));
+  const casters = ["法師","牧師","吟遊詩人","德魯伊","術士","邪術師"];
+  check("施法職業範本有法術與法術位", casters.every(c => { const p = presets.find(x => x.className === c); return p.spellsKnown.length >= 4 && p.spellsPrepared.length >= 2 && p.spellSlots[1].max >= 1; }));
+  check("範本法術都在 SRD 法術表", presets.every(p => p.spellsKnown.every(sp => cfg.data.spells.some(x => x.name === sp))));
+  // 最少輸入建角：只給 presetClass + 名字
+  const pr = await call(env, "POST", "/api/rooms", { name: "範本測試", hostName: "DM", scenarioId: "mistbell-harbor" });
+  const pCode = pr.data.code;
+  const pj = await call(env, "POST", `/api/rooms/${pCode}/join`, { displayName: "新手" });
+  let pc = await call(env, "POST", `/api/rooms/${pCode}/characters`, { token: pj.data.token, character: { presetClass: "法師", name: "小卷軸" } });
+  check("只給範本+名字一鍵建角", pc.status === 200 && pc.data.character.className === "法師" && pc.data.character.ancestry === "侏儒" && pc.data.character.hp === 8 && pc.data.character.abilities.int === 17 && pc.data.character.spellsKnown.includes("魔法飛彈") && pc.data.character.spellSlots[1].max === 2 && pc.data.character.equipmentItems.length >= 4 && pc.data.character.portraitId === "gnome-wizard", JSON.stringify(pc.data.character));
+  // 只給 presetClass（名字用建議）
+  const pj2 = await call(env, "POST", `/api/rooms/${pCode}/join`, { displayName: "新手二" });
+  pc = await call(env, "POST", `/api/rooms/${pCode}/characters`, { token: pj2.data.token, character: { presetClass: "野蠻人" } });
+  check("只給範本自動用建議名", pc.status === 200 && pc.data.character.name === "格羅姆" && pc.data.character.hp === 14 && pc.data.character.hitDice.die === 12);
+  const fs3 = await import("node:fs");
+  const html3 = fs3.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  check("房內精簡頂欄 CSS", html3.includes("body.in-room header{display:flex") && html3.includes("body.in-room header") && html3.includes("body.in-room header .subtitle,body.in-room .header-orn{display:none}"));
+  check("房間選單抽屜含搬移操作", html3.includes('id="roomMenuBtn"') && html3.includes('aria-controls="roomMenu"') && html3.includes('id="roomMenu"') && html3.includes('id="copyLink"') && html3.includes('id="exportRoom"') && html3.includes('id="closeRoom"') && html3.includes('id="deleteRoom"') && html3.includes('id="discordSave"') && html3.includes('id="menuGuide"'));
+  check("底部 tab 精簡", html3.includes("nav.tabs button{padding:5px 2px 6px"));
+  check("建角範本 UI 與進階收合", html3.includes('id="presetGrid"') && html3.includes('id="presetSummary"') && html3.includes('id="presetCreate"') && html3.includes("一鍵建立並開始") && html3.includes('<details class="advanced" id="advancedChar">') && html3.includes("自訂進階設定（熟悉後再改動）"));
+  check("狀態欄 safe-area 保留", html3.includes("env(safe-area-inset-top") && html3.includes("viewport-fit=cover"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
