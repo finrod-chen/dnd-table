@@ -2,9 +2,9 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>骰塔編年史｜Chronicle of the Dice Tower</title>
-<meta name="theme-color" id="themeColor" content="#58180d">
+<meta name="theme-color" id="themeColor" content="#1f4a4d">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -29,16 +29,16 @@
 --noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.32 0 0 0 0 0.16 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;background:var(--deep)}
 body{margin:0;color:var(--ink);font-family:var(--serif);line-height:1.65;font-size:16px;
 background:
  radial-gradient(120% 70% at 50% -10%,var(--accent2) 0%,transparent 55%),
  radial-gradient(90% 60% at 50% 115%,var(--deep) 0%,transparent 60%),
  linear-gradient(160deg,var(--accent),var(--deep) 70%);
-min-height:100vh}
+min-height:100vh;min-height:100dvh;background-color:var(--deep)}
 /* ---- book cover header ---- */
 header{position:sticky;top:0;z-index:20;text-align:center;color:var(--goldlight);
-padding:16px 16px 12px;
+padding:calc(16px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) 12px calc(16px + env(safe-area-inset-left,0px));
 background:
  linear-gradient(180deg,rgba(0,0,0,.35),transparent 40%,rgba(0,0,0,.45)),
  var(--noise),
@@ -137,6 +137,7 @@ filter:drop-shadow(0 3px 4px rgba(60,25,8,.45))}
 nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;
 background:linear-gradient(180deg,var(--accent),var(--deep));border-top:3px double var(--gold);
 box-shadow:0 -6px 20px rgba(0,0,0,.5)}
+nav.tabs{padding-bottom:env(safe-area-inset-bottom,0px)}
 nav.tabs button{flex:1;background:none;border:none;box-shadow:none;margin:0;padding:11px 2px 13px;
 color:#d8bd85;font-size:14px;letter-spacing:.22em;border-radius:0}
 nav.tabs button .ic{display:block;font-size:17px;letter-spacing:0;margin-bottom:1px}

@@ -491,8 +491,21 @@ let p = await rawGet("/manifest.webmanifest");
 const manifest = JSON.parse(p.text);
 check("manifest served + standalone", p.status === 200 && manifest.display === "standalone" && manifest.short_name === "骰塔編年史");
 check("manifest icons any+maskable+png", manifest.icons.some(i => i.purpose === "maskable") && manifest.icons.some(i => i.type === "image/png" && i.sizes === "512x512"));
+check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a4d" && manifest.background_color === "#10292c");
+{
+  const fs2 = await import("node:fs");
+  const html2 = fs2.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  check("viewport-fit=cover 狀態欄延伸", html2.includes("viewport-fit=cover"));
+  check("iOS black-translucent 狀態欄", html2.includes('apple-mobile-web-app-status-bar-style" content="black-translucent"'));
+  check("safe-area-inset-top 頁首內距", html2.includes("env(safe-area-inset-top"));
+  check("html 背景跟隨主題 deep 色", html2.includes("html{scroll-behavior:smooth;background:var(--deep)}"));
+  check("theme-color 隨劇本動態更新", html2.includes('getElementById("themeColor")') && html2.includes('meta.setAttribute("content",t.accent)'));
+  check("初始 theme-color 為預設劇本色", html2.includes('id="themeColor" content="#1f4a4d"'));
+}
+
+
 p = await rawGet("/sw.js");
-check("service worker served", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell"));
+check("service worker served v3", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v3"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");

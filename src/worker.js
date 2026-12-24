@@ -306,7 +306,7 @@ export const MANIFEST = {
   short_name: "骰塔編年史",
   description: "貼連結給朋友就能加入的線上桌上角色扮演：建角、擲骰、戰鬥追蹤、AI 隊友與 AI DM。",
   lang: "zh-Hant", start_url: "/", scope: "/", display: "standalone",
-  background_color: "#2b0c05", theme_color: "#58180d",
+  background_color: "#10292c", theme_color: "#1f4a4d",
   icons: [
     { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
     { src: "/icon-maskable.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
@@ -315,7 +315,7 @@ export const MANIFEST = {
   ],
 };
 export const SERVICE_WORKER = `
-const CACHE = "dicetower-shell-v2";
+const CACHE = "dicetower-shell-v3";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/icon-maskable.svg", "/offline.html"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -330,7 +330,7 @@ self.addEventListener("fetch", (e) => {
   e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => { if (res.ok && url.origin === location.origin) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return res; })));
 });
 `;
-export const OFFLINE_HTML = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>骰塔編年史｜離線</title><meta name="theme-color" content="#58180d"><style>body{margin:0;font-family:Georgia,"Noto Serif TC",serif;background:#2b0c05;color:#241a12;display:grid;place-items:center;min-height:100vh;padding:20px}.card{background:#f7ead0;border:1px solid #a8894a;box-shadow:0 0 0 4px rgba(201,173,106,.25);max-width:520px;padding:28px;text-align:center}h1{color:#58180d;letter-spacing:.1em}img{width:96px;height:96px}button{background:#58180d;color:#e8d29a;border:1px solid #a8894a;padding:11px 22px;font-size:16px;cursor:pointer}</style></head><body><div class="card"><img src="/icon.svg" alt="骰塔編年史 logo"><h1>骰塔編年史</h1><p>目前離線。冒險紀錄與房間同步需要網路；連上網路後重新整理，就能回到你的團。</p><button onclick="location.reload()">重新連線</button></div></body></html>`;
+export const OFFLINE_HTML = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>骰塔編年史｜離線</title><meta name="theme-color" content="#1f4a4d"><style>body{margin:0;font-family:Georgia,"Noto Serif TC",serif;background:#2b0c05;color:#241a12;display:grid;place-items:center;min-height:100vh;padding:20px}.card{background:#f7ead0;border:1px solid #a8894a;box-shadow:0 0 0 4px rgba(201,173,106,.25);max-width:520px;padding:28px;text-align:center}h1{color:#58180d;letter-spacing:.1em}img{width:96px;height:96px}button{background:#58180d;color:#e8d29a;border:1px solid #a8894a;padding:11px 22px;font-size:16px;cursor:pointer}</style></head><body><div class="card"><img src="/icon.svg" alt="骰塔編年史 logo"><h1>骰塔編年史</h1><p>目前離線。冒險紀錄與房間同步需要網路；連上網路後重新整理，就能回到你的團。</p><button onclick="location.reload()">重新連線</button></div></body></html>`;
 function textRes(body, type, cache="public, max-age=3600") {
   return new Response(body, { headers: { "content-type": type, "cache-control": cache } });
 }
