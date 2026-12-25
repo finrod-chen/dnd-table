@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v17", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v17"));
+check("service worker served v18", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v18"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -646,7 +646,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
   check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  check("SW 快取 v17", sw.includes("dicetower-shell-v17"));
+  check("SW 快取 v18", sw.includes("dicetower-shell-v18"));
 }
 
 // ---- 自動回合流程 turnFlow 狀態機 ----
@@ -982,7 +982,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("發言身分輪詢保留+頂欄不換行", html.includes("speakPrev") && html.includes(".room-slim{flex-wrap:nowrap"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v17 前後端一致", sw.includes("dicetower-shell-v17") && workerSrc.includes("dicetower-shell-v17") && !sw.includes("dicetower-shell-v8"));
+  check("SW v18 前後端一致", sw.includes("dicetower-shell-v18") && workerSrc.includes("dicetower-shell-v18") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1021,7 +1021,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("手動朗讀走 speakText", html.includes("await speakText(m.text,m.id)") && html.includes('data-speak='));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v17 前後端一致", sw.includes("dicetower-shell-v17") && workerSrc.includes("dicetower-shell-v17") && !sw.includes("dicetower-shell-v8"));
+  check("SW v18 前後端一致", sw.includes("dicetower-shell-v18") && workerSrc.includes("dicetower-shell-v18") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1286,7 +1286,7 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   }
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v17 前後端一致", sw.includes("dicetower-shell-v17") && workerSrc.includes("dicetower-shell-v17"));
+  check("SW v18 前後端一致", sw.includes("dicetower-shell-v18") && workerSrc.includes("dicetower-shell-v18"));
 }
 
 // ---- QA 2026-12-26: 圖片輪詢瘦身 / preset / since ----
@@ -1331,7 +1331,27 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   check("動畫 prefers-reduced-motion", html.includes("@media(prefers-reduced-motion:reduce)") && html.includes(".embers{display:none}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v17 前後端一致", sw.includes("dicetower-shell-v17") && workerSrc.includes("dicetower-shell-v17"));
+  check("SW v18 前後端一致", sw.includes("dicetower-shell-v18") && workerSrc.includes("dicetower-shell-v18"));
+}
+
+// ---- 劇本左右滑動輪播 2026-12-26 ----
+{
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  check("輪播 scroll-snap 置中+鄰卡露出", html.includes("scroll-snap-type:x mandatory") && html.includes("scroll-snap-align:center") && html.includes("flex:0 0 min(78%,420px)") && html.includes("padding:14px calc(50% - min(39%,210px))"));
+  check("輪播 首頁箭頭/圓點/提示", html.includes('id="scPrev"') && html.includes('id="scNext"') && html.includes('id="scenarioDots"') && html.includes("左右滑動選劇本"));
+  check("輪播 設定切換同元件 compact", html.includes('class="sc-carousel compact"') && html.includes('id="scenarioSwitchTrack"') && html.includes('id="scenarioSwitchDots"') && !html.includes('<select id="scenarioSwitch">'));
+  check("輪播 滑動置中即選取+點側卡置中", html.includes("滑動停下，置中卡即選取") && html.includes("if(i!==index)select(i,true)"));
+  check("輪播 鍵盤方向鍵/Home/End", html.includes('e.key==="ArrowLeft"') && html.includes('e.key==="ArrowRight"') && html.includes('e.key==="Home"') && html.includes('e.key==="End"'));
+  check("輪播 lift/rotateY/視差/鄰卡縮小變暗", html.includes("rotateY(${rot}deg)") && html.includes("translateX(${d*-22}px)") && html.includes("1-ad*0.42") && html.includes("is-center"));
+  check("輪播 overlay 標題/類型/等級/時長+金環選取", html.includes("sc-overlay") && html.includes("sc-shade") && html.includes(".scenario-card.selected{outline:3px solid var(--gold)") && html.includes("sc-check"));
+  check("輪播 圓點同步+箭頭邊界停用", html.includes('dot.classList.toggle("on",i===best)') && html.includes("opts.prevBtn.disabled=best<=0"));
+  check("輪播 reduced-motion 停用動效", html.includes("reducedMotion()") && html.includes('behavior:reducedMotion()?"auto":"smooth"'));
+  check("輪播 設定輪詢不重建/草稿才套用", html.includes("state.advSwitchKey!==advKey") && html.includes("state.switchScenarioId") && html.includes("切換到選取的劇本"));
+  check("輪播 aria listbox/option", html.includes('role="listbox"') && html.includes('role="option"') && html.includes('aria-selected="${selected}"'));
+  const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
+  check("SW v18 前後端一致", sw.includes("dicetower-shell-v18") && workerSrc.includes("dicetower-shell-v18"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

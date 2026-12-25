@@ -219,6 +219,54 @@ box-shadow:inset 0 0 0 3px rgba(253,243,220,.8),0 3px 9px rgba(90,55,20,.2)}
 .scenario-card .sc-title{font-family:var(--display);font-size:18px;font-weight:900;color:var(--burgundy);letter-spacing:.05em}
 .scenario-card .sc-meta{font-size:12.5px;color:var(--muted);margin:3px 0}
 .scenario-card .sc-desc{font-size:13.5px;line-height:1.55;color:var(--ink2)}
+
+/* ---- 劇本左右滑動輪播 ---- */
+.sc-carousel{position:relative;margin-top:8px}
+.sc-track{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;
+ padding:14px calc(50% - min(39%,210px)) 18px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.sc-track::-webkit-scrollbar{display:none}
+.sc-track:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.sc-carousel.compact .sc-track{padding-inline:calc(50% - min(36%,190px))}
+.scenario-card{scroll-snap-align:center;flex:0 0 min(78%,420px);padding:0;text-align:left;position:relative;
+ will-change:transform,opacity;transform-origin:center 70%}
+.sc-carousel.compact .scenario-card{flex-basis:min(72%,380px)}
+.scenario-card .sc-art-wrap{position:relative;overflow:hidden;aspect-ratio:4/3;background:linear-gradient(135deg,var(--parchment3),var(--parchment2))}
+.sc-carousel.compact .sc-art-wrap{aspect-ratio:16/10}
+.scenario-card .sc-art-wrap .scenario-art{position:absolute;inset:-6% -9%;width:118%;height:112%;max-width:none;aspect-ratio:auto;
+ object-fit:cover;border:none;outline:none;margin:0;box-shadow:none;will-change:transform}
+.scenario-card .sc-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,10,4,.08) 38%,rgba(20,10,4,.55) 68%,rgba(16,8,3,.88));pointer-events:none}
+.scenario-card .sc-overlay{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 13px;color:#fdf3dc;pointer-events:none}
+.scenario-card .sc-overlay .sc-title{color:#fdf3dc;font-size:21px;text-shadow:0 2px 10px rgba(0,0,0,.65);line-height:1.25}
+.sc-carousel.compact .sc-overlay .sc-title{font-size:18px}
+.scenario-card .sc-overlay .sc-meta{color:#e8d29a;margin:4px 0 0;font-size:12.5px;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.scenario-card .sc-overlay .sc-theme{margin-bottom:7px;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.scenario-card .sc-body{padding:12px 16px 15px}
+.scenario-card .sc-check{position:absolute;top:10px;right:10px;z-index:2;width:34px;height:34px;border-radius:50%;
+ display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;color:#3d2405;
+ background:radial-gradient(circle at 35% 30%,#f6dd8f,#c9a13a 65%,#8a6414);border:2px solid rgba(255,248,230,.95);
+ box-shadow:0 0 0 2px var(--gold2),0 4px 14px rgba(0,0,0,.45);opacity:0;transform:scale(.4) rotate(-30deg);
+ transition:opacity .3s,transform .38s cubic-bezier(.2,1.6,.4,1);pointer-events:none}
+.scenario-card.selected{outline:3px solid var(--gold);outline-offset:-3px;
+ box-shadow:0 0 0 2px rgba(246,221,143,.75),0 14px 34px rgba(60,35,5,.45),0 0 26px rgba(201,161,58,.5)}
+.scenario-card.selected .sc-check{opacity:1;transform:scale(1) rotate(0)}
+.scenario-card.is-center{box-shadow:0 16px 38px rgba(60,35,5,.42)}
+.scenario-card.selected.is-center{box-shadow:0 0 0 2px rgba(246,221,143,.8),0 18px 42px rgba(60,35,5,.5),0 0 34px rgba(201,161,58,.65)}
+.sc-arrow{position:absolute;top:38%;z-index:3;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;
+ display:flex;align-items:center;justify-content:center;font-size:21px;line-height:1;color:var(--goldlight);
+ background:linear-gradient(180deg,var(--accent2),var(--accent) 60%,var(--deep));border:1.5px solid var(--gold);
+ box-shadow:0 6px 18px rgba(0,0,0,.45);opacity:.92}
+.sc-arrow:hover{opacity:1;filter:brightness(1.12)}
+.sc-arrow:disabled{opacity:.28;cursor:default}
+.sc-arrow.prev{left:2px}.sc-arrow.next{right:2px}
+.sc-dots{display:flex;justify-content:center;align-items:center;gap:7px;padding:2px 0 4px}
+.sc-dot{width:26px;height:26px;min-height:26px;padding:0;border:none;background:transparent;box-shadow:none;
+ display:flex;align-items:center;justify-content:center}
+.sc-dot i{display:block;width:8px;height:8px;border-radius:50%;background:var(--gold2);opacity:.45;
+ transition:all .32s cubic-bezier(.2,1.4,.4,1)}
+.sc-dot.on i{width:24px;border-radius:999px;opacity:1;background:linear-gradient(90deg,var(--gold2),var(--gold),var(--goldlight));
+ box-shadow:0 0 10px rgba(201,161,58,.75)}
+.sc-hint{text-align:center;font-size:12px;color:var(--muted);margin:0 0 2px;letter-spacing:.14em}
+@media(prefers-reduced-motion:reduce){.scenario-card,.scenario-card .sc-check,.sc-dot i{transition:none}}
 /* scenario art + themes + PWA */
 .scenario-art{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border:2px solid var(--gold2);outline:1px solid var(--deep);outline-offset:3px;margin-bottom:12px;background:linear-gradient(135deg,var(--parchment3),var(--parchment2));box-shadow:0 6px 18px rgba(40,20,5,.35)} .scenario-art.loading{background:linear-gradient(110deg,var(--parchment3) 30%,var(--parchment2) 50%,var(--parchment3) 70%);background-size:200% 100%;animation:artshimmer 1.6s infinite} @keyframes artshimmer{to{background-position:-200% 0}}
 .scenario-card{overflow:hidden}
@@ -615,7 +663,13 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
     <div class="card">
       <h2><span class="chap">Chapter II · 開團</span>開新團</h2>
       <p class="step-hint">① 選劇本 → ② 團名與名字 → ③ 選 DM → ④ 建立後到「設定」複製邀請連結。</p><label>選擇劇本</label>
-      <div class="scenario-grid" id="scenarioGrid"></div>
+      <div class="sc-carousel" id="scenarioCarousel">
+        <button type="button" class="sc-arrow prev" id="scPrev" aria-label="上一個劇本">‹</button>
+        <div class="sc-track" id="scenarioGrid" tabindex="0" role="listbox" aria-label="選擇劇本，左右滑動或用方向鍵"></div>
+        <button type="button" class="sc-arrow next" id="scNext" aria-label="下一個劇本">›</button>
+        <div class="sc-dots" id="scenarioDots"></div>
+        <p class="sc-hint">‹ 左右滑動選劇本 ›</p>
+      </div>
       <label>團名</label><input id="createName" maxlength="60" value="霧汐港與沉鐘">
       <label>你的顯示名稱（房主／DM）</label><input id="createHost" maxlength="30" placeholder="你的名字">
       <label>房間密碼（可留空，建議設定）</label><input id="createPassword" type="password" maxlength="100">
@@ -1064,7 +1118,7 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
 
 <script>
 const $=id=>document.getElementById(id);
-const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,ttsVoices:[],presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set(),npcSelected:null,imageConfigured:false,sceneBusy:false,aiThinking:false,prevHp:{},prevLevel:{},prevLootIds:null,prevRevealed:null,prevTurnKey:null,prevInitKey:null,busy:{}};
+const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,ttsVoices:[],presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set(),npcSelected:null,imageConfigured:false,sceneBusy:false,aiThinking:false,prevHp:{},prevLevel:{},prevLootIds:null,prevRevealed:null,prevTurnKey:null,prevInitKey:null,busy:{},advSwitchKey:null,switchScenarioId:null};
 const ABIL=[["str","力量"],["dex","敏捷"],["con","體質"],["int","智力"],["wis","感知"],["cha","魅力"]];
 $("abilityRow").innerHTML=ABIL.map(([k,n])=>`<div><label>${n}</label><input id="ab-${k}" type="number" value="10" min="1" max="30"></div>`).join("");
 $("spellSlotRow").innerHTML=[1,2,3,4,5].map(lv=>`<div><label>${lv} 環法術位上限</label><input id="slot-${lv}" type="number" value="0" min="0" max="20"></div>`).join("");
@@ -1174,18 +1228,116 @@ function hydrateNavIcons(){
   });
 }
 hydrateNavIcons();
+// ---- 劇本左右滑動輪播（首頁開團 + 設定切換共用）----
+const reducedMotion=()=>window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function scenarioCardHTML(sc,selected){
+  const t=themeOf(sc);
+  return `<button type="button" role="option" aria-selected="${selected}" class="scenario-card ${selected?"selected":""}" data-scenario="${sc.id}" style="--sc-accent:${t.accent}" aria-label="《${esc(sc.title)}》，${esc(sc.genre)}，${esc(sc.level)}，${esc(sc.duration)}">
+    <span class="sc-check" aria-hidden="true">✓</span>
+    <span class="sc-art-wrap" style="display:block">${scenarioArt(sc.id)}<span class="sc-shade"></span>
+      <span class="sc-overlay"><span class="sc-theme">${esc(t.name)}主題</span>
+      <span class="sc-title" style="display:block">《${esc(sc.title)}》</span>
+      <span class="sc-meta" style="display:block">${esc(sc.genre)} · ${esc(sc.level)} · ${esc(sc.party)} · ${esc(sc.duration)}</span></span></span>
+    <span class="sc-body" style="display:block"><span class="sc-desc" style="display:block">${esc(sc.playerHandout)}</span>
+    <span class="sc-meta" style="display:block;margin-top:6px">氛圍：${esc(sc.tone)}</span></span></button>`;
+}
+// track: 捲動容器；opts: {selectedId, onSelect(id), dotsEl, prevBtn, nextBtn}
+// 回傳 controller {setSelected(id,scroll), refresh()}；滑動置中即選取，點側卡滑到置中
+function initScenarioCarousel(track,opts){
+  let index=Math.max(0,state.scenarios.findIndex(sc=>sc.id===opts.selectedId));
+  let raf=0,scrollTimer=0,programmatic=false;
+  track.innerHTML=state.scenarios.map(sc=>scenarioCardHTML(sc,sc.id===opts.selectedId)).join("");
+  const cards=[...track.querySelectorAll("[data-scenario]")];
+  if(opts.dotsEl)opts.dotsEl.innerHTML=state.scenarios.map((sc,i)=>`<button type="button" class="sc-dot" data-dot="${i}" aria-label="第 ${i+1} 個劇本：《${esc(sc.title)}》"><i></i></button>`).join("");
+  const dots=opts.dotsEl?[...opts.dotsEl.querySelectorAll("[data-dot]")]:[];
+  const centerOf=el=>el.offsetLeft+el.offsetWidth/2;
+  const targetLeft=i=>cards[i]?centerOf(cards[i])-track.clientWidth/2:0;
+  function paint(){
+    raf=0;
+    const mid=track.scrollLeft+track.clientWidth/2,rm=reducedMotion();
+    let best=0,bestDist=Infinity;
+    cards.forEach((card,i)=>{
+      const d=(centerOf(card)-mid)/Math.max(1,card.offsetWidth); // -1..1 約一張卡距離
+      const ad=Math.min(1,Math.abs(d));
+      if(Math.abs(d)<bestDist){bestDist=Math.abs(d);best=i;}
+      if(rm){card.style.transform="";card.style.opacity="";}
+      else{
+        const scale=1-ad*0.09, lift=(1-ad)*10, rot=d*-3.2;
+        card.style.transform=`translateY(${-lift}px) scale(${scale}) rotateY(${rot}deg)`;
+        card.style.opacity=String(1-ad*0.42);
+        card.style.zIndex=String(10-Math.round(ad*10));
+        const img=card.querySelector(".scenario-art");
+        if(img)img.style.transform=`translateX(${d*-22}px) scale(1.06)`;
+      }
+      card.classList.toggle("is-center",Math.abs(d)<0.35);
+    });
+    dots.forEach((dot,i)=>dot.classList.toggle("on",i===best));
+    if(opts.prevBtn)opts.prevBtn.disabled=best<=0;
+    if(opts.nextBtn)opts.nextBtn.disabled=best>=cards.length-1;
+    return best;
+  }
+  function markSelected(id){
+    cards.forEach(c=>{const on=c.dataset.scenario===id;c.classList.toggle("selected",on);c.setAttribute("aria-selected",String(on));});
+  }
+  function select(i,scroll){
+    i=Math.max(0,Math.min(cards.length-1,i));index=i;
+    const id=cards[i].dataset.scenario;
+    markSelected(id);
+    if(scroll)scrollToIndex(i);
+    opts.onSelect(id);
+    paint();
+  }
+  function scrollToIndex(i){
+    programmatic=true;
+    track.scrollTo({left:targetLeft(i),behavior:reducedMotion()?"auto":"smooth"});
+    clearTimeout(scrollTimer);
+    scrollTimer=setTimeout(()=>{programmatic=false;paint();},reducedMotion()?60:480);
+  }
+  track.addEventListener("scroll",()=>{
+    if(!raf)raf=requestAnimationFrame(paint);
+    clearTimeout(track._settle);
+    track._settle=setTimeout(()=>{
+      const best=paint();
+      if(best!==index)select(best,false); // 滑動停下，置中卡即選取
+    },130);
+  },{passive:true});
+  cards.forEach((card,i)=>{
+    card.addEventListener("click",()=>{if(i!==index)select(i,true);});
+    card.addEventListener("focus",()=>{if(i!==index)select(i,true);});
+    card.addEventListener("mouseenter",()=>applyTheme(card.dataset.scenario));
+    card.addEventListener("mouseleave",()=>applyTheme(opts.themeFallback()));
+  });
+  if(opts.prevBtn)opts.prevBtn.onclick=()=>select(index-1,true);
+  if(opts.nextBtn)opts.nextBtn.onclick=()=>select(index+1,true);
+  dots.forEach((dot,i)=>dot.onclick=()=>select(i,true));
+  track.addEventListener("keydown",e=>{
+    if(e.key==="ArrowLeft"){e.preventDefault();select(index-1,true);}
+    else if(e.key==="ArrowRight"){e.preventDefault();select(index+1,true);}
+    else if(e.key==="Home"){e.preventDefault();select(0,true);}
+    else if(e.key==="End"){e.preventDefault();select(cards.length-1,true);}
+  });
+  hydrateScenarioArt(track);
+  // 初始置中選取卡（不觸發 onSelect、不動畫）
+  requestAnimationFrame(()=>{track.scrollLeft=targetLeft(index);paint();});
+  return{
+    setSelected(id,scroll){const i=state.scenarios.findIndex(sc=>sc.id===id);if(i>=0)select(i,!!scroll);},
+    paint,
+    get index(){return index;}
+  };
+}
+let homeCarousel=null;
 function renderScenarioGrid(){
-  $("scenarioGrid").innerHTML=state.scenarios.map(sc=>{const t=themeOf(sc);return `<button type="button" class="scenario-card ${sc.id===state.scenarioId?"selected":""}" data-scenario="${sc.id}" style="--sc-accent:${t.accent}">${scenarioArt(sc.id)}<span class="sc-theme">${esc(t.name)}主題</span><div class="sc-title">《${esc(sc.title)}》</div><div class="sc-meta">${esc(sc.genre)} · ${esc(sc.level)} · ${esc(sc.party)} · ${esc(sc.duration)}</div><div class="sc-desc">${esc(sc.playerHandout)}</div><div class="sc-meta">氛圍：${esc(sc.tone)}</div></button>`}).join("");
-  $("scenarioGrid").querySelectorAll("[data-scenario]").forEach(b=>{
-    const preview=()=>applyTheme(b.dataset.scenario);
-    b.onmouseenter=preview;b.onfocus=preview;
-    b.onmouseleave=()=>applyTheme(state.room?state.room.adventure.id:state.scenarioId);
-    b.onclick=()=>{state.scenarioId=b.dataset.scenario;
-    const sc=state.scenarios.find(x=>x.id===state.scenarioId);
-    if(sc&&(!$("createName").value||state.scenarios.some(x=>x.title===$("createName").value)))$("createName").value=sc.title;
-    applyTheme(state.scenarioId);
-    renderScenarioGrid();};});
-  hydrateScenarioArt($("scenarioGrid"));
+  homeCarousel=initScenarioCarousel($("scenarioGrid"),{
+    selectedId:state.scenarioId,
+    dotsEl:$("scenarioDots"),prevBtn:$("scPrev"),nextBtn:$("scNext"),
+    themeFallback:()=>state.room?state.room.adventure.id:state.scenarioId,
+    onSelect:id=>{
+      state.scenarioId=id;
+      const sc=state.scenarios.find(x=>x.id===id);
+      if(sc&&(!$("createName").value||state.scenarios.some(x=>x.title===$("createName").value)))$("createName").value=sc.title;
+      applyTheme(id);
+    }
+  });
 }
 // 原創油畫風角色肖像圖庫：base64 模組懶載入（public/portraits/<id>.js），首屏不載入
 const PORTRAITS=[
@@ -2797,9 +2949,39 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
   $("advActs").innerHTML=r.adventure.acts.map(a=>`<h3>${esc(a.name)}</h3><p>${esc(a.player)}</p>${dmNote(a)}`).join("");
   const section=(title,arr)=>arr&&arr.length?`<div class="divider"><span>❦</span></div><h3>${title}</h3>`+arr.map(x=>`<p><b>${esc(x.name||"")}</b>${x.name?"：":""}${esc(x.player||"")}</p>${dmNote(x)}`).join(""):"";
   $("advExtra").innerHTML=section("登場人物",r.adventure.npcs)+section("重要地點",r.adventure.locations)+section("遭遇",r.adventure.encounters)+section("劇情鉤子",r.adventure.hooks);
-  $("advSwitch").innerHTML=r.isHost?`<label>DM 切換劇本</label><div class="row"><select id="scenarioSwitch">${state.scenarios.map(sc=>`<option value="${sc.id}" ${sc.id===r.adventure.id?"selected":""}>《${esc(sc.title)}》· ${esc(sc.genre)}</option>`).join("")}</select><button class="small ghost" id="scenarioSwitchBtn">切換劇本</button></div><p class="muted">切換會立即同步給全團，DM 筆記仍只有房主看得到。</p>`:'<p class="muted">目前劇本《'+esc(r.adventure.title)+'》。切換劇本只有房主能操作。</p>';
-  if(r.isHost){$("scenarioSwitch").onchange=()=>applyTheme($("scenarioSwitch").value);
-  $("scenarioSwitchBtn").onclick=()=>post("settings",{scenarioId:$("scenarioSwitch").value}).catch(()=>applyTheme(r.adventure.id));}
+  // 設定切換劇本：左右滑動輪播。輪詢重繪不重建（避免滑到一半被重置），
+  // 只在房主身分/目前劇本/劇本清單變更時重建；滑動只選草稿，按按鈕才真的切換。
+  const advKey=[r.isHost,r.adventure.id,state.scenarios.length,closed].join("|");
+  if(state.advSwitchKey!==advKey||!$("advSwitch").firstChild){
+    state.advSwitchKey=advKey;
+    state.switchScenarioId=r.adventure.id;
+    if(!r.isHost){
+      $("advSwitch").innerHTML='<p class="muted">目前劇本《'+esc(r.adventure.title)+'》。切換劇本只有房主能操作。</p>';
+    }else{
+      $("advSwitch").innerHTML=`<label>DM 切換劇本（左右滑動選，按按鈕套用）</label>
+      <div class="sc-carousel compact">
+        <button type="button" class="sc-arrow prev" id="swPrev" aria-label="上一個劇本">‹</button>
+        <div class="sc-track" id="scenarioSwitchTrack" tabindex="0" role="listbox" aria-label="切換劇本，左右滑動或用方向鍵"></div>
+        <button type="button" class="sc-arrow next" id="swNext" aria-label="下一個劇本">›</button>
+        <div class="sc-dots" id="scenarioSwitchDots"></div>
+        <p class="sc-hint">‹ 左右滑動 ›</p>
+      </div>
+      <button class="small ghost" id="scenarioSwitchBtn">切換到選取的劇本</button>
+      <p class="muted">目前劇本《${esc(r.adventure.title)}》。切換會立即同步給全團，DM 筆記仍只有房主看得到。</p>`;
+      initScenarioCarousel($("scenarioSwitchTrack"),{
+        selectedId:r.adventure.id,
+        dotsEl:$("scenarioSwitchDots"),prevBtn:$("swPrev"),nextBtn:$("swNext"),
+        themeFallback:()=>r.adventure.id,
+        onSelect:id=>{state.switchScenarioId=id;applyTheme(id);
+          const btn=$("scenarioSwitchBtn");const sc=state.scenarios.find(x=>x.id===id);
+          if(btn&&sc)btn.textContent=id===r.adventure.id?"已是目前劇本":`切換到《${sc.title}》`; }
+      });
+      $("scenarioSwitchBtn").onclick=()=>{
+        if(state.switchScenarioId===r.adventure.id)return;
+        post("settings",{scenarioId:state.switchScenarioId}).catch(()=>applyTheme(r.adventure.id));
+      };
+    }
+  }
   renderTop5(r);
   renderFeatures(r);
   if(!closed)document.querySelectorAll("main section[id^='tab-'] button, main section[id^='tab-'] input, main section[id^='tab-'] textarea, main section[id^='tab-'] select").forEach(el=>{el.disabled=false});
