@@ -1590,9 +1590,10 @@ function exitToEntry(message){
   document.body.classList.remove("in-room");state.ooc=false;state.turnBusy=false;state.currentTab="table";state.presetInitializedFor=null;state.logRenderedOnce=false;state.lastLogMsgId=null;state.forceLogBottom=false;$("logNewBtn")?.classList.add("hidden");$("roomBar").textContent="貼連結給朋友就能加入，不需要帳號。";applyTheme(state.scenarioId);
   if(message)err(message);
 }
+function imgSrc(u){return u&&u.startsWith("/api/rooms/")?u+"?token="+encodeURIComponent(state.token||""):u}
 async function refresh(){
-  if(!state.code||!state.token)return;
-  try{const d=await api("/api/rooms/"+state.code);if(d.joined){state.room=d.room;render()}}
+  if(!state.code||!state.token||document.hidden)return;
+  try{const since=state.room?.updatedAt?("?since="+encodeURIComponent(state.room.updatedAt)):"";const d=await api("/api/rooms/"+state.code+since);if(d.joined&&!d.unchanged){state.room=d.room;render()}}
   catch(e){if(/找不到這個房間/.test(e.message))exitToEntry("這個房間已被房主永久刪除，資料已移除。");/* 其他輪詢失敗靜默，下次再試 */}
 }
 setInterval(refresh,3000);
@@ -2198,9 +2199,9 @@ function renderTop5(r){
   // Discord 語音按鈕（房間列）
   // Handouts
   const handouts=r.handouts||[];
-  $("handoutView").innerHTML=handouts.length?`<div class="handout-grid">${handouts.map(h=>`<div class="handout-card">${h.imageUrl?`<img src="${esc(h.imageUrl)}" alt="${esc(h.title)}" loading="lazy" referrerpolicy="no-referrer">`:""}<b>${esc(h.title)}</b>${h.revealed?"":' <span class="badge">草稿</span>'}<p class="muted">${esc(h.caption||"")}</p><button class="small ghost" data-handout-open="${h.id}">放大查看</button>${r.isHost?`<button class="small ghost" data-handout-toggle="${h.id}">${h.revealed?"收回":"展示給全團"}</button><button class="small ghost" data-handout-del="${h.id}">刪除</button>`:""}</div>`).join("")}</div>`:'<p class="muted">尚無 handout。DM 可展示場景圖、信件或 NPC 肖像給全團。</p>';
+  $("handoutView").innerHTML=handouts.length?`<div class="handout-grid">${handouts.map(h=>`<div class="handout-card">${h.imageUrl?`<img src="${esc(imgSrc(h.imageUrl))}" alt="${esc(h.title)}" loading="lazy" referrerpolicy="no-referrer">`:""}<b>${esc(h.title)}</b>${h.revealed?"":' <span class="badge">草稿</span>'}<p class="muted">${esc(h.caption||"")}</p><button class="small ghost" data-handout-open="${h.id}">放大查看</button>${r.isHost?`<button class="small ghost" data-handout-toggle="${h.id}">${h.revealed?"收回":"展示給全團"}</button><button class="small ghost" data-handout-del="${h.id}">刪除</button>`:""}</div>`).join("")}</div>`:'<p class="muted">尚無 handout。DM 可展示場景圖、信件或 NPC 肖像給全團。</p>';
   $("handoutView").querySelectorAll("[data-handout-open]").forEach(b=>b.onclick=()=>{const h=handouts.find(x=>x.id===b.dataset.handoutOpen);if(!h)return;
-    $("handoutModal").innerHTML=`<div class="modal-box"><h2>${esc(h.title)}</h2>${h.imageUrl?`<img src="${esc(h.imageUrl)}" alt="${esc(h.title)}" referrerpolicy="no-referrer">`:""}<p>${esc(h.caption||"")}</p><button id="handoutClose">關閉</button></div>`;
+    $("handoutModal").innerHTML=`<div class="modal-box"><h2>${esc(h.title)}</h2>${h.imageUrl?`<img src="${esc(imgSrc(h.imageUrl))}" alt="${esc(h.title)}" referrerpolicy="no-referrer">`:""}<p>${esc(h.caption||"")}</p><button id="handoutClose">關閉</button></div>`;
     $("handoutModal").classList.remove("hidden");$("handoutClose").onclick=()=>$("handoutModal").classList.add("hidden");});
   if(r.isHost){
     $("handoutView").querySelectorAll("[data-handout-toggle]").forEach(b=>b.onclick=()=>{const h=handouts.find(x=>x.id===b.dataset.handoutToggle);post("handouts",{action:h.revealed?"hide":"reveal",handoutId:h.id}).catch(()=>{})});
@@ -2439,7 +2440,7 @@ function renderTurnDock(r,closed){
     if(a==="end"||a==="skip")turnEnd(a);
     else if(a==="advance")turnAdvance(false);
     else if(a==="force")turnAdvance(true);
-    else if(a==="combat-end"){if(confirm("結束戰鬥？先攻表會清空。"))post("combat",{action:"end"}).catch(()=>{})}
+    else if(a==="combat-end"){if(confirm("結束戰鬥？先攻表會清空。敵人全數倒下才判定勝利並掉戰利品。"))post("combat",{action:"end"}).catch(()=>{})}
     else if(a==="rest-short"&&mine)post("character-actions",{characterId:mine.id,action:"shortRest",hitDiceSpend:1}).then(()=>{state.formLoadedFor=null}).catch(()=>{});
   });
   // 先攻條
@@ -2540,7 +2541,7 @@ function render(){
   const prevLastMsgId=state.lastLogMsgId;
   const newLastMsgId=r.messages.length?r.messages[r.messages.length-1].id:null;
   const hasNewMessages=!!(prevLastMsgId&&newLastMsgId&&newLastMsgId!==prevLastMsgId);
-  logEl.innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)} ${state.speakingId===m.id?"speaking":""}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span>${(m.kind==="ai"||m.kind==="npc")?`<button type="button" class="small ghost speak-btn" data-speak="${esc(m.id)}" aria-label="朗讀這則訊息">${state.speakingId===m.id?"■ 停止":"♪ 朗讀"}</button>`:""} ${mdBold(m.text)}${m.imageUrl?`<br><img class="scene-img" src="${esc(m.imageUrl)}" alt="場景圖" loading="lazy" referrerpolicy="no-referrer">`:""}</div></div>`).join("");
+  logEl.innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)} ${state.speakingId===m.id?"speaking":""}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span>${(m.kind==="ai"||m.kind==="npc")?`<button type="button" class="small ghost speak-btn" data-speak="${esc(m.id)}" aria-label="朗讀這則訊息">${state.speakingId===m.id?"■ 停止":"♪ 朗讀"}</button>`:""} ${mdBold(m.text)}${m.imageUrl?`<br><img class="scene-img" src="${esc(imgSrc(m.imageUrl))}" alt="場景圖" loading="lazy" referrerpolicy="no-referrer">`:""}</div></div>`).join("");
   logEl.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>{
     const m=r.messages.find(x=>x.id===b.dataset.speak);
     if(m)speakMessage(m);
@@ -2610,7 +2611,7 @@ function render(){
   const revealed=new Set(map.revealed||[]);
   const bg=$("mapBg");
   bg.className="map-bg builtin-"+(map.builtin||"parchment-grid");
-  if(map.imageUrl){bg.style.backgroundImage=`url("${map.imageUrl.replace(/"/g,"")}")`;}
+  if(map.imageUrl){bg.style.backgroundImage=`url("${imgSrc(map.imageUrl).replace(/"/g,"")}")`;}
   else{const mid=map.builtin||"parchment-grid";const cached=(window.MAP_ART||{})[mid];
     bg.style.backgroundImage=cached?`url("${cached}")`:"";
     if(!cached)loadMapArt(mid).then(src=>{if(src&&!(state.room&&state.room.map&&state.room.map.imageUrl)&&((state.room&&state.room.map&&state.room.map.builtin)||"parchment-grid")===mid)bg.style.backgroundImage=`url("${src}")`;});}

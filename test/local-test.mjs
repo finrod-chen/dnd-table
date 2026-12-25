@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v15", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v15"));
+check("service worker served v16", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v16"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -646,7 +646,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
   check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  check("SW 快取 v15", sw.includes("dicetower-shell-v15"));
+  check("SW 快取 v16", sw.includes("dicetower-shell-v16"));
 }
 
 // ---- 自動回合流程 turnFlow 狀態機 ----
@@ -982,7 +982,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("發言身分輪詢保留+頂欄不換行", html.includes("speakPrev") && html.includes(".room-slim{flex-wrap:nowrap"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v15 前後端一致", sw.includes("dicetower-shell-v15") && workerSrc.includes("dicetower-shell-v15") && !sw.includes("dicetower-shell-v8"));
+  check("SW v16 前後端一致", sw.includes("dicetower-shell-v16") && workerSrc.includes("dicetower-shell-v16") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1021,7 +1021,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("手動朗讀走 speakText", html.includes("await speakText(m.text,m.id)") && html.includes('data-speak='));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v15 前後端一致", sw.includes("dicetower-shell-v15") && workerSrc.includes("dicetower-shell-v15") && !sw.includes("dicetower-shell-v8"));
+  check("SW v16 前後端一致", sw.includes("dicetower-shell-v16") && workerSrc.includes("dicetower-shell-v16") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1177,7 +1177,7 @@ check("玩家生成場景被拒 403", r.status === 403);
 r = await call(env, "POST", `/api/rooms/${code3}/scene`, { token: host3, kind: "scene", prompt: "霧中的碼頭" });
 check("DM 程序生成場景 + handout + log", r.status === 200 && r.data.source === "procedural" && r.data.imageConfigured === false && r.data.room.sceneImages.length === 1 && r.data.room.handouts.some(h=>h.sceneImageId) && r.data.room.messages.at(-1).kind === "scene");
 r = await call(env, "POST", `/api/rooms/${code3}/scene`, { token: host3, kind: "map", prompt: "碼頭戰鬥" });
-check("生成地圖並套用底圖", r.status === 200 && String(r.data.room.map.imageUrl).startsWith("data:image/svg+xml"));
+check("生成地圖並套用底圖", r.status === 200 && String(r.data.room.map.imageUrl).startsWith(`/api/rooms/${code3}/images/`));
 // 圖片 API mock
 globalThis.fetch = async (url, opts) => {
   check("圖片 API 打 /images/generations", String(url).endsWith("/images/generations") && JSON.parse(opts.body).model === "img-model");
@@ -1204,7 +1204,7 @@ check("MartLLM artifact 下載帶 Bearer", martCalls[1].url.includes("/v1/media/
 const envMartEdit = { ...envMart, IMAGE_MODEL: "google/nano-banana-3-edit" };
 r = await call(envMartEdit, "POST", `/api/rooms/${code3}/scene`, { token: host3, kind: "map", prompt: "把目前場景改成俯視戰棋地圖" });
 const editCall = martCalls.find((c) => c.url.endsWith("/images/edits"));
-check("MartLLM edit 用目前原圖生成地圖", r.status === 200 && r.data.source === "ai" && r.data.room.map.imageUrl === "data:image/png;base64,iVBORw==" && !!editCall && editCall.body.model === "google/nano-banana-3-edit" && editCall.body.aspect_ratio === "4:3" && editCall.body.resolution === "1K" && String(editCall.body.image_url).startsWith("data:image/png;base64,"), JSON.stringify(martCalls).slice(0, 400));
+check("MartLLM edit 用目前原圖生成地圖", r.status === 200 && r.data.source === "ai" && String(r.data.room.map.imageUrl).startsWith(`/api/rooms/${code3}/images/`) && !!editCall && editCall.body.model === "google/nano-banana-3-edit" && editCall.body.aspect_ratio === "4:3" && editCall.body.resolution === "1K" && String(editCall.body.image_url).startsWith("data:image/png;base64,"), JSON.stringify(martCalls).slice(0, 400));
 globalThis.fetch = realFetch;
 // edit 模型無原圖：不呼叫 API、誠實 fallback 並建議文字生圖模型
 let editNoSourceFetch = 0;
@@ -1286,7 +1286,29 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   }
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v15 前後端一致", sw.includes("dicetower-shell-v15") && workerSrc.includes("dicetower-shell-v15"));
+  check("SW v16 前後端一致", sw.includes("dicetower-shell-v16") && workerSrc.includes("dicetower-shell-v16"));
+}
+
+// ---- QA 2026-12-26: 圖片輪詢瘦身 / preset / since ----
+{
+  let qr = await call(env, "POST", "/api/rooms", { name: "QA房", hostName: "DM", aiDm: true });
+  const qc = qr.data.code, qt = qr.data.token;
+  qr = await call(env, "POST", `/api/rooms/${qc}/characters`, { token: qt, presetClass: "戰士", character: { name: "", ancestry: "", className: "", hp: undefined } });
+  check("QA presetClass 頂層+空欄不覆寫範本", qr.data.character.className === "戰士" && qr.data.character.hp === 12 && qr.data.character.name.length > 0, JSON.stringify(qr.data.character));
+  qr = await call(env, "POST", `/api/rooms/${qc}/scene`, { token: qt, kind: "scene", prompt: "QA 燈塔" });
+  const hid = qr.data.room.handouts.at(-1).id;
+  check("QA publicView 圖片改端點不內嵌 base64", qr.data.room.handouts.at(-1).imageUrl === `/api/rooms/${qc}/images/${hid}` && !JSON.stringify(qr.data.room).includes("data:image"), JSON.stringify(qr.data).slice(0,200));
+  const imgRes = await worker.fetch(new Request(`http://localhost/api/rooms/${qc}/images/${hid}?token=${qt}`), env);
+  check("QA 圖片端點回圖+快取", imgRes.status === 200 && (imgRes.headers.get("content-type")||"").startsWith("image/") && (imgRes.headers.get("cache-control")||"").includes("immutable") && (await imgRes.arrayBuffer()).byteLength > 50);
+  const noTok = await worker.fetch(new Request(`http://localhost/api/rooms/${qc}/images/${hid}`), env);
+  check("QA 圖片端點需玩家身分", noTok.status === 401);
+  qr = await call(env, "GET", `/api/rooms/${qc}`, null, { "x-player-token": qt });
+  const upd = qr.data.room.updatedAt;
+  qr = await call(env, "GET", `/api/rooms/${qc}?since=${encodeURIComponent(upd)}`, null, { "x-player-token": qt });
+  check("QA since 輪詢未變更跳過", qr.data.unchanged === true && !qr.data.room);
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  check("QA 前端 imgSrc/since/背景暫停輪詢", html.includes("function imgSrc") && html.includes("d.unchanged") && html.includes("document.hidden"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

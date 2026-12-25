@@ -321,7 +321,7 @@ export const MANIFEST = {
   ],
 };
 export const SERVICE_WORKER = `
-const CACHE = "dicetower-shell-v15";
+const CACHE = "dicetower-shell-v16";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/icon-maskable.svg", "/offline.html"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -862,6 +862,10 @@ function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, _forceCode, _
   };
 }
 
+export function roomImageUrl(room, ownerId, imageUrl) {
+  if (!imageUrl || !String(imageUrl).startsWith("data:image/")) return imageUrl || null;
+  return `/api/rooms/${room.code}/images/${ownerId}`;
+}
 function publicView(room, viewerId) {
   ensureRoomShape(room);
   const isHost = viewerId === room.hostId;
@@ -882,19 +886,19 @@ function publicView(room, viewerId) {
     // accountUsername 為私有連結資訊，不外露；只給 accountLinked 旗標
     players: room.players.map((p) => ({ id: p.id, displayName: p.displayName, isHost: p.isHost, joinedAt: p.joinedAt, accountLinked: !!p.accountUsername })),
     characters: room.characters.map((c) => ({ portraitId: defaultPortrait(c.ancestry, c.className), portraitUrl: null, ...sanitizeCharacterDepth({}, c), ...c })),
-    messages: room.messages.slice(-200),
+    messages: room.messages.slice(-200).map((m) => m.imageUrl ? { ...m, imageUrl: roomImageUrl(room, m.id, m.imageUrl) } : m),
     rolls: room.rolls.slice(-100),
     combat: room.combat,
     turnFlow: turnFlowView(room),
     tokens: visibleTokens,
     discordUrl: room.discordUrl || null,
-    map: { ...room.map, revealed: [...(room.map.revealed || [])] },
-    handouts: room.handouts.filter((h) => isHost || h.revealed),
+    map: { ...room.map, imageUrl: roomImageUrl(room, "map", room.map.imageUrl), revealed: [...(room.map.revealed || [])] },
+    handouts: room.handouts.filter((h) => isHost || h.revealed).map((h) => h.imageUrl ? { ...h, imageUrl: roomImageUrl(room, h.id, h.imageUrl) } : h),
     recaps: room.recaps,
     storyMemory: room.storyMemory,
     customMonsters: room.customMonsters,
     encounters: room.encounters,
-    sceneImages: room.sceneImages,
+    sceneImages: room.sceneImages.map((x) => x.imageUrl ? { ...x, imageUrl: roomImageUrl(room, x.id, x.imageUrl) } : x),
     featureSettings: room.featureSettings,
     npcs: npcCatalog(room).map(({ dm, ...rest }) => ({ ...rest, dm: isHost ? dm : undefined })),
     npcDialogues: room.npcDialogues,
@@ -2150,11 +2154,33 @@ export async function handleRoomOp(room, op, body, env, hooks) {
     if (!player) {
       return { room, status: 200, data: { code: room.code, name: room.name, hasPassword: !!room.passwordHash, joined: false, playerCount: room.players.length, status: room.status, closed: room.status === "closed", closedAt: room.closedAt || null } };
     }
+    if (body.since && body.since === room.updatedAt) return { room, noPersist: true, status: 200, data: { joined: true, unchanged: true, updatedAt: room.updatedAt } };
     return { room, noPersist: true, status: 200, data: { joined: true, room: publicView(room, player.id) } };
   }
   if (!player) return { room, status: 401, data: { error: "尚未加入房間或身分已失效，請重新加入" } };
   if (op === "lifecycle") {
     const action = body.action;
+    if (action === "image") {
+      const id = body.imageId;
+      let dataUrl = null;
+      if (id === "map") dataUrl = room.map.imageUrl;
+      else {
+        const found = [...room.messages, ...room.handouts, ...room.sceneImages].find((x) => x.id === id);
+        // 未展示 handout 只有房主可取圖
+        if (found && room.handouts.includes(found) && !found.revealed && !isHost) return { room, status: 403, data: { error: "這張圖尚未展示" } };
+        dataUrl = found?.imageUrl;
+      }
+      const raw = String(dataUrl || "");
+      const m = raw.match(/^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/i);
+      if (m) {
+        const bin = atob(m[2]); const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return { room, status: 200, raw: new Response(bytes, { headers: { "content-type": m[1], "cache-control": "private, max-age=86400, immutable" } }) };
+      }
+      const svg = raw.match(/^data:image\/svg\+xml(?:;charset=[^;,]+)?,(.*)$/is);
+      if (svg) return { room, status: 200, raw: new Response(decodeURIComponent(svg[1]), { headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "private, max-age=86400, immutable" } }) };
+      return { room, status: 404, data: { error: "找不到這張圖" } };
+    }
     if (action === "export") {
       // 任何成員可匯出自己看得到的版本（DM 筆記僅房主版含）；關閉後仍可匯出
       await recordAccountEvent(env, player.accountUsername, (acct) => {
@@ -2219,10 +2245,11 @@ export async function handleRoomOp(room, op, body, env, hooks) {
 
   switch (op) {
     case "character": {
-      const rawC = body.character || {};
+      const rawC = { ...(body.character || {}), ...(body.presetClass && !body.character?.presetClass ? { presetClass: body.presetClass } : {}) };
       const existingPre = room.characters.find((x) => x.id === rawC.id && (isHost || x.ownerId === player.id));
       const preset = !existingPre ? presetForClass(rawC.presetClass || rawC.className) : null;
-      const c = preset ? { ...preset, name: rawC.name || preset.nameSuggestions[0], notes: rawC.notes || `${preset.background} ${preset.personality} ${preset.playstyle}`, hitDice: { die: preset.hitDie, total: 1, used: 0 }, ...rawC, abilities: { ...preset.abilities, ...(rawC.abilities || {}) }, currency: { ...preset.currency, ...(rawC.currency || {}) } } : rawC;
+      const cleanRaw = Object.fromEntries(Object.entries(rawC).filter(([, v]) => v !== "" && v !== null && v !== undefined && !(Array.isArray(v) && !v.length)));
+      const c = preset ? { ...preset, name: cleanRaw.name || preset.nameSuggestions[0], notes: cleanRaw.notes || `${preset.background} ${preset.personality} ${preset.playstyle}`, hitDice: { die: preset.hitDie, total: 1, used: 0 }, ...cleanRaw, abilities: { ...preset.abilities, ...(cleanRaw.abilities || {}) }, currency: { ...preset.currency, ...(cleanRaw.currency || {}) } } : rawC;
       if (preset && !rawC.notes) c.notes = `${preset.background} ${preset.personality} ${preset.playstyle}`;
       const portrait = resolvePortrait(c, c.ancestry, c.className);
       if (!portrait.ok) return { room, status: 400, data: { error: portrait.error } };
@@ -2368,7 +2395,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         room.turnFlow.attemptedRound = 0;
         room.turnFlow.notifiedRound = 0;
         syncCombatTurn(room);
-        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "戰鬥結束。" });
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: combatWon ? "戰鬥結束，隊伍獲勝！" : (npcs.length && npcs.some((e) => e.hp > 0) ? "戰鬥結束（敵人尚未全數倒下，未判定勝利，不掉戰利品；若是劇情勝利，DM 可手動擲戰利品）。" : "戰鬥結束。") });
         if (combatWon) {
           const loot = rollLootItems({ cr: maxCr || 1, scenarioId: room.adventure.id });
           room.lootPool.push(...loot);
@@ -2952,6 +2979,7 @@ export class RoomDO {
     });
     if (result.deleted) await this.state.storage.deleteAll();
     else if (result.room && !result.noPersist) await this.state.storage.put("room", result.room);
+    if (result.raw) return result.raw;
     return json(result.data, result.status);
   }
 }
@@ -2964,6 +2992,7 @@ async function memoryOp(code, op, body, env) {
   const result = await handleRoomOp(room, op, body || {}, env, { persist: async () => {} });
   if (result.deleted) memoryRooms.delete(code);
   else if (result.room && !result.noPersist) memoryRooms.set(result.room.code, result.room);
+  if (result.raw) return result.raw;
   return json(result.data, result.status);
 }
 
@@ -3050,6 +3079,11 @@ async function route(request, env, url, path) {
       return json({ error: "建立房間失敗，請重試" }, 500);
     }
 
+    const imgM = path.match(/^\/api\/rooms\/([A-Z0-9]{6})\/images\/([A-Za-z0-9-]{1,80})$/);
+    if (imgM && request.method === "GET") {
+      const token = request.headers.get("x-player-token") || url.searchParams.get("token") || "";
+      return dispatch(env, imgM[1], "lifecycle", { token, action: "image", imageId: imgM[2] });
+    }
     const m = path.match(/^\/api\/rooms\/([A-Z0-9]{6})(?:\/(join|characters|messages|roll|combat|tokens|settings|ai|map|handouts|recap|character-actions|encounters|lifecycle|scene|npc-dialogue|loot)|\/turn\/(end|settings|advance))?$/);
     if (m) {
       const code = m[1];
@@ -3057,7 +3091,7 @@ async function route(request, env, url, path) {
       const turnSub = m[3];
       if (!sub && !turnSub && request.method === "GET") {
         const token = request.headers.get("x-player-token") || url.searchParams.get("token") || "";
-        return dispatch(env, code, "view", { token });
+        return dispatch(env, code, "view", { token, since: url.searchParams.get("since") || "" });
       }
       if (request.method === "POST" && (sub || turnSub)) {
         const body = await request.json().catch(() => ({}));
