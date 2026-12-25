@@ -240,7 +240,6 @@ box-shadow:inset 0 0 0 3px rgba(253,243,220,.8),0 3px 9px rgba(90,55,20,.2)}
 .sc-carousel.compact .sc-overlay .sc-title{font-size:18px}
 .scenario-card .sc-overlay .sc-meta{color:#e8d29a;margin:4px 0 0;font-size:12.5px;text-shadow:0 1px 6px rgba(0,0,0,.7)}
 .scenario-card .sc-overlay .sc-theme{margin-bottom:7px;box-shadow:0 2px 8px rgba(0,0,0,.45)}
-.scenario-card .sc-body{padding:12px 16px 15px}
 .scenario-card .sc-check{position:absolute;top:10px;right:10px;z-index:2;width:34px;height:34px;border-radius:50%;
  display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;color:#3d2405;
  background:radial-gradient(circle at 35% 30%,#f6dd8f,#c9a13a 65%,#8a6414);border:2px solid rgba(255,248,230,.95);
@@ -267,6 +266,28 @@ box-shadow:inset 0 0 0 3px rgba(253,243,220,.8),0 3px 9px rgba(90,55,20,.2)}
  box-shadow:0 0 10px rgba(201,161,58,.75)}
 .sc-hint{text-align:center;font-size:12px;color:var(--muted);margin:0 0 2px;letter-spacing:.14em}
 @media(prefers-reduced-motion:reduce){.scenario-card,.scenario-card .sc-check,.sc-dot i{transition:none}}
+/* 劇本預覽卡只留主題+插圖；點選彈出詳情 sheet（大圖+完整內容+開團表單） */
+.scenario-card .sc-overlay{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.scenario-card .sc-overlay .sc-theme{margin-bottom:0}
+.scenario-card .sc-tap{font-size:12px;font-weight:700;letter-spacing:.08em;color:#fdf3dc;text-shadow:0 1px 6px rgba(0,0,0,.75);white-space:nowrap}
+#scenarioModal{align-items:flex-end;padding:0;z-index:60}
+.sc-sheet{position:relative;background:linear-gradient(180deg,#fdf6e3,#f3e3bc),var(--noise);border:3px double var(--gold2);border-bottom:none;border-radius:14px 14px 0 0;width:100%;max-width:680px;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 24px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 18px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -14px 44px rgba(20,10,5,.55);animation:scPop .34s cubic-bezier(.2,1.25,.35,1);transform-origin:50% 100%}
+@keyframes scPop{from{opacity:0;transform:translateY(56px) scale(.94)}to{opacity:1;transform:none}}
+@media(min-width:700px){#scenarioModal{align-items:center;padding:20px}.sc-sheet{border-bottom:3px double var(--gold2);border-radius:10px;transform-origin:50% 60%}}
+.sc-sheet .sc-hero{position:relative;margin:0 -18px;overflow:hidden}
+.sc-sheet .sc-hero .scenario-art{width:100%;aspect-ratio:16/9;object-fit:cover;border:none;outline:none;margin:0;box-shadow:none;display:block}
+.sc-sheet .sc-hero .sc-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,10,4,.05) 45%,rgba(16,8,3,.72));pointer-events:none}
+.sc-sheet .sc-hero-title{position:absolute;left:18px;right:64px;bottom:12px;color:#fdf3dc;pointer-events:none}
+.sc-sheet .sc-hero-title .sc-theme{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--goldlight);background:var(--sc-accent,var(--accent));padding:1px 9px;border-radius:999px;margin-bottom:6px}
+.sc-sheet h2{margin:0;color:#fdf3dc;text-shadow:0 2px 10px rgba(0,0,0,.7);line-height:1.25}
+.sc-close{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:3;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;font-size:19px;line-height:1;color:var(--goldlight);background:rgba(20,10,5,.62);border:1.5px solid var(--gold);box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.sc-meta-grid{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.sc-handout{font-size:15px;line-height:1.7;color:var(--ink2)}
+.sc-tone{color:var(--muted);font-size:13.5px;margin:2px 0 6px}
+.sc-form{border-top:1px solid var(--gold2);margin-top:14px;padding-top:6px}
+.sc-sheet .sticky-cta{position:sticky;bottom:calc(0px + env(safe-area-inset-bottom,0px));width:100%;margin-top:14px;z-index:2}
+#scModalErr{color:var(--red);font-weight:700;min-height:1.2em}
+@media(prefers-reduced-motion:reduce){.sc-sheet{animation:none}}
 /* scenario art + themes + PWA */
 .scenario-art{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border:2px solid var(--gold2);outline:1px solid var(--deep);outline-offset:3px;margin-bottom:12px;background:linear-gradient(135deg,var(--parchment3),var(--parchment2));box-shadow:0 6px 18px rgba(40,20,5,.35)} .scenario-art.loading{background:linear-gradient(110deg,var(--parchment3) 30%,var(--parchment2) 50%,var(--parchment3) 70%);background-size:200% 100%;animation:artshimmer 1.6s infinite} @keyframes artshimmer{to{background-position:-200% 0}}
 .scenario-card{overflow:hidden}
@@ -662,23 +683,14 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
     </div>
     <div class="card">
       <h2><span class="chap">Chapter II · 開團</span>開新團</h2>
-      <p class="step-hint">① 選劇本 → ② 團名與名字 → ③ 選 DM → ④ 建立後到「設定」複製邀請連結。</p><label>選擇劇本</label>
+      <p class="step-hint">① 左右滑動預覽 → ② 點卡片看完整內容 → ③ 在彈窗填表建立房間。</p><label>選擇劇本（點卡片開啟詳情）</label>
       <div class="sc-carousel" id="scenarioCarousel">
         <button type="button" class="sc-arrow prev" id="scPrev" aria-label="上一個劇本">‹</button>
         <div class="sc-track" id="scenarioGrid" tabindex="0" role="listbox" aria-label="選擇劇本，左右滑動或用方向鍵"></div>
         <button type="button" class="sc-arrow next" id="scNext" aria-label="下一個劇本">›</button>
         <div class="sc-dots" id="scenarioDots"></div>
-        <p class="sc-hint">‹ 左右滑動選劇本 ›</p>
+        <p class="sc-hint">‹ 左右滑動預覽 · 點卡片看詳情開團 ›</p>
       </div>
-      <label>團名</label><input id="createName" maxlength="60" value="霧汐港與沉鐘">
-      <label>你的顯示名稱（房主／DM）</label><input id="createHost" maxlength="30" placeholder="你的名字">
-      <label>房間密碼（可留空，建議設定）</label><input id="createPassword" type="password" maxlength="100">
-      <label>誰當 DM？</label>
-      <div class="row">
-        <button type="button" class="ghost" id="dmHuman">⚜ 我當 DM</button>
-        <button type="button" class="ghost" id="dmAi">❦ AI 當 DM</button>
-      </div>
-      <button id="createBtn" class="sticky-cta">建立房間 →</button>
     </div>
   </section>
 
@@ -888,7 +900,7 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
 
     <div class="card" id="guide-prep"><h2><span class="chap">Step 1</span>開團前準備（房主／DM）</h2>
       <ol>
-        <li>在首頁「開新團」選劇本：目前有八本劇本：《霧汐港與沉鐘》《沉日王陵與九道影門》《空湖莊園的第十三位客人》《雲鯨背上的午夜拍賣會》《霜落北境與不熄的爐火》《翠蔓神殿與會說話的雨》《齒輪城與停擺的一分鐘》《妖精嘉年華與遺失的笑聲》，每本有專屬插圖與主題配色，卡片有等級、人數與時長建議；滑過或點選卡片可預覽配色，進房後全團同步該劇本主題。</li>
+        <li>在首頁「開新團」選劇本：目前有八本劇本：《霧汐港與沉鐘》《沉日王陵與九道影門》《空湖莊園的第十三位客人》《雲鯨背上的午夜拍賣會》《霜落北境與不熄的爐火》《翠蔓神殿與會說話的雨》《齒輪城與停擺的一分鐘》《妖精嘉年華與遺失的笑聲》，每本有專屬插圖與主題配色；預覽卡只有主題與插圖，左右滑動瀏覽，點卡片彈出大圖與完整內容（等級、人數、時長、手冊簡介），在彈窗填團名、名字、DM 模式與密碼後按「建立房間」開始，進房後全團同步該劇本主題。</li>
         <li>填團名、你的顯示名稱，建議設房間密碼。</li>
         <li>選誰當 DM：「⚜ 我當 DM」由你主持；「❦ AI 當 DM」由 AI 敘事裁定，你仍是房主，可隨時在「設定」分頁關閉 AI DM 接管。</li>
         <li>按「建立房間」，取得 6 碼房間代碼。進房後切到「設定」分頁按「複製邀請連結」貼給朋友；連結已帶房間代碼。所有設定（邀請、Discord、AI、自動推進、語音、劇本、地圖、匯出／關閉）都集中在設定分頁，遊戲頁只留當下需要的按鈕。</li>
@@ -1020,7 +1032,7 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
         <tr><td>匯出 JSON</td><td>含 DM 筆記</td><td>不含 DM 筆記</td></tr>
       </tbody></table>
       <div class="check"><h3>房主快速清單</h3><ol>
-        <li>選劇本 → 設密碼 → 選真人或 AI DM → 建立房間</li><li>設定分頁複製邀請連結、貼 Discord、確認自動推進開關</li>
+        <li>滑動預覽劇本 → 點卡片看詳情 → 彈窗填表（密碼、真人或 AI DM）→ 建立房間</li><li>設定分頁複製邀請連結、貼 Discord、確認自動推進開關</li>
         <li>等全員建角，展示開場 handout／地圖</li><li>全員行動後自動推進；真人 DM 按 dock「推進回合」</li>
         <li>戰鬥用怪物庫入先攻，勝利自動擲戰利品，結束後給 XP</li><li>產生提要與劇情記憶，匯出備份，關閉或保留房間</li></ol></div>
       <div class="check"><h3>玩家快速清單</h3><ol>
@@ -1103,6 +1115,37 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
 </main>
 
 <div id="handoutModal" class="modal hidden"></div>
+<div id="scenarioModal" class="modal hidden">
+  <div class="sc-sheet" role="dialog" aria-modal="true" aria-labelledby="scModalTitle">
+    <button type="button" class="sc-close" id="scModalClose" aria-label="關閉劇本詳情">✕</button>
+    <div class="sc-hero"><span id="scModalArt"></span><span class="sc-shade"></span>
+      <div class="sc-hero-title"><span class="sc-theme" id="scModalTheme"></span>
+      <h2 id="scModalTitle"></h2></div></div>
+    <div class="sc-meta-grid" id="scModalMeta"></div>
+    <p class="sc-tone" id="scModalTone"></p>
+    <p class="sc-handout" id="scModalHandout"></p>
+    <div id="scModalErr" role="alert"></div>
+    <div class="sc-form" id="scCreateForm">
+      <h3>開團</h3>
+      <label>團名</label><input id="createName" maxlength="60" value="霧汐港與沉鐘">
+      <label>你的顯示名稱（房主／DM）</label><input id="createHost" maxlength="30" placeholder="你的名字" autocomplete="name">
+      <label>誰當 DM？</label>
+      <div class="row">
+        <button type="button" class="ghost" id="dmHuman" aria-pressed="true">⚜ 我當 DM</button>
+        <button type="button" class="ghost" id="dmAi" aria-pressed="false">❦ AI 當 DM</button>
+      </div>
+      <label>房間密碼（可留空，建議設定）</label><input id="createPassword" type="password" maxlength="100" autocomplete="new-password">
+      <label>Discord 語音邀請連結（可留空）</label><input id="createDiscord" maxlength="500" placeholder="https://discord.gg/…" inputmode="url">
+      <button id="createBtn" class="sticky-cta">建立房間 →</button>
+      <p class="muted">建立後到「設定」複製邀請連結貼給朋友。</p>
+    </div>
+    <div class="sc-form hidden" id="scSwitchForm">
+      <h3>切換劇本</h3>
+      <p class="muted" id="scSwitchNote"></p>
+      <button id="scSwitchConfirm" class="sticky-cta">切換到這個劇本</button>
+    </div>
+  </div>
+</div>
 <div id="turnBanner" aria-live="polite"></div>
 <div id="toastStack" aria-live="polite"></div>
 <nav class="tabs hidden" id="tabs" aria-label="主要分頁">
@@ -1118,7 +1161,7 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
 
 <script>
 const $=id=>document.getElementById(id);
-const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,ttsVoices:[],presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set(),npcSelected:null,imageConfigured:false,sceneBusy:false,aiThinking:false,prevHp:{},prevLevel:{},prevLootIds:null,prevRevealed:null,prevTurnKey:null,prevInitKey:null,busy:{},advSwitchKey:null,switchScenarioId:null};
+const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,ttsVoices:[],presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set(),npcSelected:null,imageConfigured:false,sceneBusy:false,aiThinking:false,prevHp:{},prevLevel:{},prevLootIds:null,prevRevealed:null,prevTurnKey:null,prevInitKey:null,busy:{},advSwitchKey:null,switchScenarioId:null,scModalMode:null,scModalId:null,scModalOpener:null};
 const ABIL=[["str","力量"],["dex","敏捷"],["con","體質"],["int","智力"],["wis","感知"],["cha","魅力"]];
 $("abilityRow").innerHTML=ABIL.map(([k,n])=>`<div><label>${n}</label><input id="ab-${k}" type="number" value="10" min="1" max="30"></div>`).join("");
 $("spellSlotRow").innerHTML=[1,2,3,4,5].map(lv=>`<div><label>${lv} 環法術位上限</label><input id="slot-${lv}" type="number" value="0" min="0" max="20"></div>`).join("");
@@ -1232,16 +1275,14 @@ hydrateNavIcons();
 const reducedMotion=()=>window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function scenarioCardHTML(sc,selected){
   const t=themeOf(sc);
-  return `<button type="button" role="option" aria-selected="${selected}" class="scenario-card ${selected?"selected":""}" data-scenario="${sc.id}" style="--sc-accent:${t.accent}" aria-label="《${esc(sc.title)}》，${esc(sc.genre)}，${esc(sc.level)}，${esc(sc.duration)}">
+  // 預覽卡只顯示主題 + 插圖；完整內容點選後在彈窗顯示
+  return `<button type="button" role="option" aria-selected="${selected}" aria-haspopup="dialog" class="scenario-card ${selected?"selected":""}" data-scenario="${sc.id}" style="--sc-accent:${t.accent}" aria-label="《${esc(sc.title)}》，${esc(t.name)}主題，點選查看詳情">
     <span class="sc-check" aria-hidden="true">✓</span>
     <span class="sc-art-wrap" style="display:block">${scenarioArt(sc.id)}<span class="sc-shade"></span>
       <span class="sc-overlay"><span class="sc-theme">${esc(t.name)}主題</span>
-      <span class="sc-title" style="display:block">《${esc(sc.title)}》</span>
-      <span class="sc-meta" style="display:block">${esc(sc.genre)} · ${esc(sc.level)} · ${esc(sc.party)} · ${esc(sc.duration)}</span></span></span>
-    <span class="sc-body" style="display:block"><span class="sc-desc" style="display:block">${esc(sc.playerHandout)}</span>
-    <span class="sc-meta" style="display:block;margin-top:6px">氛圍：${esc(sc.tone)}</span></span></button>`;
+      <span class="sc-tap">點選查看詳情 ›</span></span></span></button>`;
 }
-// track: 捲動容器；opts: {selectedId, onSelect(id), dotsEl, prevBtn, nextBtn}
+// track: 捲動容器；opts: {selectedId, onSelect(id), onTap(id,card), dotsEl, prevBtn, nextBtn}
 // 回傳 controller {setSelected(id,scroll), refresh()}；滑動置中即選取，點側卡滑到置中
 function initScenarioCarousel(track,opts){
   let index=Math.max(0,state.scenarios.findIndex(sc=>sc.id===opts.selectedId));
@@ -1302,7 +1343,7 @@ function initScenarioCarousel(track,opts){
     },130);
   },{passive:true});
   cards.forEach((card,i)=>{
-    card.addEventListener("click",()=>{if(i!==index)select(i,true);});
+    card.addEventListener("click",()=>{select(i,i!==index);if(opts.onTap)opts.onTap(card.dataset.scenario,card);});
     card.addEventListener("focus",()=>{if(i!==index)select(i,true);});
     card.addEventListener("mouseenter",()=>applyTheme(card.dataset.scenario));
     card.addEventListener("mouseleave",()=>applyTheme(opts.themeFallback()));
@@ -1325,12 +1366,75 @@ function initScenarioCarousel(track,opts){
     get index(){return index;}
   };
 }
+
+// ---- 劇本詳情彈窗：大圖 + 完整內容 + 開團表單 / 切換確認 ----
+function openScenarioModal(id,mode,opener){
+  const sc=state.scenarios.find(x=>x.id===id);if(!sc)return;
+  const t=themeOf(sc);
+  state.scModalMode=mode;state.scModalId=id;state.scModalOpener=opener||document.activeElement;
+  applyTheme(id);
+  const sheet=document.querySelector("#scenarioModal .sc-sheet");
+  sheet.style.setProperty("--sc-accent",t.accent);
+  $("scModalArt").innerHTML=scenarioArt(sc.id);hydrateScenarioArt($("scModalArt"));
+  $("scModalTheme").textContent=t.name+"主題";
+  $("scModalTitle").textContent="《"+sc.title+"》";
+  $("scModalMeta").innerHTML=[sc.genre,sc.level,sc.party,sc.duration].filter(Boolean).map(x=>`<span class="badge">${esc(x)}</span>`).join("");
+  $("scModalTone").textContent=sc.tone?"氛圍："+sc.tone:"";
+  $("scModalHandout").textContent=sc.playerHandout||"";
+  $("scModalErr").textContent="";
+  const isCreate=mode==="create";
+  $("scCreateForm").classList.toggle("hidden",!isCreate);
+  $("scSwitchForm").classList.toggle("hidden",isCreate);
+  if(isCreate){
+    if(!$("createName").value||state.scenarios.some(x=>x.title===$("createName").value))$("createName").value=sc.title;
+  }else{
+    const cur=state.room&&state.room.adventure.id===id;
+    $("scSwitchNote").textContent=cur?"這是目前正在跑的劇本。":"切換會立即同步給全團，DM 筆記仍只有房主看得到。";
+    $("scSwitchConfirm").textContent=cur?"已是目前劇本":`切換到《${sc.title}》`;
+    $("scSwitchConfirm").disabled=!!cur;
+  }
+  $("scenarioModal").classList.remove("hidden");
+  document.body.style.overflow="hidden";
+  sheet.scrollTop=0;
+  const focusEl=isCreate?($("createHost").value.trim()?$("createBtn"):$("createHost")):$("scSwitchConfirm");
+  setTimeout(()=>{try{focusEl.focus({preventScroll:true})}catch(_){focusEl.focus()}},reducedMotion()?0:120);
+}
+function closeScenarioModal(){
+  if($("scenarioModal").classList.contains("hidden"))return;
+  $("scenarioModal").classList.add("hidden");
+  document.body.style.overflow="";
+  // 關閉後回到輪播位置與原主題（設定切換未套用時還原目前劇本配色）
+  applyTheme(state.room?state.room.adventure.id:state.scenarioId);
+  const opener=state.scModalOpener;state.scModalMode=null;state.scModalId=null;state.scModalOpener=null;
+  if(opener&&opener.focus)opener.focus({preventScroll:true});
+}
+$("scModalClose").onclick=closeScenarioModal;
+$("scenarioModal").addEventListener("click",e=>{if(e.target===$("scenarioModal"))closeScenarioModal()});
+document.addEventListener("keydown",e=>{
+  if($("scenarioModal").classList.contains("hidden"))return;
+  if(e.key==="Escape"){e.preventDefault();closeScenarioModal();return}
+  if(e.key!=="Tab")return;
+  const els=[...document.querySelectorAll("#scenarioModal button:not(:disabled),#scenarioModal input")].filter(el=>el.offsetParent!==null);
+  if(!els.length)return;
+  const first=els[0],last=els[els.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+});
+$("scSwitchConfirm").onclick=async()=>{
+  const id=state.scModalId;
+  if(!id||!state.room||id===state.room.adventure.id)return;
+  $("scSwitchConfirm").disabled=true;$("scSwitchConfirm").textContent="切換中…";
+  try{await post("settings",{scenarioId:id});closeScenarioModal()}
+  catch(e){$("scModalErr").textContent=e.message;applyTheme(state.room.adventure.id)}
+  finally{const b=$("scSwitchConfirm");if(b){b.disabled=false;const sc=state.scenarios.find(x=>x.id===id);if(sc)b.textContent=`切換到《${sc.title}》`}}
+};
 let homeCarousel=null;
 function renderScenarioGrid(){
   homeCarousel=initScenarioCarousel($("scenarioGrid"),{
     selectedId:state.scenarioId,
     dotsEl:$("scenarioDots"),prevBtn:$("scPrev"),nextBtn:$("scNext"),
     themeFallback:()=>state.room?state.room.adventure.id:state.scenarioId,
+    onTap:(id,card)=>openScenarioModal(id,"create",card),
     onSelect:id=>{
       state.scenarioId=id;
       const sc=state.scenarios.find(x=>x.id===id);
@@ -1817,7 +1921,7 @@ function enterRoom(data){
   render();
   scheduleMeCheck(); // 開團／加入也可能解鎖成就
 }
-function exitToEntry(message){
+function exitToEntry(message){closeScenarioModal();
   state.code=null;state.token=null;state.playerId=null;state.room=null;state.myCharacterId=null;state.formLoadedFor=null;
   try{localStorage.removeItem("dnd-session")}catch(_){}
   history.replaceState(null,"",location.pathname);
@@ -1836,16 +1940,18 @@ async function refresh(){
 }
 setInterval(refresh,3000);
 
-$("dmHuman").onclick=()=>{state.aiDmChoice=false;$("dmHuman").classList.add("selected");$("dmAi").classList.remove("selected")};
-$("dmAi").onclick=()=>{state.aiDmChoice=true;$("dmAi").classList.add("selected");$("dmHuman").classList.remove("selected")};
+$("dmHuman").onclick=()=>{state.aiDmChoice=false;$("dmHuman").classList.add("selected");$("dmAi").classList.remove("selected");$("dmHuman").setAttribute("aria-pressed","true");$("dmAi").setAttribute("aria-pressed","false")};
+$("dmAi").onclick=()=>{state.aiDmChoice=true;$("dmAi").classList.add("selected");$("dmHuman").classList.remove("selected");$("dmAi").setAttribute("aria-pressed","true");$("dmHuman").setAttribute("aria-pressed","false")};
 $("dmHuman").click();
-[["joinCode","joinBtn"],["joinName","joinBtn"],["joinPassword","joinBtn"],["createName","createBtn"],["createHost","createBtn"],["createPassword","createBtn"]].forEach(([f,b])=>$(f).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$(b).click()}}));
+[["joinCode","joinBtn"],["joinName","joinBtn"],["joinPassword","joinBtn"],["createName","createBtn"],["createHost","createBtn"],["createPassword","createBtn"],["createDiscord","createBtn"]].forEach(([f,b])=>$(f).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$(b).click()}}));
 
-$("createBtn").onclick=async()=>{if(state.busy.create)return;err("");
-  if(!$("createHost").value.trim()){err("請填你的顯示名稱（房主／DM）。");$("createHost").focus();return}
+$("createBtn").onclick=async()=>{if(state.busy.create)return;err("");$("scModalErr").textContent="";
+  if(!$("createHost").value.trim()){$("scModalErr").textContent="請填你的顯示名稱（房主／DM）。";$("createHost").focus();return}
+  const discordUrl=$("createDiscord").value.trim();
+  if(discordUrl&&!/^https:\/\/(discord\.gg|discord\.com|www\.discord\.com|discordapp\.com)\//.test(discordUrl)){$("scModalErr").textContent="Discord 語音連結只接受 https://discord.gg 或 discord.com 網址。";$("createDiscord").focus();return}
   setBusy("create",true);$("createBtn").textContent="建立房間中…";
-  try{const d=await api("/api/rooms",{method:"POST",body:{name:$("createName").value,hostName:$("createHost").value,password:$("createPassword").value,aiDm:state.aiDmChoice,scenarioId:state.scenarioId}});
-  enterRoom(d)}catch(e){err(e.message)}finally{setBusy("create",false);$("createBtn").textContent="建立房間 →"}};
+  try{const d=await api("/api/rooms",{method:"POST",body:{name:$("createName").value,hostName:$("createHost").value,password:$("createPassword").value,aiDm:state.aiDmChoice,scenarioId:state.scenarioId,...(discordUrl?{discordUrl}:{})}});
+  closeScenarioModal();enterRoom(d)}catch(e){$("scModalErr").textContent=e.message;err(e.message)}finally{setBusy("create",false);$("createBtn").textContent="建立房間 →"}};
 $("joinBtn").onclick=async()=>{if(state.busy.join)return;err("");
   const code=$("joinCode").value.trim().toUpperCase();
   if(code.length!==6){err("房間代碼是 6 碼，請確認朋友給的代碼或連結。");$("joinCode").focus();return}
@@ -2958,28 +3064,22 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
     if(!r.isHost){
       $("advSwitch").innerHTML='<p class="muted">目前劇本《'+esc(r.adventure.title)+'》。切換劇本只有房主能操作。</p>';
     }else{
-      $("advSwitch").innerHTML=`<label>DM 切換劇本（左右滑動選，按按鈕套用）</label>
+      $("advSwitch").innerHTML=`<label>DM 切換劇本（左右滑動預覽，點卡片看詳情確認）</label>
       <div class="sc-carousel compact">
         <button type="button" class="sc-arrow prev" id="swPrev" aria-label="上一個劇本">‹</button>
         <div class="sc-track" id="scenarioSwitchTrack" tabindex="0" role="listbox" aria-label="切換劇本，左右滑動或用方向鍵"></div>
         <button type="button" class="sc-arrow next" id="swNext" aria-label="下一個劇本">›</button>
         <div class="sc-dots" id="scenarioSwitchDots"></div>
-        <p class="sc-hint">‹ 左右滑動 ›</p>
+        <p class="sc-hint">‹ 左右滑動預覽 · 點卡片看詳情切換 ›</p>
       </div>
-      <button class="small ghost" id="scenarioSwitchBtn">切換到選取的劇本</button>
-      <p class="muted">目前劇本《${esc(r.adventure.title)}》。切換會立即同步給全團，DM 筆記仍只有房主看得到。</p>`;
+      <p class="muted">目前劇本《${esc(r.adventure.title)}》。點卡片看完整內容，在彈窗確認切換；切換會立即同步給全團。</p>`;
       initScenarioCarousel($("scenarioSwitchTrack"),{
         selectedId:r.adventure.id,
         dotsEl:$("scenarioSwitchDots"),prevBtn:$("swPrev"),nextBtn:$("swNext"),
         themeFallback:()=>r.adventure.id,
-        onSelect:id=>{state.switchScenarioId=id;applyTheme(id);
-          const btn=$("scenarioSwitchBtn");const sc=state.scenarios.find(x=>x.id===id);
-          if(btn&&sc)btn.textContent=id===r.adventure.id?"已是目前劇本":`切換到《${sc.title}》`; }
+        onTap:(id,card)=>openScenarioModal(id,"switch",card),
+        onSelect:id=>{state.switchScenarioId=id;applyTheme(id);}
       });
-      $("scenarioSwitchBtn").onclick=()=>{
-        if(state.switchScenarioId===r.adventure.id)return;
-        post("settings",{scenarioId:state.switchScenarioId}).catch(()=>applyTheme(r.adventure.id));
-      };
     }
   }
   renderTop5(r);

@@ -321,7 +321,7 @@ export const MANIFEST = {
   ],
 };
 export const SERVICE_WORKER = `
-const CACHE = "dicetower-shell-v18";
+const CACHE = "dicetower-shell-v19";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/icon-maskable.svg", "/offline.html"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -827,7 +827,7 @@ function sanitizeCharacterDepth(c, existing) {
   };
 }
 
-function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, _forceCode, _accountUsername }) {
+function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, discordUrl, _forceCode, _accountUsername }) {
   const hostId = uid();
   return {
     code: _forceCode || roomCode(),
@@ -849,7 +849,7 @@ function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, _forceCode, _
     adventure: seedAdventure(scenarioId),
     aiCalls: [],
     ttsCalls: [],
-    discordUrl: null,
+    discordUrl: discordUrl || null,
     map: defaultMap(),
     handouts: [],
     recaps: [],
@@ -2080,6 +2080,11 @@ async function handleAuth(request, env, path) {
 export async function handleRoomOp(room, op, body, env, hooks) {
   // room 為 null 表示房間不存在（create 除外）；hooks.persist 供自動推進 claim 時先落盤（DO 去重）
   if (op === "create") {
+    if (body.discordUrl !== undefined) {
+      const checked = validateDiscordUrl(body.discordUrl);
+      if (!checked.ok) return { room: null, status: 400, data: { error: checked.error } };
+      body = { ...body, discordUrl: checked.url };
+    }
     const r = newRoom(body);
     if (body.autoAdvance !== undefined) r.turnFlow.settings.autoAdvance = r.turnFlow.autoAdvance = !!body.autoAdvance;
     if (body.autoCompanion !== undefined) r.turnFlow.settings.autoCompanion = !!body.autoCompanion;
