@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v16", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v16"));
+check("service worker served v17", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v17"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -646,7 +646,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
   check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  check("SW 快取 v16", sw.includes("dicetower-shell-v16"));
+  check("SW 快取 v17", sw.includes("dicetower-shell-v17"));
 }
 
 // ---- 自動回合流程 turnFlow 狀態機 ----
@@ -982,7 +982,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("發言身分輪詢保留+頂欄不換行", html.includes("speakPrev") && html.includes(".room-slim{flex-wrap:nowrap"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v16 前後端一致", sw.includes("dicetower-shell-v16") && workerSrc.includes("dicetower-shell-v16") && !sw.includes("dicetower-shell-v8"));
+  check("SW v17 前後端一致", sw.includes("dicetower-shell-v17") && workerSrc.includes("dicetower-shell-v17") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1021,7 +1021,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("手動朗讀走 speakText", html.includes("await speakText(m.text,m.id)") && html.includes('data-speak='));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v16 前後端一致", sw.includes("dicetower-shell-v16") && workerSrc.includes("dicetower-shell-v16") && !sw.includes("dicetower-shell-v8"));
+  check("SW v17 前後端一致", sw.includes("dicetower-shell-v17") && workerSrc.includes("dicetower-shell-v17") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1286,7 +1286,7 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   }
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v16 前後端一致", sw.includes("dicetower-shell-v16") && workerSrc.includes("dicetower-shell-v16"));
+  check("SW v17 前後端一致", sw.includes("dicetower-shell-v17") && workerSrc.includes("dicetower-shell-v17"));
 }
 
 // ---- QA 2026-12-26: 圖片輪詢瘦身 / preset / since ----
@@ -1309,6 +1309,29 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   const fs = await import("node:fs");
   const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   check("QA 前端 imgSrc/since/背景暫停輪詢", html.includes("function imgSrc") && html.includes("d.unchanged") && html.includes("document.hidden"));
+}
+
+// ---- UI/UX 盤點優化 + DND 主題動畫 2026-12-26 ----
+{
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  check("UI 觸控目標>=44px", html.includes("button.small,.speak-btn") && html.includes("min-height:44px") && html.includes("button.chip{min-height:44px"));
+  check("UI focus-visible/對比 muted 加深", html.includes(":focus-visible{outline:3px solid var(--red)") && html.includes("--muted:#5d4527"));
+  check("UI AI 思考中 d20 指示+防重送", html.includes('id="aiThinking"') && html.includes("d20-spin") && html.includes("setAiThinking(true") && html.includes("state.busy.send"));
+  check("UI 開團/加入驗證+busy", html.includes("房間代碼是 6 碼") && html.includes('setBusy("create",true)') && html.includes('setBusy("join",true)'));
+  check("UI 同名角色顯示角色名（玩家名）", html.includes("w.characterName}（${w.displayName}）"));
+  check("UI 個人統計延遲提示", html.includes("數秒到一分鐘才會反映到統計"));
+  check("UI modal Esc/背景/焦點", html.includes('role="dialog" aria-modal="true"') && html.includes('e.key==="Escape"') && html.includes("opener.focus()"));
+  check("UI 地圖格鍵盤可操作", html.includes('tabindex="0" role="button" aria-label="地圖格') && html.includes("cell.onkeydown"));
+  check("動畫 擲骰翻滾/nat20金爆/nat1暗裂", html.includes("@keyframes diceTumble") && html.includes("@keyframes nat20Burst") && html.includes("@keyframes nat1Crack") && html.includes("natClass"));
+  check("動畫 訊息墨跡只套新訊息", html.includes("msg-new") && html.includes("mi>prevMsgIdx"));
+  check("動畫 分頁翻頁/回合橫幅/先攻滑入", html.includes("@keyframes pageIn") && html.includes("showTurnBanner") && html.includes("@keyframes initSlide"));
+  check("動畫 HP震動治療/升級金光/成就徽章", html.includes("@keyframes hpShake") && html.includes("@keyframes healGlow") && html.includes("@keyframes levelRays") && html.includes("@keyframes achPop"));
+  check("動畫 餘燼/迷霧揭露/戰利品光暈/蠟封按鈕", html.includes("emberFloat") && html.includes("@keyframes fogReveal") && html.includes("loot-new") && html.includes("button:active{transform:translateY(2px) scale(.97)"));
+  check("動畫 prefers-reduced-motion", html.includes("@media(prefers-reduced-motion:reduce)") && html.includes(".embers{display:none}"));
+  const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
+  check("SW v17 前後端一致", sw.includes("dicetower-shell-v17") && workerSrc.includes("dicetower-shell-v17"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

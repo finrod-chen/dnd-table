@@ -509,10 +509,91 @@ box-shadow:0 0 0 2px rgba(230,221,174,.55),0 0 12px rgba(201,173,106,.75)}
 .toast .toast-sub{font-size:12.5px;color:#e6cf9e}
 .toast.out{opacity:0;transform:translateY(8px);transition:opacity .3s,transform .3s}
 @keyframes toastIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* ===== UI/UX 盤點優化 + DND 主題動畫（2026-12-26） ===== */
+:root{--muted:#5d4527}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.cell:focus-visible,.toast:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.small,.speak-btn,.room-slim button,.dock-tools button,.sticky-chips button,.sticky-chips a,.settings-actions button{min-height:44px}
+button.chip{min-height:44px;padding:6px 14px;font-size:13.5px;cursor:pointer;font-family:var(--serif)}
+select,input:not([type=checkbox]):not([type=range]){min-height:44px}
+input[type=range]{min-height:44px;accent-color:var(--red)}
+.toggle-row{min-height:44px;cursor:pointer}
+.toggle-row input[type=checkbox]{width:26px;height:26px}
+details>summary{min-height:44px;display:flex;align-items:center}
+.err.ok{color:var(--ok)}
+.err:not(:empty){padding:4px 0}
+.cell:focus-visible{outline-offset:-3px;z-index:2}
+.modal{padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.modal-box{animation:modalIn .28s ease-out}
+@keyframes modalIn{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+/* header 火星餘燼 */
+header{overflow:hidden}
+.embers{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.embers i{position:absolute;bottom:-6px;width:4px;height:4px;border-radius:50%;background:radial-gradient(circle,#ffe9a8,#e08a2e 70%,transparent);opacity:0;animation:emberFloat 7s linear infinite}
+.embers i:nth-child(1){left:8%;animation-delay:0s}.embers i:nth-child(2){left:22%;animation-delay:1.6s;width:3px;height:3px}
+.embers i:nth-child(3){left:41%;animation-delay:3.1s}.embers i:nth-child(4){left:58%;animation-delay:.8s;width:3px;height:3px}
+.embers i:nth-child(5){left:74%;animation-delay:2.4s}.embers i:nth-child(6){left:89%;animation-delay:4.2s;width:3px;height:3px}
+@keyframes emberFloat{0%{transform:translateY(0) translateX(0);opacity:0}12%{opacity:.85}55%{opacity:.5}100%{transform:translateY(-110px) translateX(14px);opacity:0}}
+/* 分頁切換：羊皮紙翻頁淡入 */
+section.page-in{animation:pageIn .32s ease-out}
+@keyframes pageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* 按鈕蠟封蓋章 */
+button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rgba(232,210,154,.5),0 1px 3px rgba(60,25,8,.45)}
+/* 訊息墨跡浮現（只套新訊息，輪詢重繪不重播） */
+.msg.msg-new{animation:msgInk .45s ease-out}
+@keyframes msgInk{from{opacity:0;transform:translateY(8px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
+/* 擲骰翻滾 + 大成功金爆 / 大失敗暗裂 */
+.dice button.rolling{animation:diceTumble .55s ease-in-out}
+@keyframes diceTumble{0%{transform:rotate(0) scale(1)}30%{transform:rotate(160deg) scale(1.18)}60%{transform:rotate(300deg) scale(.94)}100%{transform:rotate(360deg) scale(1)}}
+.msg.roll.nat20{background:linear-gradient(90deg,rgba(246,221,143,.85),rgba(201,173,106,.25));border-left:5px solid #c9a13a}
+.msg.roll.nat20.msg-new{animation:nat20Burst .8s ease-out}
+@keyframes nat20Burst{0%{box-shadow:inset 0 0 0 rgba(246,221,143,0)}35%{box-shadow:inset 0 0 42px rgba(246,221,143,.95),0 0 18px rgba(201,161,58,.65)}100%{box-shadow:inset 0 0 12px rgba(246,221,143,.35)}}
+.msg.roll.nat1{background:linear-gradient(90deg,rgba(43,12,5,.28),transparent);border-left:5px solid #2b0c05;color:var(--ink2)}
+.msg.roll.nat1.msg-new{animation:nat1Crack .6s ease-out}
+@keyframes nat1Crack{0%,100%{transform:none}20%{transform:translateX(-4px)}45%{transform:translateX(4px)}70%{transform:translateX(-2px)}}
+/* AI 思考中：旋轉 d20 + 狀態列 */
+.ai-thinking{display:flex;align-items:center;gap:9px;margin-top:6px;padding:8px 11px;border:1px dashed var(--gold2);border-radius:3px;background:linear-gradient(90deg,rgba(246,221,143,.4),rgba(255,250,238,.55));font-weight:700;color:var(--burgundy);font-size:13.5px}
+.d20-spin{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:0 0 auto;color:var(--goldlight);font-family:var(--display);font-weight:900;font-size:11px;background:radial-gradient(circle at 50% 32%,var(--accent2),var(--accent) 70%,var(--deep));clip-path:polygon(50% 0%,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%);animation:d20Spin 1.1s linear infinite}
+@keyframes d20Spin{to{transform:rotate(360deg)}}
+.ai-thinking .dots::after{content:"";animation:thinkDots 1.2s steps(4) infinite}
+@keyframes thinkDots{0%{content:""}25%{content:"·"}50%{content:"··"}75%{content:"···"}}
+/* 回合切換橫幅 */
+#turnBanner{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:44;pointer-events:none;max-width:min(92vw,520px);text-align:center;padding:10px 26px;color:var(--goldlight);font-family:var(--display);font-weight:900;letter-spacing:.1em;background:linear-gradient(180deg,var(--accent2),var(--accent) 60%,var(--deep));border:1.5px solid var(--gold);border-radius:4px;box-shadow:0 10px 30px rgba(0,0,0,.55);opacity:0}
+#turnBanner.show{animation:turnBanner 2.4s ease-out forwards}
+@keyframes turnBanner{0%{opacity:0;transform:translateX(-50%) translateY(-14px) scale(.96)}12%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}82%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-8px)}}
+/* HP 受傷震動紅閃 / 治療綠光 */
+.hp-dmg{animation:hpShake .5s ease-out}
+@keyframes hpShake{0%,100%{transform:none}20%{transform:translateX(-4px);background:rgba(156,43,18,.28)}45%{transform:translateX(4px);background:rgba(156,43,18,.2)}70%{transform:translateX(-2px)}}
+.hp-heal{animation:healGlow .8s ease-out}
+@keyframes healGlow{0%{box-shadow:inset 0 0 0 rgba(63,98,18,0)}40%{box-shadow:inset 0 0 26px rgba(122,160,60,.55)}100%{box-shadow:inset 0 0 6px rgba(63,98,18,.18)}}
+/* 升級金光 / 成就徽章彈出 */
+.level-up{animation:levelRays 1.1s ease-out}
+@keyframes levelRays{0%{box-shadow:0 0 0 rgba(246,221,143,0)}35%{box-shadow:0 0 34px rgba(246,221,143,.95),inset 0 0 30px rgba(246,221,143,.7)}100%{box-shadow:0 0 10px rgba(201,161,58,.35)}}
+.toast.ach .toast-medal{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin-bottom:5px;border-radius:50%;font-size:22px;color:#fff8e6;background:radial-gradient(circle at 35% 30%,#f6dd8f,#c9a13a 62%,#8a6414);border:2px solid rgba(255,248,230,.9);box-shadow:0 0 0 2px var(--gold2),0 0 18px rgba(246,221,143,.8);animation:achPop .55s cubic-bezier(.2,1.6,.4,1)}
+@keyframes achPop{0%{transform:scale(.3) rotate(-24deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
+/* 先攻目前回合滑入 */
+.init-chip.current.init-enter{animation:initSlide .45s ease-out}
+@keyframes initSlide{from{transform:translateX(16px) scale(.94);opacity:.4}to{transform:none;opacity:1}}
+/* 迷霧揭露 */
+.cell.fog-new{animation:fogReveal .7s ease-out}
+@keyframes fogReveal{from{filter:brightness(.35) blur(2px)}to{filter:none}}
+/* 戰利品稀有度光暈（新入池） */
+.loot-row.loot-new{animation:lootIn .5s ease-out}
+@keyframes lootIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.loot-row.loot-new .rarity-稀有,.loot-row.loot-new .rarity-非常稀有,.loot-row.loot-new .rarity-傳說{text-shadow:0 0 9px currentColor}
+.loot-row.loot-new:has(.rarity-傳說){background:linear-gradient(90deg,rgba(246,221,143,.55),transparent);box-shadow:inset 0 0 18px rgba(246,221,143,.6)}
+/* 載入骨架 */
+.skel{border-radius:4px;background:linear-gradient(110deg,rgba(168,137,74,.22) 30%,rgba(255,248,230,.75) 50%,rgba(168,137,74,.22) 70%);background-size:200% 100%;animation:artshimmer 1.5s infinite;min-height:18px;margin:8px 0}
+@media(max-width:520px){table{font-size:13px}th,td{padding:6px 5px}.turn-chip{font-size:12px;padding:2px 8px}}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+ .embers{display:none}
+ #turnBanner.show{animation:none;opacity:1}
+}
 </style>
 </head>
 <body>
-<header>
+<header><div class="embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="crest"><svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#c9ad6a" stroke-width="4" stroke-linecap="round"><path d="M18 14 L74 70M74 70l8 8M66 78l12-12" fill="none"/><path d="M82 14 L26 70M26 70l-8 8M34 78L22 66" fill="none"/></g><circle cx="50" cy="46" r="5" fill="#c9ad6a"/></svg><div><h1>骰塔編年史</h1><div class="subtitle">Chronicle of the Dice Tower</div><div class="subtitle" style="letter-spacing:.3em;margin-top:4px">D&amp;D 風格線上跑團 · 冒險者手冊</div></div><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#e8d29a" stroke-width="3" stroke-linejoin="round"><polygon points="50,4 92,27 92,73 50,96 8,73 8,27" fill="#431207"/><polygon points="50,20 78,66 22,66"/><path d="M50 4v16M92 27 78 66M8 27l14 39M50 96 22 66M50 96l28-30M8 73h84"/></g><text x="50" y="60" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-size="24" font-weight="900" fill="#e8d29a">20</text></svg></div>
   <div class="header-orn" aria-hidden="true">✦ ❦ ✦</div><div id="roomBar">貼連結給朋友就能加入，不需要帳號。</div>
 </header>
@@ -522,7 +603,7 @@ box-shadow:0 0 0 2px rgba(230,221,174,.55),0 0 12px rgba(201,173,106,.75)}
 
   <!-- 入口 -->
   <section id="entry">
-    <div class="card acct-card" id="accountCard" aria-live="polite"><p class="muted">載入帳號狀態…</p></div>
+    <div class="card acct-card" id="accountCard" aria-live="polite"><p class="muted">載入帳號狀態…</p><div class="skel" aria-hidden="true"></div><div class="skel" style="width:62%" aria-hidden="true"></div></div>
     <div class="card" id="joinCard">
       <h2><span class="chap">Chapter I · 入團</span>加入房間</h2>
       <p class="step-hint">① 代碼／連結 → ② 顯示名稱 → ③ 加入。朋友貼的連結會自動帶代碼。</p><div id="joinInfo" class="muted">輸入房間代碼，或直接開啟朋友貼給你的連結。</div>
@@ -580,6 +661,7 @@ box-shadow:0 0 0 2px rgba(230,221,174,.55),0 0 12px rgba(201,173,106,.75)}
             <button id="aiDmBtn" type="button">❦ AI DM 推進劇情</button>
             <button id="aiCompanionBtn" type="button" class="ghost">☾ 請 AI 隊友行動</button>
           </details>
+          <div id="aiThinking" class="ai-thinking hidden" role="status"><span class="d20-spin" aria-hidden="true">20</span><span>AI DM 思考中<span class="dots"></span></span></div>
           <div id="dockStatus" aria-live="polite"></div>
         </div>
       </div>
@@ -896,7 +978,7 @@ box-shadow:0 0 0 2px rgba(230,221,174,.55),0 0 12px rgba(201,173,106,.75)}
   </section>
   <!-- 個人：帳號檔案／統計／成就牆／歷程（登入可選；房間關閉時仍可操作） -->
   <section id="tab-profile" class="hidden">
-    <div id="profileRoot" aria-live="polite"><div class="card"><p class="muted">載入個人檔案…</p></div></div>
+    <div id="profileRoot" aria-live="polite"><div class="card"><p class="muted">載入個人檔案…</p><div class="skel" aria-hidden="true"></div><div class="skel" style="width:62%" aria-hidden="true"></div></div></div>
   </section>
   <!-- 設定：所有設定集中在此；遊戲頁只留當下需要的按鈕 -->
   <section id="tab-settings" class="hidden">
@@ -967,8 +1049,9 @@ box-shadow:0 0 0 2px rgba(230,221,174,.55),0 0 12px rgba(201,173,106,.75)}
 </main>
 
 <div id="handoutModal" class="modal hidden"></div>
+<div id="turnBanner" aria-live="polite"></div>
 <div id="toastStack" aria-live="polite"></div>
-<nav class="tabs hidden" id="tabs">
+<nav class="tabs hidden" id="tabs" aria-label="主要分頁">
   <button data-tab="table" class="on"><span class="ic"><img data-nav-icon="table" alt="" aria-hidden="true" width="28" height="28"></span>桌面</button>
   <button data-tab="characters"><span class="ic"><img data-nav-icon="characters" alt="" aria-hidden="true" width="28" height="28"></span>角色</button>
   <button data-tab="combat"><span class="ic"><img data-nav-icon="combat" alt="" aria-hidden="true" width="28" height="28"></span>戰鬥</button>
@@ -981,7 +1064,7 @@ box-shadow:0 0 0 2px rgba(230,221,174,.55),0 0 12px rgba(201,173,106,.75)}
 
 <script>
 const $=id=>document.getElementById(id);
-const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,ttsVoices:[],presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set(),npcSelected:null,imageConfigured:false,sceneBusy:false};
+const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,ttsVoices:[],presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set(),npcSelected:null,imageConfigured:false,sceneBusy:false,aiThinking:false,prevHp:{},prevLevel:{},prevLootIds:null,prevRevealed:null,prevTurnKey:null,prevInitKey:null,busy:{}};
 const ABIL=[["str","力量"],["dex","敏捷"],["con","體質"],["int","智力"],["wis","感知"],["cha","魅力"]];
 $("abilityRow").innerHTML=ABIL.map(([k,n])=>`<div><label>${n}</label><input id="ab-${k}" type="number" value="10" min="1" max="30"></div>`).join("");
 $("spellSlotRow").innerHTML=[1,2,3,4,5].map(lv=>`<div><label>${lv} 環法術位上限</label><input id="slot-${lv}" type="number" value="0" min="0" max="20"></div>`).join("");
@@ -1563,7 +1646,10 @@ function updateVoiceState(){
       :`伺服器高品質語音已接通（${state.ttsProvider}），朗讀會優先用它，失敗自動退回瀏覽器語音。AI DM 與 AI 隊友訊息旁都有「朗讀」按鈕。`)
     :"目前用你的瀏覽器語音朗讀（不需設定，優先繁體中文聲音）。先按「♪ 測試聲音」確認有聲音，再開自動朗讀。站長若在 Worker 設定伺服器 TTS，會自動升級為伺服器高品質語音。";
 }
-function err(t){$("err").textContent=t||""}
+function err(t,ok){const el=$("err");el.textContent=t||"";el.classList.toggle("ok",!!ok)}
+function setBusy(key,on){state.busy[key]=!!on;const map={create:"createBtn",join:"joinBtn",send:"sendBtn",save:"chSave",preset:"presetCreate"};const b=$(map[key]);if(b)b.disabled=!!on;}
+function setAiThinking(on,label){state.aiThinking=!!on;const el=$("aiThinking");if(el){el.classList.toggle("hidden",!on);if(on&&label)el.querySelector("span:last-child").innerHTML=esc(label)+'<span class="dots"></span>';}const sb=$("sendBtn");if(sb&&state.room)sb.disabled=!!on||state.turnBusy;}
+function showTurnBanner(text){const el=$("turnBanner");if(!el)return;el.textContent=text;el.classList.remove("show");void el.offsetWidth;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("show"),2500);}
 async function api(path,opts={}){
   const res=await fetch(path,{method:opts.method||"GET",credentials:"same-origin",headers:{"content-type":"application/json",...(state.token?{"x-player-token":state.token}:{})},body:opts.body?JSON.stringify(opts.body):undefined});
   const data=await res.json().catch(()=>({}));
@@ -1587,7 +1673,7 @@ function exitToEntry(message){
   ["table","characters","combat","adventure","rules","guide","profile","settings"].forEach(x=>$("tab-"+x).classList.add("hidden"));state.profileStandalone=false;syncAccountUI();
   $("entry").classList.remove("hidden");
   document.querySelectorAll("main button, main input, main textarea, main select").forEach(el=>{el.disabled=false});
-  document.body.classList.remove("in-room");state.ooc=false;state.turnBusy=false;state.currentTab="table";state.presetInitializedFor=null;state.logRenderedOnce=false;state.lastLogMsgId=null;state.forceLogBottom=false;$("logNewBtn")?.classList.add("hidden");$("roomBar").textContent="貼連結給朋友就能加入，不需要帳號。";applyTheme(state.scenarioId);
+  document.body.classList.remove("in-room");state.ooc=false;state.turnBusy=false;state.currentTab="table";state.presetInitializedFor=null;state.logRenderedOnce=false;state.lastLogMsgId=null;state.forceLogBottom=false;state.prevHp={};state.prevLevel={};state.prevLootIds=null;state.prevRevealed=null;state.prevTurnKey=null;state.prevInitKey=null;setAiThinking(false);$("logNewBtn")?.classList.add("hidden");$("roomBar").textContent="貼連結給朋友就能加入，不需要帳號。";applyTheme(state.scenarioId);
   if(message)err(message);
 }
 function imgSrc(u){return u&&u.startsWith("/api/rooms/")?u+"?token="+encodeURIComponent(state.token||""):u}
@@ -1601,14 +1687,20 @@ setInterval(refresh,3000);
 $("dmHuman").onclick=()=>{state.aiDmChoice=false;$("dmHuman").classList.add("selected");$("dmAi").classList.remove("selected")};
 $("dmAi").onclick=()=>{state.aiDmChoice=true;$("dmAi").classList.add("selected");$("dmHuman").classList.remove("selected")};
 $("dmHuman").click();
+[["joinCode","joinBtn"],["joinName","joinBtn"],["joinPassword","joinBtn"],["createName","createBtn"],["createHost","createBtn"],["createPassword","createBtn"]].forEach(([f,b])=>$(f).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$(b).click()}}));
 
-$("createBtn").onclick=async()=>{err("");
+$("createBtn").onclick=async()=>{if(state.busy.create)return;err("");
+  if(!$("createHost").value.trim()){err("請填你的顯示名稱（房主／DM）。");$("createHost").focus();return}
+  setBusy("create",true);$("createBtn").textContent="建立房間中…";
   try{const d=await api("/api/rooms",{method:"POST",body:{name:$("createName").value,hostName:$("createHost").value,password:$("createPassword").value,aiDm:state.aiDmChoice,scenarioId:state.scenarioId}});
-  enterRoom(d)}catch(e){err(e.message)}};
-$("joinBtn").onclick=async()=>{err("");
+  enterRoom(d)}catch(e){err(e.message)}finally{setBusy("create",false);$("createBtn").textContent="建立房間 →"}};
+$("joinBtn").onclick=async()=>{if(state.busy.join)return;err("");
   const code=$("joinCode").value.trim().toUpperCase();
+  if(code.length!==6){err("房間代碼是 6 碼，請確認朋友給的代碼或連結。");$("joinCode").focus();return}
+  if(!$("joinName").value.trim()){err("請填你的顯示名稱。");$("joinName").focus();return}
+  setBusy("join",true);$("joinBtn").textContent="加入中…";
   try{const d=await api("/api/rooms/"+code+"/join",{method:"POST",body:{displayName:$("joinName").value,password:$("joinPassword").value}});
-  enterRoom(d)}catch(e){err(e.message)}};
+  enterRoom(d)}catch(e){err(e.message)}finally{setBusy("join",false);$("joinBtn").textContent="加入房間 →"}};
 
 async function post(sub,body){err("");if(sub==="messages"||sub==="ai"||sub==="roll"||sub.startsWith("turn/"))state.forceLogBottom=true;try{const d=await api(`/api/rooms/${state.code}/${sub}`,{method:"POST",body:{token:state.token,...body}});if(d.room){state.room=d.room;render()}if(d.autoAdvance)showTurnOutcome(d.autoAdvance);scheduleMeCheck();return d}catch(e){state.forceLogBottom=false;err(e.message);throw e}}
 const TURN_REASON_TEXT={advanced:"✓ 全員已行動，AI DM 已自動推進到下一回合。","dm-advance":"✓ 已推進到下一回合。",forced:"✓ 已強制換到下一回合。","combat-advanced":"✓ 已換到下一位先攻（NPC 回合自動結算）。","waiting-dm":"✦ 全員已行動，等待 DM 推進。","auto-advance-off":"✦ 全員已行動；自動推進已關閉，等待 DM 推進。","ai-not-configured":"✦ 全員已行動，但 AI 尚未設定，無法自動推進；請房主手動推進。","hourly-limit":"✦ 全員已行動，但 AI 已達每小時上限；請房主手動推進或稍後再試。","rate-limited":"✦ 全員已行動，但自動推進太頻繁；請房主手動推進或稍後再試。","already-attempted":"✦ 本回合已嘗試自動推進，請房主手動推進。","in-flight":"◌ 正在自動推進中，請稍候…",waiting:"等待其他玩家行動…",combat:"戰鬥中：依先攻順序行動，結束回合換下一位。"};
@@ -1618,18 +1710,21 @@ function syncOocUI(){const on=state.ooc;$("oocToggle").setAttribute("aria-presse
   $("msgText").placeholder=on?"場外聊天…（不會標記本回合已行動）":"宣告你的行動…（送出＝本回合已行動）例：我蹲下來檢查碼頭的濕腳印。";}
 $("oocToggle").onclick=()=>{state.ooc=!state.ooc;syncOocUI();$("msgText").focus()};
 $("diceToggle").onclick=()=>{state.diceOpen=!state.diceOpen;$("dicePanel").classList.toggle("hidden",!state.diceOpen);$("diceToggle").setAttribute("aria-expanded",String(state.diceOpen))};
-$("sendBtn").onclick=async()=>{const t=$("msgText").value.trim();if(!t)return;const wasOoc=state.ooc;
+$("sendBtn").onclick=async()=>{const t=$("msgText").value.trim();if(!t||state.busy.send)return;const wasOoc=state.ooc;
+  setBusy("send",true);if(!wasOoc&&state.room?.aiDm)setAiThinking(true,"送出行動，等待全員／AI DM 推進");
   try{const d=await post("messages",{text:t,characterId:$("speakAs").value||undefined,kind:wasOoc?"ooc":"action"});
     $("msgText").value="";if(!wasOoc&&d.acted)$("dockStatus").textContent="✓ 本回合已行動。"+($("dockStatus").textContent||"");
-  }catch(_){/* 保留輸入，錯誤已顯示 */}};
+  }catch(_){/* 保留輸入，錯誤已顯示 */}finally{setBusy("send",false);setAiThinking(false);if(state.room)render()}};
 $("msgText").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();$("sendBtn").click()}});
 // 回合操作：結束/跳過（自己）、推進/強制（房主）
-async function turnEnd(action){const tf=state.room?.turnFlow;if(state.turnBusy)return;state.turnBusy=true;render();
-  try{await post("turn/end",{playerId:state.playerId,action,round:tf?.round,advanceToken:tf?.advanceToken})}catch(_){}finally{state.turnBusy=false;if(state.room)render()}}
-async function turnAdvance(force){if(state.turnBusy)return;if(force&&!confirm("強制換到下一回合？未行動的玩家將被跳過，且不呼叫 AI。"))return;state.turnBusy=true;render();
-  try{await post("turn/advance",{force:!!force})}catch(_){}finally{state.turnBusy=false;if(state.room)render()}}
-$("diceBtns").addEventListener("click",e=>{const s=e.target.dataset.sides;if(!s)return;
-  post("roll",{sides:+s,count:1,modifier:+$("rollMod").value||0,advantage:$("rollAdv").value||undefined,label:$("rollLabel").value,characterId:$("speakAs").value||undefined}).catch(()=>{})});
+async function turnEnd(action){const tf=state.room?.turnFlow;if(state.turnBusy)return;state.turnBusy=true;setAiThinking(true,state.room?.aiDm?"AI DM 思考中":"推進回合中");render();
+  try{await post("turn/end",{playerId:state.playerId,action,round:tf?.round,advanceToken:tf?.advanceToken})}catch(_){}finally{state.turnBusy=false;setAiThinking(false);if(state.room)render()}}
+async function turnAdvance(force){if(state.turnBusy)return;if(force&&!confirm("強制換到下一回合？未行動的玩家將被跳過，且不呼叫 AI。"))return;state.turnBusy=true;setAiThinking(true,state.room?.aiDm?"AI DM 思考中":"推進回合中");render();
+  try{await post("turn/advance",{force:!!force})}catch(_){}finally{state.turnBusy=false;setAiThinking(false);if(state.room)render()}}
+$("diceBtns").addEventListener("click",async e=>{const btn=e.target.closest("[data-sides]");if(!btn||state.busy.dice)return;const s=btn.dataset.sides;
+  state.busy.dice=true;btn.classList.remove("rolling");void btn.offsetWidth;btn.classList.add("rolling");
+  try{await post("roll",{sides:+s,count:1,modifier:+$("rollMod").value||0,advantage:$("rollAdv").value||undefined,label:$("rollLabel").value,characterId:$("speakAs").value||undefined})}catch(_){}
+  finally{state.busy.dice=false;setTimeout(()=>btn.classList.remove("rolling"),600)}});
 function saveCharacter(extra={}){const abilities={};ABIL.forEach(([k])=>abilities[k]=+$("ab-"+k).value);
   return post("characters",{character:{id:state.myCharacterId||undefined,name:$("chName").value,level:+$("chLevel").value,ancestry:$("chAncestry").value,className:$("chClass").value,abilities,hp:+$("chHp").value,maxHp:+$("chMaxHp").value,ac:+$("chAc").value,speed:+$("chSpeed").value,skills:$("chSkills").value,inventory:$("chInventory").value,notes:$("chNotes").value,portraitId:state.portraitId||undefined,portraitUrl:$("chPortraitUrl").value.trim()||undefined,
 xp:+$("chXp").value||0,tempHp:+$("chTempHp").value||0,hitDice:{die:+$("chHitDie").value,total:+$("chLevel").value||1},
@@ -1637,8 +1732,8 @@ spellSlots:Object.fromEntries([1,2,3,4,5,6,7,8,9].map(lv=>[lv,{max:+($("slot-"+l
 spellsKnown:$("chSpellsKnown").value.split(/[,，]/).map(x=>x.trim()).filter(Boolean),
 spellsPrepared:$("chSpellsPrepared").value.split(/[,，]/).map(x=>x.trim()).filter(Boolean),
 equipmentItems:$("chEquipmentItems").value.split("\n").filter(Boolean).map(line=>{const m=line.match(/^(.+?)\s*x\s*(\d+)$/i);return m?{name:m[1].trim(),qty:+m[2]}:{name:line.trim(),qty:1}}),
-currency:{gp:+$("chGp").value||0,sp:+$("chSp").value||0,cp:+$("chCp").value||0},...extra}}).then(()=>{state.formLoadedFor=null;err("角色已儲存，可以開始冒險了！")})}
-$("chSave").onclick=()=>saveCharacter().catch(()=>{});
+currency:{gp:+$("chGp").value||0,sp:+$("chSp").value||0,cp:+$("chCp").value||0},...extra}}).then(()=>{state.formLoadedFor=null;err("角色已儲存，可以開始冒險了！",true)})}
+$("chSave").onclick=async()=>{if(state.busy.save)return;setBusy("save",true);try{await saveCharacter()}catch(_){}finally{setBusy("save",false)}};
 function currentPreset(){return state.presets.find(p=>p.className===state.selectedPresetClass)||state.presets[0]}
 function renderPresetGrid(){
   const grid=$("presetGrid");if(!grid)return;
@@ -1687,28 +1782,30 @@ $("presetNameCycle").onclick=()=>{const p=currentPreset();if(!p)return;state.pre
 $("presetCreate").onclick=async()=>{
   const p=currentPreset();if(!p){err("範本尚未載入，請稍候再試。");return}
   if(state.myCharacterId&&!confirm(`你已有角色。套用「${p.className}」範本會覆寫目前角色設定（等級重置為 1 級），確定嗎？`))return;
+  if(state.busy.preset)return;setBusy("preset",true);
   applyPresetToForm(p,{keepName:true});
   if(!$("chName").value.trim())$("chName").value=p.nameSuggestions[0];
-  try{await saveCharacter(state.myCharacterId?{}:{presetClass:p.className});switchTab("table")}catch(_){}
+  try{await saveCharacter(state.myCharacterId?{}:{presetClass:p.className});switchTab("table")}catch(_){}finally{setBusy("preset",false)}
 };
 $("chClass").onchange=()=>{updatePortraitPreview();if(state.presets.some(p=>p.className===$("chClass").value)){state.selectedPresetClass=$("chClass").value;renderPresetGrid()}};$("chPortraitUrl").oninput=updatePortraitPreview;
 $("tokenAdd").onclick=()=>post("tokens",{action:"add",tokenData:{label:$("tokenLabel").value||undefined,color:$("tokenColor").value,x:0,y:0,characterId:state.myCharacterId||undefined}}).catch(()=>{});
-$("aiDmBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="❦ AI DM 思考中…";
-  try{await post("ai",{mode:"dm",prompt:$("aiPrompt").value})}catch(_){}e.target.disabled=false;e.target.textContent="❦ AI DM 推進劇情"};
-$("aiCompanionBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="☾ AI 隊友思考中…";
-  try{await post("ai",{mode:"companion",prompt:$("aiPrompt").value})}catch(_){}e.target.disabled=false;e.target.textContent="☾ 請 AI 隊友行動"};
+$("aiDmBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="❦ AI DM 思考中…";setAiThinking(true,"AI DM 思考中");
+  try{await post("ai",{mode:"dm",prompt:$("aiPrompt").value})}catch(_){}e.target.disabled=false;e.target.textContent="❦ AI DM 推進劇情";setAiThinking(false)};
+$("aiCompanionBtn").onclick=async e=>{e.target.disabled=true;e.target.textContent="☾ AI 隊友思考中…";setAiThinking(true,"AI 隊友思考中");
+  try{await post("ai",{mode:"companion",prompt:$("aiPrompt").value})}catch(_){}e.target.disabled=false;e.target.textContent="☾ 請 AI 隊友行動";setAiThinking(false)};
 
 const TABS=["table","characters","combat","adventure","rules","guide","profile","settings"];
 function switchTab(t){
   state.currentTab=t;
-  document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
-  TABS.forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==t));
+  document.querySelectorAll("nav.tabs button").forEach(b=>{b.classList.toggle("on",b.dataset.tab===t);if(b.dataset.tab===t)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+  TABS.forEach(x=>{const sec=$("tab-"+x);sec.classList.toggle("hidden",x!==t);if(x===t){sec.classList.remove("page-in");void sec.offsetWidth;sec.classList.add("page-in")}});
+  const tb=$("turnBanner");if(tb&&t!=="table"&&t!=="combat")tb.classList.remove("show");
   // 戰棋地圖只有一張：戰鬥頁放最上方，桌面頁放側欄（桌面）／河道下方（手機）
   const slot=t==="combat"?$("combatMapSlot"):$("gameMapSlot"),card=$("mapCard");
   if(slot&&card&&card.parentNode!==slot)slot.appendChild(card);
   if(t==="guide")hydrateGuideIcons($("tab-guide"));
   if(t==="profile"){state.profileStandalone=false;renderProfile();if(state.accountsEnabled===true)fetchMe({silent:true}).catch(()=>{});}
-  window.scrollTo({top:0,behavior:"smooth"});
+  window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
 }
 // 規則搜尋＋分類 chips
 let ruleCat="";
@@ -1767,10 +1864,11 @@ function pickStat(stats,keys,fallback){
     if(typeof v==="string"&&v.trim()!==""&&isFinite(+v))return +v;}
   return fallback??0;
 }
-function showToast(title,sub){
+function showToast(title,sub,opts={}){
   const stack=$("toastStack");if(!stack)return;
-  const el=document.createElement("div");el.className="toast";el.setAttribute("role","status");
-  el.innerHTML=`<div class="toast-title">${esc(title)}</div>${sub?`<div class="toast-sub">${esc(sub)}</div>`:""}`;
+  const el=document.createElement("div");el.className="toast"+(opts.ach?" ach":"");el.setAttribute("role","status");el.tabIndex=0;el.title="點按關閉";
+  el.innerHTML=`${opts.ach?`<div><span class="toast-medal" aria-hidden="true">${esc(opts.icon||"✦")}</span></div>`:""}<div class="toast-title">${esc(title)}</div>${sub?`<div class="toast-sub">${esc(sub)}</div>`:""}`;
+  el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "||e.key==="Escape"){e.preventDefault();el.click()}});
   const dismiss=()=>{el.classList.add("out");setTimeout(()=>el.remove(),320);};
   el.onclick=dismiss;stack.appendChild(el);setTimeout(dismiss,5400);
 }
@@ -1874,7 +1972,7 @@ function statsHTML(acc){
     ["⚔","戰鬥勝利",pickStat(st,["combatWins","combatVictories","victories","wins","battlesWon","combatsWon"],0)],
     ["☾","AI 場次",pickStat(st,["aiSessions","aiTurns","aiCalls","aiInteractions","aiCount"],0)],
     ["❦","劇本",pickStat(st,["scenarios","scenariosPlayed","scenarioCount","scenariosCompleted","completedScenarios"],uniqScenarios)]];
-  return `<div class="card"><h2><span class="chap">Chronicle Stats</span>冒險統計</h2>
+  return `<div class="card"><h2><span class="chap">Chronicle Stats</span>冒險統計</h2><p class="muted">剛結束的冒險可能需要數秒到一分鐘才會反映到統計；數字沒即時跳動是正常的，按上方「重新整理」可再確認。</p>
     <div class="stat-grid">${items.map(([ic,label,n])=>`<div class="stat-card"><span class="st-ic" aria-hidden="true">${ic}</span><span class="st-num">${esc(n)}</span><span class="st-label">${label}</span></div>`).join("")}</div></div>`;
 }
 function achievementWallHTML(acc){
@@ -2043,7 +2141,7 @@ async function handlePendingUnlocks(acc){
     if(state.shownUnlockIds.has(key))return;
     state.shownUnlockIds.add(key);
     setTimeout(()=>showToast("✦ 成就解鎖："+(p.name||p.id),
-      tierInfo(p.tier).label+"級成就"+(p.icon?" · "+achIcon(p):"")),i*650);
+      tierInfo(p.tier).label+"級成就",{ach:true,icon:achIcon(p)}),i*650);
   });
   state.ackInFlight=true;
   try{
@@ -2201,8 +2299,15 @@ function renderTop5(r){
   const handouts=r.handouts||[];
   $("handoutView").innerHTML=handouts.length?`<div class="handout-grid">${handouts.map(h=>`<div class="handout-card">${h.imageUrl?`<img src="${esc(imgSrc(h.imageUrl))}" alt="${esc(h.title)}" loading="lazy" referrerpolicy="no-referrer">`:""}<b>${esc(h.title)}</b>${h.revealed?"":' <span class="badge">草稿</span>'}<p class="muted">${esc(h.caption||"")}</p><button class="small ghost" data-handout-open="${h.id}">放大查看</button>${r.isHost?`<button class="small ghost" data-handout-toggle="${h.id}">${h.revealed?"收回":"展示給全團"}</button><button class="small ghost" data-handout-del="${h.id}">刪除</button>`:""}</div>`).join("")}</div>`:'<p class="muted">尚無 handout。DM 可展示場景圖、信件或 NPC 肖像給全團。</p>';
   $("handoutView").querySelectorAll("[data-handout-open]").forEach(b=>b.onclick=()=>{const h=handouts.find(x=>x.id===b.dataset.handoutOpen);if(!h)return;
-    $("handoutModal").innerHTML=`<div class="modal-box"><h2>${esc(h.title)}</h2>${h.imageUrl?`<img src="${esc(imgSrc(h.imageUrl))}" alt="${esc(h.title)}" referrerpolicy="no-referrer">`:""}<p>${esc(h.caption||"")}</p><button id="handoutClose">關閉</button></div>`;
-    $("handoutModal").classList.remove("hidden");$("handoutClose").onclick=()=>$("handoutModal").classList.add("hidden");});
+    const modal=$("handoutModal"),opener=b;
+    modal.innerHTML=`<div class="modal-box" role="dialog" aria-modal="true" aria-label="${esc(h.title)}"><h2>${esc(h.title)}</h2>${h.imageUrl?`<img src="${esc(imgSrc(h.imageUrl))}" alt="${esc(h.title)}" referrerpolicy="no-referrer">`:""}<p>${esc(h.caption||"")}</p><button id="handoutClose">關閉</button></div>`;
+    modal.classList.remove("hidden");
+    const closeModal=()=>{modal.classList.add("hidden");modal.onclick=null;document.removeEventListener("keydown",onKey);opener.focus()};
+    const onKey=e=>{if(e.key==="Escape")closeModal();if(e.key==="Tab"){e.preventDefault();$("handoutClose").focus()}};
+    $("handoutClose").onclick=closeModal;
+    modal.onclick=e=>{if(e.target===modal)closeModal()};
+    document.addEventListener("keydown",onKey);
+    $("handoutClose").focus();});
   if(r.isHost){
     $("handoutView").querySelectorAll("[data-handout-toggle]").forEach(b=>b.onclick=()=>{const h=handouts.find(x=>x.id===b.dataset.handoutToggle);post("handouts",{action:h.revealed?"hide":"reveal",handoutId:h.id}).catch(()=>{})});
     $("handoutView").querySelectorAll("[data-handout-del]").forEach(b=>b.onclick=()=>post("handouts",{action:"delete",handoutId:b.dataset.handoutDel}).catch(()=>{}));
@@ -2217,7 +2322,7 @@ function renderTop5(r){
       <label>場景描述（可留空，依最近紀錄）</label><textarea id="scenePrompt" maxlength="600" placeholder="例如：霧中的碼頭，燈塔光往海裡照"></textarea>
       <div class="row"><button class="small" id="sceneGen" ${state.sceneBusy?"disabled":""}>${state.sceneBusy?"生成中…":"✦ 生成場景圖"}</button>
       <button class="small ghost" id="mapGen" ${state.sceneBusy?"disabled":""}>✦ 生成戰棋地圖並套用</button></div>`);
-    const genScene=async kind=>{state.sceneBusy=true;render();try{await post("scene",{kind,prompt:$("scenePrompt")?.value||"",setMap:kind==="map"});err(kind==="map"?"戰棋地圖已生成並套用。":"場景圖已展示給全團。")}catch(_){}state.sceneBusy=false;render()};
+    const genScene=async kind=>{state.sceneBusy=true;render();try{await post("scene",{kind,prompt:$("scenePrompt")?.value||"",setMap:kind==="map"});err(kind==="map"?"戰棋地圖已生成並套用。":"場景圖已展示給全團。",true)}catch(_){}state.sceneBusy=false;render()};
     $("sceneGen").onclick=()=>genScene("scene");$("mapGen").onclick=()=>genScene("map");
   } else $("handoutHost").innerHTML="";
   // Recap / story memory
@@ -2348,7 +2453,8 @@ function renderFeatures(r){
     }
   }
   const pool=r.lootPool||[];
-  const lootHtml=pool.length?pool.map(it=>`<div class="loot-row"><span><b>${esc(it.kind==="貨幣"?it.qty+" gp":it.name)}</b> <span class="rarity-${esc(it.rarity)}">${esc(it.rarity)}</span> <span class="muted">${esc(it.kind)}${it.notes?" · "+esc(it.notes):""}</span></span>
+  const newLoot=state.prevLootIds?new Set(pool.filter(it=>!state.prevLootIds.has(it.id)).map(it=>it.id)):new Set();state.prevLootIds=new Set(pool.map(it=>it.id));
+  const lootHtml=pool.length?pool.map(it=>`<div class="loot-row ${newLoot.has(it.id)?"loot-new":""}"><span><b>${esc(it.kind==="貨幣"?it.qty+" gp":it.name)}</b> <span class="rarity-${esc(it.rarity)}">${esc(it.rarity)}</span> <span class="muted">${esc(it.kind)}${it.notes?" · "+esc(it.notes):""}</span></span>
     <span><button type="button" class="small" data-loot-claim="${esc(it.id)}">領取</button>${r.isHost?`<button type="button" class="small ghost" data-loot-remove="${esc(it.id)}">移除</button>`:""}</span></div>`).join("")
     :'<p class="muted">戰利品池是空的。戰鬥勝利會自動擲戰利品，DM 也可手動擲／發放。</p>';
   const dmLoot=r.isHost?`<div class="row"><div><label>依 CR 擲戰利品</label><input class="lootCr" type="number" step="0.25" value="1" min="0" max="30"></div>
@@ -2383,11 +2489,13 @@ function renderTurnDock(r,closed){
   const tf=r.turnFlow||{round:1,phase:"waiting",waiting:[],acted:[],settings:{autoAdvance:true,autoCompanion:true}};
   const settings=tf.settings||{autoAdvance:tf.autoAdvance,autoCompanion:true};
   const advancing=tf.phase==="advancing"||tf.inFlight||state.turnBusy;
+  const thinking=advancing||state.aiThinking;
+  const thEl=$("aiThinking");if(thEl)thEl.classList.toggle("hidden",!thinking);
   const iActed=(tf.actedPlayerIds||[]).includes(state.playerId);
   const iWaiting=(tf.waiting||[]).some(w=>w.id===state.playerId);
   const myCombatTurn=tf.combatActive&&tf.currentPlayerId===state.playerId;
   const mine=r.characters.find(c=>c.ownerId===state.playerId);
-  const chip=(w,kind)=>`<span class="turn-chip ${kind} ${w.id===state.playerId?"me":""}">${kind==="acted"?"✓ 已行動":"⏳ 等待中"} ${esc(w.name)}${w.id===state.playerId?"（你）":""}</span>`;
+  const chip=(w,kind)=>{const label=w.characterName&&w.displayName&&w.characterName!==w.displayName?`${w.characterName}（${w.displayName}）`:w.name;return `<span class="turn-chip ${kind} ${w.id===state.playerId?"me":""}">${kind==="acted"?"✓ 已行動":"⏳ 等待中"} ${esc(label)}${w.id===state.playerId?"（你）":""}</span>`};
   let chips="";
   if(tf.combatActive){
     chips=`<span class="turn-chip current">⚔ 目前回合：${esc(tf.currentTurnName||"—")}${myCombatTurn?"（你）":""}</span>`+(tf.isNpcTurn?'<span class="turn-chip waiting">NPC 自動結算中</span>':"");
@@ -2406,7 +2514,7 @@ function renderTurnDock(r,closed){
   const dis=closed||advancing?"disabled":"";
   let ctx="";
   if(closed)ctx='<span class="dock-note">⚿ 房間已關閉（唯讀封存）</span>';
-  else if(advancing)ctx='<span class="dock-note"><span class="spinner" aria-hidden="true"></span> 自動推進中，請稍候…</span>';
+  else if(advancing)ctx='<span class="dock-note"><span class="d20-spin" aria-hidden="true">20</span> AI DM 思考中，請稍候…</span>';
   else if(tf.combatActive){
     if(myCombatTurn||r.isHost)ctx=`<span class="dock-note">${myCombatTurn?"輪到你了！":"DM：目前回合 "+esc(tf.currentTurnName||"")}</span>
       <button type="button" data-turn-act="end" ${dis}>結束回合 →</button>
@@ -2444,21 +2552,34 @@ function renderTurnDock(r,closed){
     else if(a==="rest-short"&&mine)post("character-actions",{characterId:mine.id,action:"shortRest",hitDiceSpend:1}).then(()=>{state.formLoadedFor=null}).catch(()=>{});
   });
   // 先攻條
-  $("initiativeStrip").innerHTML=r.combat.active?r.combat.entries.map((e,i)=>
-    `<div class="init-chip ${i===r.combat.turnIndex?"current":""} ${e.hp<=0?"down":""}">${portraitHTML(e.portraitId,e.portraitUrl,"sm")}<b>${esc(e.name)}</b><span>先攻 ${e.initiative} · HP ${e.hp}/${e.maxHp}</span>${i===r.combat.turnIndex?"<span>▶ 目前回合</span>":""}</div>`).join("")
+  const initKey=r.combat.active?r.combat.round+":"+r.combat.turnIndex+":"+(r.combat.entries[r.combat.turnIndex]?.id||""):null;
+  const initChanged=state.prevInitKey!==null&&initKey!==state.prevInitKey;state.prevInitKey=initKey;
+  $("initiativeStrip").innerHTML=r.combat.active?r.combat.entries.map((e,i)=>{
+    const pk="c:"+e.id,ph=state.prevHp[pk];const fx=ph===undefined?"":e.hp<ph?" hp-dmg":e.hp>ph?" hp-heal":"";
+    return `<div class="init-chip ${i===r.combat.turnIndex?"current":""} ${i===r.combat.turnIndex&&initChanged?"init-enter":""} ${e.hp<=0?"down":""}${fx}">${portraitHTML(e.portraitId,e.portraitUrl,"sm")}<b>${esc(e.name)}</b><span>先攻 ${e.initiative} · HP ${e.hp}/${e.maxHp}</span>${i===r.combat.turnIndex?"<span>▶ 目前回合</span>":""}</div>`}).join("")
     :'<span class="muted">尚未開始戰鬥。</span>';
   if(state.lastCombatActive!==r.combat.active){state.lastCombatActive=r.combat.active;const d=$("combatSetupDrawer");if(d)d.open=!r.combat.active&&r.isHost;}
   // 側欄隊伍狀態
-  $("sideParty").innerHTML=(r.characters.length?r.characters.map(c=>
-    `<div class="side-party-row">${portraitHTML(c.portraitId,c.portraitUrl,"sm")}<b>${esc(c.name)}</b><span class="muted">${esc(c.className)} ${c.level} 級 · HP ${c.hp}/${c.maxHp} · AC ${c.ac}</span></div>`).join("")
+  $("sideParty").innerHTML=(r.characters.length?r.characters.map(c=>{
+    const pk="p:"+c.id,ph=state.prevHp[pk],pl=state.prevLevel[c.id];
+    const fx=(ph!==undefined&&c.hp<ph?" hp-dmg":ph!==undefined&&c.hp>ph?" hp-heal":"")+(pl!==undefined&&c.level>pl?" level-up":"");
+    if(pl!==undefined&&c.level>pl&&c.ownerId===state.playerId)setTimeout(()=>showToast("✦ 升級！"+c.name+" 達到 "+c.level+" 級","新的力量在血脈中甦醒",{ach:true,icon:"▲"}),60);
+    return `<div class="side-party-row${fx}">${portraitHTML(c.portraitId,c.portraitUrl,"sm")}<b>${esc(c.name)}</b><span class="muted">${esc(c.className)} ${c.level} 級 · HP ${c.hp}/${c.maxHp} · AC ${c.ac}</span></div>`}).join("")
     :'<p class="muted">尚無角色，先到「角色」分頁一鍵建角。</p>')
     +(r.aiCompanion?`<div class="side-party-row">${portraitHTML(r.aiCompanion.portraitId||"ai-companion",r.aiCompanion.portraitUrl,"sm")}<b>☾ ${esc(r.aiCompanion.name)}</b><span class="muted">AI 隊友 · ${esc(r.aiCompanion.className)}</span></div>`:"");
+  r.characters.forEach(c=>{state.prevHp["p:"+c.id]=c.hp;state.prevLevel[c.id]=c.level});
+  (r.combat.entries||[]).forEach(e=>{state.prevHp["c:"+e.id]=e.hp});
+  // 回合切換橫幅（只在回合/目前先攻真的改變時）
+  const turnKey=tf.combatActive?("c"+tf.round+":"+(tf.currentEntryId||"")):("r"+tf.round);
+  if(state.prevTurnKey!==null&&turnKey!==state.prevTurnKey&&(state.currentTab==="table"||state.currentTab==="combat"))
+    showTurnBanner(tf.combatActive?`⚔ 第 ${tf.round} 輪 · 輪到 ${tf.currentTurnName||"—"}`:`✦ 第 ${tf.round} 回合`);
+  state.prevTurnKey=turnKey;
   // 手動 AI 備援只在有 AI 時出現
   $("aiManual").classList.toggle("hidden",!(r.aiDm||r.aiCompanion));
   $("aiDmBtn").classList.toggle("hidden",!r.aiDm);
   $("aiCompanionBtn").classList.toggle("hidden",!r.aiCompanion);
   // 輸入區狀態
-  $("sendBtn").disabled=closed||state.turnBusy;
+  $("sendBtn").disabled=closed||state.turnBusy||state.aiThinking||state.busy.send;
   $("msgText").disabled=closed;
   $("oocToggle").disabled=closed;
   $("sendBtn").textContent=state.ooc?"場外送出":(iActed&&!tf.combatActive?"再送出行動":"行動送出");
@@ -2470,7 +2591,7 @@ function renderSettings(r,closed,link){
     · ${r.hasPassword?"已設房間密碼":"未設房間密碼"} · ${r.aiDm?"AI DM":"真人 DM"}${closed?' · <span class="badge closed">⚿ 已關閉</span>':""}
     <div class="muted">團名與密碼在開團時設定，目前不提供事後修改；要換密碼請開新團。</div>`;
   $("inviteLink").value=link;
-  $("copyLink").onclick=()=>navigator.clipboard?.writeText(link).then(()=>err("邀請連結已複製，貼給朋友即可。"));
+  $("copyLink").onclick=()=>navigator.clipboard?.writeText(link).then(()=>err("邀請連結已複製，貼給朋友即可。",true));
   $("menuGuide").onclick=()=>switchTab("guide");
   const discordVal=state.discordDraft!==null?state.discordDraft:(r.discordUrl||"");
   $("discordArea").innerHTML=`
@@ -2541,7 +2662,9 @@ function render(){
   const prevLastMsgId=state.lastLogMsgId;
   const newLastMsgId=r.messages.length?r.messages[r.messages.length-1].id:null;
   const hasNewMessages=!!(prevLastMsgId&&newLastMsgId&&newLastMsgId!==prevLastMsgId);
-  logEl.innerHTML=r.messages.map(m=>`<div class="msg ${esc(m.kind)} ${state.speakingId===m.id?"speaking":""}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span>${(m.kind==="ai"||m.kind==="npc")?`<button type="button" class="small ghost speak-btn" data-speak="${esc(m.id)}" aria-label="朗讀這則訊息">${state.speakingId===m.id?"■ 停止":"♪ 朗讀"}</button>`:""} ${mdBold(m.text)}${m.imageUrl?`<br><img class="scene-img" src="${esc(imgSrc(m.imageUrl))}" alt="場景圖" loading="lazy" referrerpolicy="no-referrer">`:""}</div></div>`).join("");
+  const prevMsgIdx=prevLastMsgId?r.messages.findIndex(m=>m.id===prevLastMsgId):-1;
+  const natClass=m=>{if(m.kind!=="roll")return"";const mm=/d20(?:（(優勢|劣勢)）)? 擲出 \[([0-9, ]+)\]/.exec(m.text||"");if(!mm)return"";const dice=mm[2].split(",").map(x=>+x.trim());const kept=mm[1]==="優勢"?Math.max(...dice):mm[1]==="劣勢"?Math.min(...dice):dice[0];return kept===20?" nat20":kept===1?" nat1":""};
+  logEl.innerHTML=(r.messages.length?r.messages:[{id:"__empty",kind:"system",author:"系統",text:"冒險尚未開始。建好角色後，在下方 dock 宣告你的第一個行動，AI DM／DM 會接著推進。"}]).map((m,mi)=>`<div class="msg ${esc(m.kind)}${natClass(m)} ${state.logRenderedOnce&&prevMsgIdx>=0&&mi>prevMsgIdx?"msg-new":""} ${state.speakingId===m.id?"speaking":""}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span>${(m.kind==="ai"||m.kind==="npc")?`<button type="button" class="small ghost speak-btn" data-speak="${esc(m.id)}" aria-label="朗讀這則訊息">${state.speakingId===m.id?"■ 停止":"♪ 朗讀"}</button>`:""} ${mdBold(m.text)}${m.imageUrl?`<br><img class="scene-img" src="${esc(imgSrc(m.imageUrl))}" alt="場景圖" loading="lazy" referrerpolicy="no-referrer">`:""}</div></div>`).join("");
   logEl.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>{
     const m=r.messages.find(x=>x.id===b.dataset.speak);
     if(m)speakMessage(m);
@@ -2620,17 +2743,18 @@ function render(){
   for(let y=0;y<map.rows;y++)for(let x=0;x<map.cols;x++){
     const fogged=map.fogEnabled&&!revealed.has(x+","+y);
     const toks=r.tokens.filter(t=>t.x===x&&t.y===y);
-    cells+=`<div class="cell ${fogged?"fog":""} ${toks.some(t=>t.id===state.selectedToken)?"sel":""}" data-x="${x}" data-y="${y}" title="${fogged?"迷霧":""}">${fogged&&!r.isHost?"☁":toks.map(t=>`<span class="token-face" data-token="${t.id}">${t.portraitUrl?`<img src="${esc(t.portraitUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:portraitImg(t.portraitId||"human-fighter")}</span><span class="token-label" data-token="${t.id}" style="color:${esc(t.color)};font-weight:700">${esc(t.label)}</span>`).join(" ")}</div>`;
+    const fogNew=state.prevRevealed&&!fogged&&map.fogEnabled&&!state.prevRevealed.has(x+","+y);
+    cells+=`<div class="cell ${fogged?"fog":""} ${fogNew?"fog-new":""} ${toks.some(t=>t.id===state.selectedToken)?"sel":""}" data-x="${x}" data-y="${y}" tabindex="0" role="button" aria-label="地圖格 ${x+1},${y+1}${fogged?"（迷霧）":""}" title="${fogged?"迷霧":""}">${fogged&&!r.isHost?"☁":toks.map(t=>`<span class="token-face" data-token="${t.id}">${t.portraitUrl?`<img src="${esc(t.portraitUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:portraitImg(t.portraitId||"human-fighter")}</span><span class="token-label" data-token="${t.id}" style="color:${esc(t.color)};font-weight:700">${esc(t.label)}</span>`).join(" ")}</div>`;
   }
-  $("grid").innerHTML=cells;
-  $("grid").querySelectorAll(".cell").forEach(cell=>cell.onclick=()=>{
+  $("grid").innerHTML=cells;state.prevRevealed=new Set(revealed);
+  $("grid").querySelectorAll(".cell").forEach(cell=>{cell.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();cell.click()}};cell.onclick=()=>{
     if(closed){err("房間已關閉（唯讀封存），不能移動棋子。");return}
     const cx=+cell.dataset.x, cy=+cell.dataset.y;
     if(r.isHost&&state.fogBrush){const isRev=revealed.has(cx+","+cy);post("map",{action:isRev?"hide":"reveal",cells:[{x:cx,y:cy}]}).catch(()=>{});return}
     const tokEl=cell.querySelector("[data-token]");
     if(tokEl&&state.selectedToken!==tokEl.dataset.token){state.selectedToken=tokEl.dataset.token;render();return}
     if(state.selectedToken)post("tokens",{action:"move",tokenData:{id:state.selectedToken,x:cx,y:cy}}).catch(()=>{});
-  });
+  };});
   // 隊伍
   const mod=v=>{const m=Math.floor((v-10)/2);return (m>=0?"+":"")+m};
   $("party").innerHTML=r.characters.length?r.characters.map(c=>`<div class="statblock"><div class="sb-head">${portraitHTML(c.portraitId,c.portraitUrl,"md")}<div><div class="sb-name">${esc(c.name)}</div><div class="sb-sub">${esc(c.ancestry)} ${esc(c.className)}，${c.level} 級 · 玩家：${esc(c.ownerName)}</div></div></div><p class="sb-line"><b>護甲等級</b> ${c.ac}　<b>生命值</b> ${c.hp}／${c.maxHp}　<b>速度</b> ${c.speed} 呎</p><div class="abilities">${ABIL.map(([k,n])=>`<div><b>${n}</b><span>${c.abilities[k]}</span><i>(${mod(c.abilities[k])})</i></div>`).join("")}</div>${c.skills?`<p class="sb-line"><b>技能</b> ${esc(c.skills)}</p>`:""}${c.inventory?`<p class="sb-line"><b>裝備</b> ${esc(c.inventory)}</p>`:""}
