@@ -779,7 +779,7 @@ async function callImage(env, prompt, kind, room = null) {
   if (url && /^https:\/\//.test(url)) return mart ? downloadMartArtifact(env, url) : url;
   throw new Error("圖片 API 沒有回傳 url 或 b64_json");
 }
-async function generateScene(room, env, { kind = "scene", prompt = "", setMap = false } = {}) {
+async function generateScene(room, env, { kind = "scene", prompt = "", setMap = false, hooks = null } = {}) {
   ensureRoomShape(room);
   const hourAgo = Date.now() - 3600_000;
   room.imageCalls = room.imageCalls.filter((t) => t > hourAgo);
@@ -789,12 +789,17 @@ async function generateScene(room, env, { kind = "scene", prompt = "", setMap = 
     ? `Top-down tabletop RPG battle map, painterly fantasy rulebook style, no text, no labels, clear terrain and paths. Scenario: ${room.adventure.title}. Scene: ${scenePrompt}`
     : `Painterly fantasy RPG rulebook illustration, rich oil painting, no text, no watermark. Scenario: ${room.adventure.title}. Scene: ${scenePrompt}`;
   let imageUrl = null, source = "procedural", note = "圖片 API 未設定，使用程序生成圖（誠實標示，非 AI 生成）。";
+  // 並發：callImage await 前先計入 imageCalls 並落盤，回來後 adopt 最新房間再寫產出，
+  // 期間插入的玩家訊息不被舊快照覆寫；圖片失敗也保留已計入的 imageCalls。
+  room.imageCalls.push(Date.now());
   if (imageConfigured(env)) {
+    await persistRoom(room, hooks);
     try { imageUrl = await callImage(env, fullPrompt, kind, room); source = "ai"; note = String(env.IMAGE_MODEL || "").toLowerCase().includes("-edit") ? "AI 圖生圖生成" : "AI 生成圖"; }
     catch (e) { note = `圖片 API 失敗（${e.message}），已改用程序生成圖。`; }
+    await adoptLatestRoom(room, hooks);
+    ensureRoomShape(room);
   }
   if (!imageUrl) imageUrl = proceduralSceneSvg(room.adventure.id, kind, scenePrompt);
-  room.imageCalls.push(Date.now());
   const title = kind === "map" ? `戰棋地圖：${room.adventure.title}` : `場景：${room.adventure.title}`;
   const rec = { id: uid(), at: now(), kind, title, caption: `${note} ${clampStr(scenePrompt, 240)}`, imageUrl, source, prompt: clampStr(scenePrompt, 600) };
   room.sceneImages.push(rec);
@@ -802,6 +807,8 @@ async function generateScene(room, env, { kind = "scene", prompt = "", setMap = 
   room.handouts.push({ id: uid(), at: now(), title, caption: rec.caption, imageUrl, revealed: true, sceneImageId: rec.id });
   if (setMap || kind === "map") { room.map.imageUrl = imageUrl; room.map.builtin = room.map.builtin || "parchment-grid"; }
   room.messages.push({ id: uid(), at: now(), author: "系統", kind: "scene", text: `✦ ${title}（${source === "ai" ? "AI 生成" : "程序生成"}）`, imageUrl, sceneImageId: rec.id, portraitId: "ai-dm" });
+  // adopt 後寫入的產出立即落盤，同時進行的第二個 scene adopt 時看得到，不被其最終 put 蓋掉
+  if (imageConfigured(env)) await persistRoom(room, hooks);
   return { ok: true, scene: rec, source, imageConfigured: imageConfigured(env) };
 }
 function addItemToCharacter(ch, item) {
@@ -837,7 +844,8 @@ function takeSnapshot(room, label, auto = false) {
   if (!Array.isArray(room.snapshots)) room.snapshots = [];
   const copy = { ...room };
   delete copy.snapshots; // 避免遞迴膨脹
-  const snap = { id: uid(), at: now(), label: clampStr(label || "手動快照", 80), auto: !!auto, state: JSON.stringify(stripLargeData(copy)) };
+  delete copy.messages; // 訊息不進快照（房間大小）：只記 messageCount，rewind 時截目前訊息
+  const snap = { id: uid(), at: now(), label: clampStr(label || "手動快照", 80), auto: !!auto, messageCount: (room.messages || []).length, state: JSON.stringify(stripLargeData(copy)) };
   room.snapshots.push(snap);
   while (room.snapshots.length > 10) {
     const idx = room.snapshots.findIndex((x) => x.auto);
@@ -848,13 +856,66 @@ function takeSnapshot(room, label, auto = false) {
 function autoSnapshot(room, label) { return takeSnapshot(room, label, true); }
 function restoreSnapshot(room, snap) {
   const players = room.players, snapshots = room.snapshots, code = room.code, hostId = room.hostId, expiresAt = room.expiresAt;
+  const currentMessages = room.messages || [];
   const state = JSON.parse(snap.state);
   for (const k of Object.keys(room)) delete room[k];
   Object.assign(room, state);
+  // 新快照不存 messages：保留目前訊息截到快照時的長度；舊快照（無 messageCount）用快照裡的 messages
+  if (Number.isFinite(snap.messageCount)) room.messages = currentMessages.slice(0, snap.messageCount);
   room.code = code; room.hostId = hostId; room.expiresAt = expiresAt;
   room.players = players; // 不踢任何人：保留目前玩家名單（含 token）
   room.snapshots = snapshots;
   ensureRoomShape(room);
+}
+// 落盤保護：DO 單值上限約 2MB，房間 JSON 超過 1.6MB 時依序瘦身，避免 storage.put 直接丟錯。
+// 順序：丟最舊 auto 快照 → 最舊 data:image URI 換程序生成 SVG（同一張圖所有引用一起換）
+// → 丟最舊手動快照。仍超過回 false，呼叫端回 507。
+export const ROOM_STORAGE_MAX_BYTES = 1_600_000;
+export function roomJsonBytes(room) { return new TextEncoder().encode(JSON.stringify(room)).length; }
+function replaceDataUriEverywhere(room, uri, replacement) {
+  const walk = (v) => {
+    if (typeof v === "string") return v.includes(uri) ? v.split(uri).join(replacement) : v;
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === "object") { for (const k of Object.keys(v)) v[k] = walk(v[k]); return v; }
+    return v;
+  };
+  room.sceneImages = walk(room.sceneImages || []);
+  room.handouts = walk(room.handouts || []);
+  room.messages = walk(room.messages || []);
+  if (room.map?.imageUrl === uri) room.map.imageUrl = replacement;
+}
+function oldestDataImageUri(room) {
+  const re = /data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+/g;
+  let best = null;
+  const scan = (list) => {
+    for (const rec of list || []) {
+      const text = JSON.stringify(rec);
+      for (const m of text.matchAll(re)) {
+        const at = Date.parse(rec?.at || "") || 0;
+        if (!best || at < best.at) best = { uri: m[0], at, kind: rec?.kind === "map" ? "map" : "scene" };
+      }
+    }
+  };
+  scan(room.sceneImages); scan(room.handouts); scan(room.messages);
+  return best;
+}
+export function fitRoomForStorage(room) {
+  if (!room || typeof room !== "object") return true;
+  let guard = 0;
+  while (roomJsonBytes(room) > ROOM_STORAGE_MAX_BYTES && guard++ < 500) {
+    const snaps = Array.isArray(room.snapshots) ? room.snapshots : [];
+    const autoIdx = snaps.findIndex((x) => x.auto);
+    if (autoIdx >= 0) { snaps.splice(autoIdx, 1); continue; }
+    const oldest = oldestDataImageUri(room);
+    if (oldest) {
+      replaceDataUriEverywhere(room, oldest.uri,
+        proceduralSceneSvg(room.adventure?.id || "mistbell-harbor", oldest.kind, `fit-${oldest.uri.length}`));
+      continue;
+    }
+    if (snaps.length) { snaps.splice(0, 1); continue; }
+    return false;
+  }
+  return roomJsonBytes(room) <= ROOM_STORAGE_MAX_BYTES;
 }
 function economySignature(room) {
   return room.combat?.active ? `combat:${room.combat.round}:${room.combat.turnIndex}` : `round:${room.turnFlow?.round || 1}`;
@@ -1088,14 +1149,14 @@ function resolveOwner(room, spec) {
   if (loc) return { ownerType: "location", ownerId: loc.id, label: loc.name };
   return null;
 }
-export function worldStateContext(room) {
+export function worldStateContext(room, { forPlayers = false } = {}) {
   ensureRoomShape(room);
   const ws = room.worldState;
   const catalog = npcCatalog(room);
   const byId = new Map(catalog.map((n) => [n.id, n]));
   const current = ws.locations.find((l) => l.id === ws.currentLocationId) || null;
   const parts = [];
-  if (current) parts.push(`目前地點：${current.name}${current.notes ? `（${current.notes}）` : ""}`);
+  if (current) parts.push(`目前地點：${current.name}${!forPlayers && current.notes ? `（${current.notes}）` : ""}`);
   if (current) {
     const here = Object.entries(ws.npcs)
       .filter(([, v]) => v.location === current.name)
@@ -1215,12 +1276,7 @@ function applyWorldEdit(room, body) {
     }
   }
   takeSnapshot(room, "DM 編輯世界狀態", true);
-  const preState = stripLargeData(deepClone({
-    characters: room.characters, combat: room.combat, lootPool: room.lootPool,
-    quests: room.quests, pendingRolls: room.pendingRolls, rolls: room.rolls,
-    worldState: room.worldState, npcDispositions: npcDispositionsSnapshot(room),
-    lastEncounterMaxCr: room.lastEncounterMaxCr || 0,
-  }));
+  const preState = { worldState: deepClone(room.worldState) }; // DM 編輯只還原世界狀態，不打回 HP/戰鬥等之後的變更
   apply();
   normalizeWorldState(room);
   if (!Array.isArray(room.actionAudit)) room.actionAudit = [];
@@ -1234,8 +1290,9 @@ function applyWorldEdit(room, body) {
 function worldStateView(room, isHost) {
   const ws = room.worldState;
   if (isHost) return ws;
+  const discoveredNames = new Set(ws.locations.filter((l) => l.discovered).map((l) => l.name));
   return {
-    npcs: Object.fromEntries(Object.entries(ws.npcs).map(([id, v]) => [id, { alive: v.alive, location: v.location }])),
+    npcs: Object.fromEntries(Object.entries(ws.npcs).map(([id, v]) => [id, { alive: v.alive, location: discoveredNames.has(v.location) ? v.location : "" }])),
     locations: ws.locations.filter((l) => l.discovered).map((l) => ({ id: l.id, name: l.name, discovered: true })),
     currentLocationId: ws.currentLocationId,
     factions: ws.factions.map((f) => ({ id: f.id, name: f.name, reputation: f.reputation })),
@@ -2199,21 +2256,7 @@ async function aiTurnInner(room, env, mode, promptText, hooks, claimId = null) {
   if (mode === "dm" && room.featureSettings?.autoSceneImage) {
     // 場景圖 await 視窗同樣 reload-merge：先落盤（含 AI 訊息），回來後只把新場景產出 append 回最新房間
     await persistRefreshing();
-    const sceneIds = new Set(room.sceneImages.map((x) => x.id));
-    const handoutIds = new Set(room.handouts.map((x) => x.id));
-    const msgIds = new Set(room.messages.map((x) => x.id));
-    const imageCallsBefore = room.imageCalls.length;
-    try { await generateScene(room, env, { kind: "scene", prompt: text.slice(0, 500) }); } catch { /* 場景圖失敗不影響 AI 推進 */ }
-    const newScenes = room.sceneImages.filter((x) => !sceneIds.has(x.id));
-    const newHandouts = room.handouts.filter((x) => !handoutIds.has(x.id));
-    const newMsgs = room.messages.filter((x) => !msgIds.has(x.id));
-    const newImageCalls = room.imageCalls.slice(imageCallsBefore);
-    await adoptLatestRoom(room, hooks);
-    for (const x of newScenes) if (!room.sceneImages.some((y) => y.id === x.id)) room.sceneImages.push(x);
-    room.sceneImages = room.sceneImages.slice(-30);
-    for (const x of newHandouts) if (!room.handouts.some((y) => y.id === x.id)) room.handouts.push(x);
-    for (const x of newMsgs) if (!room.messages.some((y) => y.id === x.id)) room.messages.push(x);
-    room.imageCalls.push(...newImageCalls);
+    try { await generateScene(room, env, { kind: "scene", prompt: text.slice(0, 500), hooks }); } catch { /* 場景圖失敗不影響 AI 推進 */ }
   }
   return { ok: true, text };
 }
@@ -2566,7 +2609,7 @@ export async function generateIntro(room, env, { hooks = null, claimId = null, m
     return { ok: false, status, reason, error };
   };
   const lastRecap = room.recaps.at(-1);
-  const context = `你是桌上角色扮演的紀錄員，用繁體中文寫 session 開場提要，幫玩家回想上次進度。劇本《${room.adventure.title}》。只根據資料整理，不要編造未發生的事，不要替玩家決定行動。\n劇情記憶 summary：${room.storyMemory.summary || "（無）"}\n未解線索：${room.storyMemory.threads || "（無）"}\n最近一則提要：${lastRecap ? `《${lastRecap.title}》${lastRecap.text}` : "（無）"}\n${worldStateContext(room) || "世界狀態：（無）"}\n隊伍 HP：${partyHpText(room)}`;
+  const context = `你是桌上角色扮演的紀錄員，用繁體中文寫 session 開場提要，幫玩家回想上次進度。劇本《${room.adventure.title}》。只根據資料整理，不要編造未發生的事，不要替玩家決定行動。\n劇情記憶 summary：${room.storyMemory.summary || "（無）"}\n未解線索：${room.storyMemory.threads || "（無）"}\n最近一則提要：${lastRecap ? `《${lastRecap.title}》${lastRecap.text}` : "（無）"}\n${worldStateContext(room, { forPlayers: true }) || "世界狀態：（無）"}\n隊伍 HP：${partyHpText(room)}`;
   let raw;
   try {
     raw = await callAI(env, { mode: "recap", prompt: "請寫 150-300 字的開場提要：上次發生了什麼、目前局面與未解線索。結尾不要列地點/隊伍狀態/下一步，server 會固定補上。", context });
@@ -4440,7 +4483,7 @@ async function handleRoomOpInner(room, op, body, env, hooks) {
     case "scene": {
       if (!isHost) return { room, status: 403, data: { error: "只有 DM（房主）能生成場景／地圖" } };
       const kind = body.kind === "map" ? "map" : "scene";
-      const res = await generateScene(room, env, { kind, prompt: body.prompt || "", setMap: !!body.setMap });
+      const res = await generateScene(room, env, { kind, prompt: body.prompt || "", setMap: !!body.setMap, hooks });
       if (!res.ok) return { room, status: res.status, data: { error: res.error } };
       touch();
       return { room, status: 200, data: { scene: res.scene, source: res.source, imageConfigured: res.imageConfigured, room: publicView(room, player.id) } };
@@ -4752,18 +4795,17 @@ async function handleRoomOpInner(room, op, body, env, hooks) {
         const entry = [...room.actionAudit].reverse().find((x) => !x.undone && x.preState);
         if (!entry) return { room, status: 400, data: { error: "沒有可復原的 AI 結算" } };
         const pre = deepClone(entry.preState);
-        room.characters = pre.characters; room.combat = pre.combat; room.lootPool = pre.lootPool;
-        room.quests = pre.quests; room.pendingRolls = pre.pendingRolls;
-        if (Array.isArray(pre.rolls)) room.rolls = pre.rolls;
-        if (pre.lastEncounterMaxCr !== undefined) room.lastEncounterMaxCr = pre.lastEncounterMaxCr;
-        if (pre.worldState) room.worldState = pre.worldState;
+        // 只還原 preState 有的欄位（DM 編輯只有 worldState，不打回之後的 HP/戰鬥變更）
+        for (const field of ["characters", "combat", "lootPool", "quests", "pendingRolls", "rolls", "worldState", "lastEncounterMaxCr"]) {
+          if (field in pre) room[field] = pre[field];
+        }
         // 只還原好感度，不動 messages（之後新增的 NPC 對話保留）；舊 audit 的 npcDialogues 也只取 disposition
         if (pre.npcDispositions) restoreNpcDispositions(room, pre.npcDispositions);
         else if (pre.npcDialogues) restoreNpcDispositions(room, Object.fromEntries(
           Object.entries(pre.npcDialogues).map(([id, t]) => [id, t?.disposition])));
         entry.undone = true;
         ensureRoomShape(room);
-        systemMsg(room, `↩ 房主復原了上一次 AI 結算：${entry.summary}`);
+        systemMsg(room, entry.source === "dm" ? `↩ 房主復原了上一次世界狀態編輯：${entry.summary}` : `↩ 房主復原了上一次 AI 結算：${entry.summary}`);
       } else if (action === "worldEdit") {
         const res = applyWorldEdit(room, body);
         if (res.error) return { room, status: res.status || 400, data: { error: res.error } };
@@ -4930,12 +4972,18 @@ export class RoomDO {
     if (op === "create" && room) return json({ error: "代碼碰撞，請重試" }, 409);
     const background = [];
     const result = await handleRoomOp(room, op, body || {}, this.env, {
-      persist: async (r) => { await this.state.storage.put("room", r); },
+      persist: async (r) => {
+        if (!fitRoomForStorage(r)) throw new Error("房間資料過大，請刪除快照或舊場景圖");
+        await this.state.storage.put("room", r);
+      },
       load: async () => (await this.state.storage.get("room")) || null,
       background: (task) => background.push(task),
     });
     if (result.deleted) await this.state.storage.deleteAll();
-    else if (result.room && !result.noPersist) await this.state.storage.put("room", result.room);
+    else if (result.room && !result.noPersist) {
+      if (!fitRoomForStorage(result.room)) return json({ error: "房間資料過大，請刪除快照或舊場景圖" }, 507);
+      await this.state.storage.put("room", result.room);
+    }
     // 自動 recap 背景執行：先落盤（含 claim）再以 state.waitUntil 啟動，不擋玩家回應；
     // 任務內 reload 最新房間合併，之後的並發 op 不會被蓋掉。
     if (!result.deleted) for (const task of background) this.state.waitUntil(Promise.resolve().then(task).catch(() => {}));
@@ -4951,12 +4999,18 @@ async function memoryOp(code, op, body, env, ctx) {
   if (op === "create" && code && memoryRooms.has(code)) return json({ error: "代碼碰撞，請重試" }, 409);
   const background = [];
   const result = await handleRoomOp(room, op, body || {}, env, {
-    persist: async (r) => { if (r?.code) memoryRooms.set(r.code, r); },
+    persist: async (r) => {
+      if (!fitRoomForStorage(r)) throw new Error("房間資料過大，請刪除快照或舊場景圖");
+      if (r?.code) memoryRooms.set(r.code, r);
+    },
     load: async () => (code ? memoryRooms.get(code) || null : null),
     background: (task) => background.push(task),
   });
   if (result.deleted) memoryRooms.delete(code);
-  else if (result.room && !result.noPersist) memoryRooms.set(result.room.code, result.room);
+  else if (result.room && !result.noPersist) {
+    if (!fitRoomForStorage(result.room)) return json({ error: "房間資料過大，請刪除快照或舊場景圖" }, 507);
+    memoryRooms.set(result.room.code, result.room);
+  }
   // 有 ctx.waitUntil 就背景跑自動 recap；無 ctx（本地測試直呼）同步跑完，行為與舊版一致
   if (!result.deleted) {
     for (const task of background) {

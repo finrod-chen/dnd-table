@@ -2704,6 +2704,129 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
         check("worldStateContext 不受 view 過濾影響", ctx.includes("沉鐘塔") && ctx.includes("塔頂有鐘") && ctx.includes(npc.name));
       }
     }
+
+    // 19) 房間大小 / 落盤保護 / scene 並發 / DM audit preState / intro 與 view 防洩漏
+    {
+      const { fitRoomForStorage, roomJsonBytes, worldStateContext: wsCtx2 } = await import("../src/worker.js");
+      const { store, token } = await makeStore("房間大小房", true);
+      seedMessages(store, 399); // 開房 1 + 399 = 400 則
+      for (let i = 0; i < 10; i++) {
+        await runOp(store, "directorTools", { token, action: "worldEdit", kind: "location", op: "upsert", name: "大小地點", discovered: true, notes: `第 ${i} 次編輯` });
+      }
+      const sized = store.get();
+      check("400 則訊息 + 10 次 worldEdit 後 JSON < 1.6MB",
+        JSON.stringify(sized).length < 1_600_000 && roomJsonBytes(sized) < 1_600_000,
+        `len=${JSON.stringify(sized).length} bytes=${roomJsonBytes(sized)} snaps=${sized.snapshots.length}`);
+      const snap = sized.snapshots.at(-1);
+      check("快照不存 messages 陣列、只存 messageCount",
+        snap.messageCount === 400 && !("messages" in JSON.parse(snap.state)));
+      // rewind：訊息截到快照時長度（+1 為倒帶公告本身）
+      seedMessages(store, 5);
+      const rw = await runOp(store, "directorTools", { token, action: "rewind", snapshotId: snap.id });
+      check("rewind 後 messages 截到快照時長度",
+        rw.status === 200 && store.get().messages.length === snap.messageCount + 1
+        && store.get().messages.at(-1).text.includes("倒帶")
+        && !store.get().messages.some((m) => m.id.startsWith("seed-400")),
+        `len=${store.get().messages.length}`);
+      // 舊快照相容：無 messageCount、state 含 messages
+      const legacy = clone(store.get());
+      const legacyState = clone(legacy); delete legacyState.snapshots;
+      legacyState.messages = legacyState.messages.slice(0, 3);
+      legacy.snapshots.push({ id: "legacy-snap", at: new Date().toISOString(), label: "舊快照", auto: false, state: JSON.stringify(legacyState) });
+      store.set(legacy);
+      const rwLegacy = await runOp(store, "directorTools", { token, action: "rewind", snapshotId: "legacy-snap" });
+      check("舊快照 rewind 用快照裡的 messages", rwLegacy.status === 200 && store.get().messages.length === 4);
+      // 超大 data URI：fit 依序丟 auto 快照、換最舊圖（同圖一起換）、不丟錯
+      const huge = "data:image/png;base64," + "A".repeat(1_700_000);
+      const fitRoom = clone(store.get());
+      fitRoom.snapshots = [
+        { id: "auto-1", at: new Date().toISOString(), label: "auto", auto: true, messageCount: 0, state: "{}" },
+        { id: "manual-1", at: new Date().toISOString(), label: "manual", auto: false, messageCount: 0, state: "{}" },
+      ];
+      fitRoom.sceneImages = [{ id: "sc1", at: "2026-01-01T00:00:00.000Z", kind: "scene", title: "舊圖", imageUrl: huge }];
+      fitRoom.handouts = [{ id: "h1", at: "2026-01-01T00:00:00.000Z", title: "舊圖", imageUrl: huge, revealed: true }];
+      fitRoom.messages = [{ id: "m1", at: "2026-01-01T00:00:00.000Z", author: "系統", kind: "scene", text: "舊圖", imageUrl: huge }];
+      fitRoom.map = { ...fitRoom.map, imageUrl: huge };
+      let fitOk = false, fitThrew = false;
+      try { fitOk = fitRoomForStorage(fitRoom); } catch { fitThrew = true; }
+      check("超大 data URI 存檔前換程序 SVG 不丟錯",
+        fitOk && !fitThrew && roomJsonBytes(fitRoom) <= 1_600_000
+        && fitRoom.sceneImages[0].imageUrl.startsWith("data:image/svg+xml")
+        && fitRoom.handouts[0].imageUrl === fitRoom.sceneImages[0].imageUrl
+        && fitRoom.messages[0].imageUrl === fitRoom.sceneImages[0].imageUrl
+        && fitRoom.map.imageUrl === fitRoom.sceneImages[0].imageUrl
+        && !fitRoom.snapshots.some((x) => x.id === "auto-1")
+        && fitRoom.snapshots.some((x) => x.id === "manual-1"));
+      // 無法瘦身（超大純文字）回 false，呼叫端回 507 而非 put 丟錯
+      const stuck = clone(store.get());
+      stuck.snapshots = []; stuck.sceneImages = []; stuck.handouts = [];
+      stuck.messages = [{ id: "big", at: new Date().toISOString(), author: "DM", kind: "chat", text: "字".repeat(600_000) }];
+      check("無法瘦身時 fit 回 false（507 路徑）", fitRoomForStorage(stuck) === false);
+      // scene 並發：callImage await 期間插入的玩家訊息不遺失；同時兩個都計入 imageCalls
+      const envImg2 = { ...env, IMAGE_PROVIDER: "openai-compatible", IMAGE_BASE_URL: "https://img.example.invalid/v1", IMAGE_MODEL: "img-model", IMAGE_API_KEY: "k" };
+      const resolvers = [];
+      globalThis.fetch = () => new Promise((res) => resolvers.push(() =>
+        res(new Response(JSON.stringify({ data: [{ b64_json: "iVBORw0KGgo=" }] }), { headers: { "content-type": "application/json" } }))));
+      const scene1 = runOp(store, "scene", { token, kind: "scene", prompt: "第一張" }, envImg2);
+      for (let i = 0; i < 50 && resolvers.length < 1; i++) await new Promise((r) => setImmediate(r));
+      check("scene callImage 前 imageCalls 已落盤", store.get().imageCalls.length === 1, `calls=${store.get().imageCalls.length}`);
+      const concurrent = clone(store.get());
+      concurrent.messages.push({ id: "scene-conc", at: new Date().toISOString(), author: "阿友", kind: "chat", text: "生圖期間的玩家訊息" });
+      store.set(concurrent);
+      const scene2 = runOp(store, "scene", { token, kind: "scene", prompt: "第二張" }, envImg2);
+      for (let i = 0; i < 50 && resolvers.length < 2; i++) await new Promise((r) => setImmediate(r));
+      resolvers.forEach((fn) => fn());
+      const [sr1, sr2] = await Promise.all([scene1, scene2]);
+      check("scene 期間並發訊息不遺失", sr1.status === 200 && sr2.status === 200
+        && store.get().messages.some((m) => m.id === "scene-conc")
+        && store.get().sceneImages.length >= 1, `sr=${sr1.status}/${sr2.status} scenes=${store.get().sceneImages.length} conc=${store.get().messages.some((m) => m.id === "scene-conc")} msgs=${store.get().messages.length}`);
+      check("同時兩個 scene 都計入 imageCalls", store.get().imageCalls.length === 2, `calls=${store.get().imageCalls.length}`);
+      // 圖片失敗保留已計入的 imageCalls（改程序圖）
+      globalThis.fetch = async () => { throw new Error("圖片 API 掛了"); };
+      const failScene = await runOp(store, "scene", { token, kind: "scene", prompt: "失敗圖" }, envImg2);
+      check("圖片失敗保留 imageCalls 並改程序圖", failScene.status === 200
+        && store.get().imageCalls.length === 3 && failScene.data.source === "procedural");
+      // DM audit preState 只有 worldState；undo 不打回之後扣的 HP、還原 worldState、訊息文字正確
+      const roomHp = clone(store.get());
+      roomHp.characters = [{ id: "char-hp", name: "阿嵐", ownerId: roomHp.hostId, hp: 10, maxHp: 10, ac: 14, level: 1, xp: 0, equipmentItems: [], currency: { gp: 0 }, inventory: "" }];
+      store.set(roomHp);
+      await runOp(store, "directorTools", { token, action: "worldEdit", kind: "faction", op: "upsert", name: "undo 陣營", reputation: 1 });
+      const dmAudit = store.get().actionAudit.at(-1);
+      check("worldEdit preState 只存 worldState",
+        dmAudit.source === "dm" && Object.keys(dmAudit.preState).join(",") === "worldState");
+      const hurt = clone(store.get());
+      hurt.characters[0].hp = 3;
+      store.set(hurt);
+      const undoDm = await runOp(store, "directorTools", { token, action: "undoAction" });
+      check("undo DM 編輯不打回 HP、還原 worldState",
+        undoDm.status === 200 && store.get().characters[0].hp === 3
+        && !store.get().worldState.factions.some((f) => f.name === "undo 陣營")
+        && store.get().messages.at(-1).text.startsWith("↩ 房主復原了上一次世界狀態編輯："));
+      // intro context 不含目前地點 notes（forPlayers）；AI context 仍含
+      await runOp(store, "directorTools", { token, action: "worldEdit", kind: "location", op: "upsert", name: "提要地點", discovered: true, notes: "DM-only-提要秘密" });
+      const introLoc = store.get().worldState.locations.find((l) => l.name === "提要地點");
+      await runOp(store, "directorTools", { token, action: "worldEdit", kind: "currentLocation", op: "upsert", currentLocationId: introLoc.id });
+      check("worldStateContext forPlayers 不輸出 notes",
+        !wsCtx2(store.get(), { forPlayers: true }).includes("DM-only-提要秘密")
+        && wsCtx2(store.get()).includes("DM-only-提要秘密"));
+      let introCtx = "";
+      globalThis.fetch = async (url, opts) => { introCtx = JSON.parse(opts.body).context; return jsonRes("開場提要內容。"); };
+      const manualIntro = await runOp(store, "recap", { token, action: "intro" });
+      check("intro context 不含目前地點 notes", manualIntro.status === 200 && !introCtx.includes("DM-only-提要秘密"));
+      // 非房主 view：NPC location 指向未發現地點 -> 空字串；已發現保留
+      const view0 = await runOp(store, "view", { token });
+      const npc0 = view0.data.room.npcs[0];
+      await runOp(store, "directorTools", { token, action: "worldEdit", kind: "location", op: "upsert", name: "未發現巢穴", discovered: false });
+      await runOp(store, "directorTools", { token, action: "worldEdit", kind: "npc", op: "upsert", npcId: npc0.id, alive: true, location: "未發現巢穴" });
+      const joined2 = await runOp(store, "join", { displayName: "防洩漏朋友" });
+      const friendView2 = await runOp(store, "view", { token: joined2.data.token });
+      check("非房主 view 未發現地點的 NPC location 為空字串",
+        friendView2.data.room.worldState.npcs[npc0.id].location === "");
+      await runOp(store, "directorTools", { token, action: "worldEdit", kind: "npc", op: "upsert", npcId: npc0.id, alive: true, location: "提要地點" });
+      const friendView3 = await runOp(store, "view", { token: joined2.data.token });
+      check("非房主 view 已發現地點的 NPC location 保留",
+        friendView3.data.room.worldState.npcs[npc0.id].location === "提要地點");
+    }
     globalThis.fetch = realFetch;
   }
 
