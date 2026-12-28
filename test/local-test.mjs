@@ -1,5 +1,5 @@
 // 本地雙人模擬測試：直接呼叫 Worker fetch（in-memory fallback，不需 wrangler）
-import worker, { handleRoomOp, edgeSecMsGec, buildEdgeSsml, edgeVoice, EDGE_TTS_VOICES, proceduralSceneSvg, rollLootItems, imageConfigured, imageApiKey, isMartImageBase, sanitizeMp3Stream } from "../src/worker.js";
+import worker, { handleRoomOp, generateRecap, maybeAutoRecap, edgeSecMsGec, buildEdgeSsml, edgeVoice, EDGE_TTS_VOICES, proceduralSceneSvg, rollLootItems, imageConfigured, imageApiKey, isMartImageBase, sanitizeMp3Stream } from "../src/worker.js";
 
 let pass = 0, fail = 0;
 function check(name, cond, extra = "") {
@@ -1852,6 +1852,277 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
     recapQueue.push(JSON.stringify({ recap: "結團提要。", summary: "自動提要 summary；哥布林被擊敗；冒險封存。", threads: [], npcNotes: [] }));
     rr = await call(envRecap, "POST", `/api/rooms/${acode2}/lifecycle`, { token: ahost2, action: "close" });
     check("session 結束自動 recap", rr.data.room.recaps.at(-1)?.trigger === "session-end");
+    globalThis.fetch = realFetch;
+  }
+
+  // ---- Recap 並發 / 退避 / quota 保留 / 分段 / 截斷 / 背景執行 ----
+  {
+    const clone = (v) => JSON.parse(JSON.stringify(v));
+    const envBg = { ...env, AI_PROVIDER: "n8n-webhook", N8N_AI_WEBHOOK_URL: "https://example.invalid/webhook" };
+    const recapJson = (summary, extra = {}) => JSON.stringify({ recap: "本段提要。", summary, threads: [], npcNotes: [], ...extra });
+    const jsonRes = (text) => new Response(JSON.stringify({ text }), { headers: { "content-type": "application/json" } });
+    let handlers = [];
+    const bgCaptured = [];
+    globalThis.fetch = async (url, opts) => {
+      const body = JSON.parse(opts.body);
+      bgCaptured.push(body);
+      const h = handlers.shift();
+      if (h) return h(body);
+      return jsonRes(recapJson("預設 summary。"));
+    };
+    // 模擬 DO storage：persist/load 都 clone，background 收集後手動 flush（落盤後才執行）
+    function storageStore(initial) {
+      let stored = clone(initial);
+      const bg = [];
+      return {
+        hooks: {
+          persist: async (r) => { stored = clone(r); },
+          load: async () => clone(stored),
+          background: (t) => bg.push(t),
+        },
+        get: () => stored,
+        set: (v) => { stored = clone(v); },
+        bg,
+        startBg: () => Promise.all(bg.splice(0).map((t) => t())),
+        flush: async () => { for (const t of bg.splice(0)) await t(); },
+      };
+    }
+    async function runOp(store, op, body, e = envBg) {
+      const result = await handleRoomOp(clone(store.get()), op, body, e, store.hooks);
+      if (result.room && !result.noPersist) store.set(result.room); // 模擬 DO 最終 put
+      return result;
+    }
+    async function makeStore(name, aiDm = false) {
+      const created = await handleRoomOp(null, "create", { name, hostName: "DM", aiDm }, env);
+      return { store: storageStore(created.room), token: created.data.token };
+    }
+    const seedMessages = (store, n, textFn = (i) => `種子訊息 ${i}`) => {
+      const room = clone(store.get());
+      for (let i = 0; i < n; i++) room.messages.push({ id: `seed-${room.messages.length}-${i}`, at: new Date().toISOString(), author: "DM", kind: "chat", text: textFn(i) });
+      store.set(room);
+    };
+
+    // 1) 背景自動 recap 不擋玩家回應 + 期間插入的訊息/擲骰不遺失（reload-merge）
+    {
+      const { store, token } = await makeStore("並發Recap房");
+      seedMessages(store, 38); // 開房 1 + 38 = 39，再一則觸發 40
+      let resolveAi;
+      handlers = [() => new Promise((res) => { resolveAi = () => res(jsonRes(recapJson("並發 summary。", { npcNotes: [{ name: "新NPC", note: "登場" }] }))); })];
+      const callsBefore = bgCaptured.length;
+      const res = await runOp(store, "message", { token, kind: "chat", text: "觸發自動提要" });
+      check("自動 recap 背景執行不擋訊息回應", res.status === 200 && res.data.room.recaps.length === 0 && store.bg.length === 1);
+      check("背景 recap 已 claim 落盤", store.get()._recapInFlight === true && !!store.get()._recapClaimId);
+      const bgPromise = store.startBg(); // 模擬 DO 落盤後 state.waitUntil 立即啟動
+      for (let i = 0; i < 50 && !resolveAi; i++) await new Promise((r) => setImmediate(r));
+      // AI 回來前並發插入訊息與擲骰（另一 op 已落盤）
+      const concurrent = clone(store.get());
+      concurrent.messages.push({ id: "conc-msg", at: new Date().toISOString(), author: "阿友", kind: "chat", text: "並發訊息不可遺失" });
+      concurrent.rolls.push({ id: "conc-roll", at: new Date().toISOString(), author: "阿友", label: "並發檢定", sides: 20, dice: [17], kept: [17], total: 17 });
+      concurrent.messages.push({ id: "conc-roll-msg", at: new Date().toISOString(), author: "阿友", kind: "roll", text: "✦ 並發檢定：d20 擲出 [17] = 17" });
+      store.set(concurrent);
+      resolveAi();
+      await bgPromise;
+      const after = store.get();
+      check("recap 期間並發訊息/擲骰不遺失", after.messages.some((m) => m.text.includes("並發訊息不可遺失"))
+        && after.rolls.some((x) => x.id === "conc-roll") && after.messages.some((m) => m.id === "conc-roll-msg"));
+      check("背景 recap 合併進最新房間", after.recaps.length === 1 && after.recaps[0].trigger === "messages"
+        && after.storyMemory.summary.includes("並發 summary") && after._recapInFlight === false
+        && bgCaptured.length === callsBefore + 1);
+      check("並發訊息不被序號跳過", after.lastRecapMsgSeq === 40 && after.messages.length === 43, `seq=${after.lastRecapMsgSeq} len=${after.messages.length}`);
+    }
+
+    // 2) aiTurn 並發：AI 期間插入的訊息/擲骰不遺失，actions 套在最新狀態
+    {
+      const { store, token } = await makeStore("並發AiTurn房", true);
+      handlers = [() => {
+        const concurrent = clone(store.get());
+        concurrent.messages.push({ id: "ai-conc-msg", at: new Date().toISOString(), author: "阿友", kind: "chat", text: "AI 期間的並發訊息" });
+        concurrent.rolls.push({ id: "ai-conc-roll", at: new Date().toISOString(), author: "阿友", label: "並發擲骰", sides: 20, dice: [3], kept: [3], total: 3 });
+        store.set(concurrent);
+        return jsonRes("霧裡傳來鐘聲。\n```actions\n" + JSON.stringify([{ type: "quest", title: "並發任務", detail: "查鐘聲", status: "active" }]) + "\n```");
+      }];
+      const res = await runOp(store, "ai", { token, mode: "dm", prompt: "推進劇情" });
+      const after = store.get();
+      check("aiTurn 期間並發訊息/擲骰不遺失", res.status === 200
+        && after.messages.some((m) => m.text.includes("AI 期間的並發訊息"))
+        && after.rolls.some((x) => x.id === "ai-conc-roll"));
+      check("aiTurn 產出合併進最新房間", after.messages.some((m) => m.kind === "ai" && m.text.includes("鐘聲"))
+        && after.quests.some((q) => q.title === "並發任務") && after.aiCalls.length === 1);
+    }
+
+    // 3) 失敗退避：callAI 例外算失敗，之後不每則訊息重試；手動不受退避影響
+    {
+      const { store, token } = await makeStore("退避房");
+      seedMessages(store, 38);
+      handlers = [() => { throw new Error("AI 掛了"); }];
+      await runOp(store, "message", { token, kind: "chat", text: "觸發失敗 recap" });
+      await store.flush();
+      let after = store.get();
+      check("recap 失敗記錄退避狀態", after.recaps.length === 0 && after.recapFailures === 1
+        && !!after.lastRecapAttemptAt && !!after.lastRecapFailureAt && after._recapInFlight === false);
+      const callsAfterFail = bgCaptured.length;
+      await runOp(store, "message", { token, kind: "chat", text: "失敗後下一則" });
+      await store.flush();
+      check("失敗後不每則訊息重試 recap", bgCaptured.length === callsAfterFail && store.bg.length === 0);
+      handlers = [() => jsonRes(recapJson("手動重試 summary。"))];
+      const manual = await runOp(store, "recap", { token, action: "generate" });
+      after = store.get();
+      check("手動 recap 不受退避影響且成功清退避", manual.status === 200 && after.recapFailures === 0
+        && after.storyMemory.summary.includes("手動重試"));
+      // 連續失敗等待倍增：failures=2 需等 20 分鐘，15 分鐘仍退避、21 分鐘可重試
+      const room2 = clone(store.get());
+      room2.messages.push({ id: "backoff-fresh", at: new Date().toISOString(), author: "DM", kind: "chat", text: "退避測試新訊息" });
+      room2.recapFailures = 2;
+      room2.lastRecapFailureAt = Date.now() - 15 * 60_000;
+      room2.lastRecapFailureMsgSeq = room2.messages.length;
+      const callsBeforeBackoff = bgCaptured.length;
+      let attempt = await maybeAutoRecap(clone(room2), envBg, "combat-end", store.hooks);
+      check("連續失敗等待倍增（2 次失敗 15 分鐘仍退避）", attempt.skipped && attempt.reason === "backoff" && bgCaptured.length === callsBeforeBackoff);
+      room2.lastRecapFailureAt = Date.now() - 21 * 60_000;
+      handlers = [() => jsonRes(recapJson("退避結束 summary。"))];
+      attempt = await maybeAutoRecap(clone(room2), envBg, "combat-end", store.hooks);
+      check("退避時間到可重試自動 recap", attempt.ok === true && bgCaptured.length === callsBeforeBackoff + 1);
+      // +20 則新訊息提前重試
+      const room3 = clone(store.get());
+      room3.recapFailures = 1;
+      room3.lastRecapFailureAt = Date.now();
+      room3.lastRecapFailureMsgSeq = room3.messages.length;
+      for (let i = 0; i < 20; i++) room3.messages.push({ id: `escape-${i}`, at: new Date().toISOString(), author: "DM", kind: "chat", text: `逃逸訊息 ${i}` });
+      handlers = [() => jsonRes(recapJson("+20 則重試 summary。"))];
+      attempt = await maybeAutoRecap(clone(room3), envBg, "combat-end", store.hooks);
+      check("失敗後 +20 則新訊息可提前重試", attempt.ok === true);
+    }
+
+    // 4) quota 保留：剩 <=5 跳過自動 recap，手動不受影響
+    {
+      const { store, token } = await makeStore("Quota房");
+      seedMessages(store, 5);
+      const roomQ = clone(store.get());
+      roomQ.aiCalls = Array.from({ length: 25 }, () => Date.now()); // 上限 30，剩 5
+      store.set(roomQ);
+      const callsBeforeQuota = bgCaptured.length;
+      let attempt = await maybeAutoRecap(clone(store.get()), envBg, "combat-end", store.hooks);
+      check("AI 額度剩 5 跳過自動 recap（保留給 DM）", attempt.skipped && attempt.reason === "quota-reserve" && bgCaptured.length === callsBeforeQuota);
+      handlers = [() => jsonRes(recapJson("手動 quota summary。"))];
+      const manual = await runOp(store, "recap", { token, action: "generate" });
+      check("手動 recap 不受 quota 保留影響", manual.status === 200 && store.get().storyMemory.summary.includes("手動 quota"));
+      const roomQ2 = clone(store.get());
+      roomQ2.messages.push({ id: "quota-fresh", at: new Date().toISOString(), author: "DM", kind: "chat", text: "quota 測試新訊息" });
+      roomQ2.aiCalls = Array.from({ length: 24 }, () => Date.now()); // 剩 6
+      store.set(roomQ2);
+      handlers = [() => jsonRes(recapJson("額度足夠 summary。"))];
+      attempt = await maybeAutoRecap(clone(store.get()), envBg, "combat-end", store.hooks);
+      check("AI 額度剩 6 自動 recap 照常", attempt.ok === true);
+    }
+
+    // 5) 舊房間長歷史分段：>12,000 字不跳段，序號只推進到實際餵入處
+    {
+      const { store } = await makeStore("舊房間長歷史房");
+      const roomOld = clone(store.get());
+      roomOld.messages = Array.from({ length: 100 }, (_, i) => ({
+        id: `old-${i}`, at: new Date().toISOString(), author: "DM", kind: "chat",
+        text: `SEG${String(i).padStart(3, "0")} ` + "劇".repeat(390),
+      }));
+      roomOld.lastRecapMsgSeq = 0;
+      store.set(roomOld);
+      const prompts = [];
+      handlers = Array.from({ length: 10 }, () => (body) => { prompts.push(body.prompt); return jsonRes(recapJson("分段累積 summary。")); });
+      let room = clone(store.get());
+      let res = await generateRecap(room, envBg, { trigger: "manual", hooks: store.hooks });
+      check("舊房間第一次 recap 只餵前段", res.ok && prompts[0].includes("SEG000") && !prompts[0].includes("SEG099")
+        && prompts[0].length < 13000, `promptLen=${prompts[0].length}`);
+      check("分段序號只推進到實際餵入處", store.get().lastRecapMsgSeq > 0 && store.get().lastRecapMsgSeq < 100,
+        `seq=${store.get().lastRecapMsgSeq}`);
+      let guard = 0;
+      while (store.get().lastRecapMsgSeq < 100 && guard++ < 10) {
+        room = clone(store.get());
+        res = await generateRecap(room, envBg, { trigger: "manual", hooks: store.hooks });
+        if (!res.ok) break;
+      }
+      const allPrompts = prompts.join("\n");
+      const missing = Array.from({ length: 100 }, (_, i) => `SEG${String(i).padStart(3, "0")}`).filter((m) => !allPrompts.includes(m));
+      check("長歷史分段 recap 無跳段", missing.length === 0 && store.get().lastRecapMsgSeq >= 100, `missing=${missing.slice(0, 5)}`);
+    }
+
+    // 6) npcNotes 截斷保留最近更新 + 新 NPC 不被截掉
+    {
+      const { store } = await makeStore("Npc截斷房");
+      const roomNpc = clone(store.get());
+      roomNpc.storyMemory.npcNotes = Array.from({ length: 40 }, (_, i) => `舊NPC${i}：${"筆".repeat(60)}`).join("\n");
+      roomNpc.messages.push({ id: "npc-fresh", at: new Date().toISOString(), author: "DM", kind: "chat", text: "新NPC 登場" });
+      store.set(roomNpc);
+      handlers = [() => jsonRes(recapJson("NPC summary。", { npcNotes: [{ name: "新NPC", note: "剛登場的關鍵人物" }, { name: "舊NPC1", note: "剛更新的筆記" }] }))];
+      const res = await generateRecap(clone(store.get()), envBg, { trigger: "manual", hooks: store.hooks });
+      const notes = store.get().storyMemory.npcNotes;
+      check("npcNotes 超長保留新 NPC 與最近更新", res.ok && notes.includes("新NPC：剛登場的關鍵人物")
+        && notes.includes("舊NPC1：剛更新的筆記") && notes.includes("舊NPC39") && notes.length <= 2000,
+        `len=${notes.length}`);
+      check("npcNotes 超長丟最舊", !notes.includes("舊NPC0："));
+    }
+
+    // 7) summary >1,500 字再壓縮一次；再壓縮失敗截句界
+    {
+      const { store } = await makeStore("Summary壓縮房");
+      seedMessages(store, 1);
+      const longSummary = ("甲".repeat(100) + "。").repeat(20); // 2,020 字
+      handlers = [
+        () => jsonRes(recapJson(longSummary)),
+        () => jsonRes("壓縮後 summary。"),
+      ];
+      const callsBeforeCompress = bgCaptured.length;
+      let res = await generateRecap(clone(store.get()), envBg, { trigger: "manual", hooks: store.hooks });
+      check("summary 超長請模型再壓縮一次", res.ok && bgCaptured.length === callsBeforeCompress + 2
+        && store.get().storyMemory.summary === "壓縮後 summary。");
+      seedMessages(store, 1);
+      handlers = [
+        () => jsonRes(recapJson(longSummary)),
+        () => { throw new Error("壓縮失敗"); },
+      ];
+      res = await generateRecap(clone(store.get()), envBg, { trigger: "manual", hooks: store.hooks });
+      const summary = store.get().storyMemory.summary;
+      check("再壓縮失敗截在句界", res.ok && summary.length <= 1500 && summary.endsWith("。"), `len=${summary.length}`);
+    }
+
+    // 8) 戰鬥結束 / 關房自動 recap 背景排程（回應先回、flush 後才有提要）
+    {
+      const { store, token } = await makeStore("背景觸發房");
+      seedMessages(store, 3);
+      const roomCombat = clone(store.get());
+      roomCombat.combat = { active: true, round: 1, turnIndex: 0, entries: [{ id: "e1", name: "哥布林", hp: 0, maxHp: 7, ac: 15, isNpc: true, cr: 0.25, monsterId: "goblin" }] };
+      store.set(roomCombat);
+      handlers = [() => jsonRes(recapJson("戰鬥背景 summary。"))];
+      let res = await runOp(store, "combat", { token, action: "end" });
+      check("戰鬥結束 recap 背景排程不擋回應", res.status === 200 && res.data.room.recaps.length === 0 && store.bg.length === 1);
+      await store.flush();
+      check("戰鬥結束背景 recap 完成", store.get().recaps.at(-1)?.trigger === "combat-end");
+      handlers = [() => jsonRes(recapJson("結團背景 summary。"))];
+      res = await runOp(store, "lifecycle", { token, action: "close" });
+      check("關房 recap 背景排程不擋回應", res.status === 200 && store.bg.length === 1);
+      await store.flush();
+      check("關房背景 recap 完成", store.get().recaps.at(-1)?.trigger === "session-end" && store.get().status === "closed");
+    }
+
+    // 9) worker.fetch ctx.waitUntil 路徑（memory fallback）：回應先回，背景完成後提要出現
+    {
+      let rr = await call(env, "POST", "/api/rooms", { name: "Ctx背景房", hostName: "DM", aiDm: false });
+      const ctxCode = rr.data.code, ctxToken = rr.data.token;
+      for (let i = 0; i < 38; i++) rr = await call(env, "POST", `/api/rooms/${ctxCode}/messages`, { token: ctxToken, kind: "chat", text: `ctx 累積 ${i}` });
+      let resolveCtx;
+      handlers = [() => new Promise((res) => { resolveCtx = () => res(jsonRes(recapJson("ctx 背景 summary。"))); })];
+      const waitUntilTasks = [];
+      const ctxStub = { waitUntil: (p) => waitUntilTasks.push(p) };
+      const fetchRes = await worker.fetch(new Request(`http://localhost/api/rooms/${ctxCode}/messages`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token: ctxToken, kind: "chat", text: "ctx 觸發" }),
+      }), envBg, ctxStub);
+      const fetchData = await fetchRes.json();
+      check("ctx.waitUntil 背景 recap 不擋回應", fetchRes.status === 200 && fetchData.room.recaps.length === 0 && waitUntilTasks.length === 1);
+      for (let i = 0; i < 50 && !resolveCtx; i++) await new Promise((r) => setImmediate(r));
+      resolveCtx();
+      await Promise.all(waitUntilTasks);
+      rr = await call(env, "GET", `/api/rooms/${ctxCode}`, null, { "x-player-token": ctxToken });
+      check("ctx 背景 recap 完成後提要出現", rr.data.room.recaps.length === 1 && rr.data.room.storyMemory.summary.includes("ctx 背景"));
+    }
     globalThis.fetch = realFetch;
   }
 
