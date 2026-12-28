@@ -1339,7 +1339,12 @@ function ensureRoomShape(room) {
   if (!Number.isInteger(room.lastRecapMsgSeq) || room.lastRecapMsgSeq < 0) room.lastRecapMsgSeq = 0;
   if (room.lastRecapMsgSeq > (room.messages || []).length) room.lastRecapMsgSeq = (room.messages || []).length;
   // recap 進行中旗標逾 2 分鐘回收（Worker 中斷），避免永久擋住自動 recap
-  if (room._recapInFlight && room._recapStartedAt && Date.now() - room._recapStartedAt > 120_000) room._recapInFlight = false;
+  if (room._recapInFlight && room._recapStartedAt && Date.now() - room._recapStartedAt > 120_000) { room._recapInFlight = false; room._recapClaimId = null; }
+  // recap 失敗退避狀態（舊房間補預設）：連續失敗次數 / 上次嘗試與失敗時間 / 失敗時訊息數
+  if (!Number.isFinite(room.lastRecapAttemptAt)) room.lastRecapAttemptAt = null;
+  if (!Number.isFinite(room.lastRecapFailureAt)) room.lastRecapFailureAt = null;
+  room.recapFailures = clampInt(room.recapFailures, 0, 99, 0);
+  if (!Number.isInteger(room.lastRecapFailureMsgSeq) || room.lastRecapFailureMsgSeq < 0) room.lastRecapFailureMsgSeq = 0;
   if (!Array.isArray(room.customMonsters)) room.customMonsters = [];
   if (!Array.isArray(room.encounters)) room.encounters = [];
   if (room.discordUrl === undefined) room.discordUrl = null;
@@ -1608,8 +1613,26 @@ function aiCallsRemaining(room) {
   room.aiCalls = (room.aiCalls || []).filter((t) => t > hourAgo);
   return MAX_AI_PER_HOUR - room.aiCalls.length;
 }
+// ---- 並發 reload-merge（AI await 視窗）----
+// 每個 op 載入房間快照、結束整包 put；AI 呼叫 await 期間其他 op 可能已落盤新訊息/擲骰/狀態。
+// 策略：AI 呼叫前先 persist 目前狀態（含 claim/快照/呼叫端前置變更），回來後 load 最新房間
+// 原地 adopt（保持 room 物件參照，呼叫端後續變更與最終 put 都落在合併後狀態），
+// 再把 AI 產出套到最新狀態上，絕不用舊快照整包覆寫。persist/load 失敗時退回舊行為（不擋主流程）。
+async function persistRoom(room, hooks) { try { await hooks?.persist?.(room); } catch { /* 落盤失敗交給 op 結束的最終 put */ } }
+async function adoptLatestRoom(room, hooks) {
+  if (!hooks?.load) return room;
+  let latest = null;
+  try { latest = await hooks.load(); } catch { return room; }
+  if (!latest || latest === room || latest.code !== room.code) return room;
+  for (const k of Object.keys(room)) if (!(k in latest)) delete room[k];
+  Object.assign(room, latest);
+  ensureRoomShape(room);
+  return room;
+}
 // 成功才計入每小時上限並寫入紀錄；失敗回 {ok:false,status,error} 不寫訊息。
-async function aiTurn(room, env, mode, promptText) {
+// 並發：每次 callAI/generateScene 前 persist、回來後 adopt 最新房間再套用產出
+// （actions 結算、AI 訊息、aiCalls 都落在最新狀態上），期間插入的訊息/擲骰/狀態不被舊快照覆寫。
+async function aiTurn(room, env, mode, promptText, hooks) {
   ensureRoomShape(room);
   if (!aiConfigured(env)) {
     return { ok: false, status: 501, reason: "ai-not-configured", error: "AI 尚未設定：站長需在 Worker 設定 AI_PROVIDER 與 AI_API_KEY（或 N8N_AI_WEBHOOK_URL）後才能使用。", aiConfigured: false };
@@ -1621,34 +1644,43 @@ async function aiTurn(room, env, mode, promptText) {
   const turnStartMsg = room.messages.length; // 攻擊守衛只看本回合新結算的攻擊，不翻舊帳
   const recent = room.messages.filter((m) => m.kind !== "whisper").slice(-20).map((m) => `${m.author}：${m.text}`).join("\n");
   const prompt = `最近的冒險紀錄：\n${recent}\n\n玩家請求：${clampStr(promptText || "請推進劇情", 500)}`;
+  const context = buildAiContext(room, mode);
+  const directorAt = room.director.pending ? room.director.at : null; // 導演指示注入本次 context，成功後只消耗這一則
+  const companion = room.aiCompanion ? { name: room.aiCompanion.name, portraitId: room.aiCompanion.portraitId, portraitUrl: room.aiCompanion.portraitUrl } : null;
+  await persistRoom(room, hooks); // 快照與呼叫端前置變更先落盤，await 期間的並發 op 以此為底
   let rawText;
   try {
-    rawText = await callAI(env, { mode, prompt, context: buildAiContext(room, mode) });
+    rawText = await callAI(env, { mode, prompt, context });
   } catch (e) {
+    await adoptLatestRoom(room, hooks); // 失敗也 adopt，避免呼叫端最終 put 蓋掉並發變更
     return { ok: false, status: 502, reason: "ai-failed", error: `AI 呼叫失敗：${e.message}` };
   }
+  await adoptLatestRoom(room, hooks);
   if (!rawText) return { ok: false, status: 502, reason: "ai-failed", error: "AI 呼叫失敗：沒有回傳內容" };
   room.aiCalls.push(Date.now());
-  if (mode === "dm" && room.director.pending) room.director.pending = false; // 導演指示已注入本次 context，消耗掉
+  if (mode === "dm" && directorAt && room.director.pending && room.director.at === directorAt) room.director.pending = false;
   let text = rawText;
   if (mode === "dm") {
     const parsed = parseAiActions(rawText);
     text = parsed.text || rawText;
-    // 敘事延後：先套用 actions，敘事最後才寫進紀錄，避免敘事與結算結果矛盾。
+    // 敘事延後：先套用 actions（套在最新狀態上，數字由 server 依最新 HP 等結算），敘事最後才寫進紀錄。
     let result = (parsed.actions.length || parsed.rejected.length)
       ? applyAiActions(room, parsed.actions, { preRejected: parsed.rejected })
       : { applied: [], rejected: [], summaries: [] };
     // partial 只是 server 已用正確數值套用的修正，不值得多花一次模型呼叫重試；守衛仍會檢查敘事。
     if (result.rejected.some((r) => !r.partial) && aiCallsRemaining(room) > 0) {
       // 驗證失敗回饋：把 rejected 原因當 system 訊息丟回模型，最多重試一次。
+      const reasons = result.rejected.map((r) => `- ${JSON.stringify(r.action)}：${r.reason}${r.partial ? "（已用 server 數值套用，不要重送這個 action，只需視需要改寫敘事）" : ""}`).join("\n");
+      const appliedText = result.summaries.length ? result.summaries.join("；") : "（無）";
+      const retryContext = `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事。數字一律由 server 決定，你只表達意圖：攻擊用 attack{attacker,target,attackName}，庫內怪物只需名稱與數量，damage/heal 用 dice 字串。正確單位名稱（target/attacker 只能用這些）：${validUnitNames(room).join("、") || "（尚無單位）"}。\n【系統驗證失敗】以下 action 被 server 拒絕或修正，原因如下：\n${reasons}`;
+      await persistRoom(room, hooks); // 已結算 actions 先落盤，重試 await 期間的並發變更 adopt 後不遺失
       try {
-        const reasons = result.rejected.map((r) => `- ${JSON.stringify(r.action)}：${r.reason}${r.partial ? "（已用 server 數值套用，不要重送這個 action，只需視需要改寫敘事）" : ""}`).join("\n");
-        const appliedText = result.summaries.length ? result.summaries.join("；") : "（無）";
         const retried = await callAI(env, {
           mode,
           prompt: `你上一則回覆的敘事：\n${text}\n\n已成功結算（不要重複）：${appliedText}\n\n請輸出修正後的完整敘事；若有未套用的 action 需要修正，在文末附上只含修正後 action 的 actions 區塊。敘事必須與已結算結果一致，不要提及修正或系統訊息。`,
-          context: `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事。數字一律由 server 決定，你只表達意圖：攻擊用 attack{attacker,target,attackName}，庫內怪物只需名稱與數量，damage/heal 用 dice 字串。正確單位名稱（target/attacker 只能用這些）：${validUnitNames(room).join("、") || "（尚無單位）"}。\n【系統驗證失敗】以下 action 被 server 拒絕或修正，原因如下：\n${reasons}`,
+          context: retryContext,
         });
+        await adoptLatestRoom(room, hooks);
         if (retried) {
           room.aiCalls.push(Date.now());
           const reparsed = parseAiActions(retried);
@@ -1659,11 +1691,12 @@ async function aiTurn(room, env, mode, promptText) {
             result = { applied: [], rejected: [], summaries: [] };
           }
         }
-      } catch { /* 重試失敗保留原敘事，走下方守衛流程 */ }
+      } catch { await adoptLatestRoom(room, hooks); /* 重試失敗保留原敘事，走下方守衛流程 */ }
     }
     // 敘事守衛：與最近已結算檢定矛盾時，請 AI 改寫一次（計入 aiCalls；失敗保留原文）
     const contra = narrationContradiction(room, text, { sinceMsg: turnStartMsg });
     if (contra && aiCallsRemaining(room) > 0) {
+      await persistRoom(room, hooks);
       try {
         const rewritten = await callAI(env, {
           mode,
@@ -1672,17 +1705,34 @@ async function aiTurn(room, env, mode, promptText) {
             : `以下敘事與已結算的檢定結果矛盾：${contra.characterName}「${contra.label}」DC ${contra.dc}，結果 ${contra.result}，判定${contra.success ? "成功" : "失敗"}。請改寫敘事使其與判定一致，保留其他事實，不要附任何 actions 區塊，不要提及改寫。\n\n原文：\n${text}`,
           context: "你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事。只輸出改寫後的敘事。",
         });
+        await adoptLatestRoom(room, hooks);
         if (rewritten) {
           room.aiCalls.push(Date.now());
           text = parseAiActions(rewritten).text || text;
         }
-      } catch { /* 改寫失敗保留原文 */ }
+      } catch { await adoptLatestRoom(room, hooks); /* 改寫失敗保留原文 */ }
     }
   }
-  const author = mode === "dm" ? "❦ AI DM" : `☾ ${room.aiCompanion.name}`;
-  room.messages.push({ id: uid(), at: now(), author, kind: "ai", text, portraitId: mode === "dm" ? "ai-dm" : (room.aiCompanion.portraitId || "ai-companion"), portraitUrl: mode === "dm" ? null : (room.aiCompanion.portraitUrl || null) });
+  const author = mode === "dm" ? "❦ AI DM" : `☾ ${companion?.name || room.aiCompanion?.name || "AI 隊友"}`;
+  room.messages.push({ id: uid(), at: now(), author, kind: "ai", text, portraitId: mode === "dm" ? "ai-dm" : (companion?.portraitId || "ai-companion"), portraitUrl: mode === "dm" ? null : (companion?.portraitUrl || null) });
   if (mode === "dm" && room.featureSettings?.autoSceneImage) {
+    // 場景圖 await 視窗同樣 reload-merge：先落盤（含 AI 訊息），回來後只把新場景產出 append 回最新房間
+    await persistRoom(room, hooks);
+    const sceneIds = new Set(room.sceneImages.map((x) => x.id));
+    const handoutIds = new Set(room.handouts.map((x) => x.id));
+    const msgIds = new Set(room.messages.map((x) => x.id));
+    const imageCallsBefore = room.imageCalls.length;
     try { await generateScene(room, env, { kind: "scene", prompt: text.slice(0, 500) }); } catch { /* 場景圖失敗不影響 AI 推進 */ }
+    const newScenes = room.sceneImages.filter((x) => !sceneIds.has(x.id));
+    const newHandouts = room.handouts.filter((x) => !handoutIds.has(x.id));
+    const newMsgs = room.messages.filter((x) => !msgIds.has(x.id));
+    const newImageCalls = room.imageCalls.slice(imageCallsBefore);
+    await adoptLatestRoom(room, hooks);
+    for (const x of newScenes) if (!room.sceneImages.some((y) => y.id === x.id)) room.sceneImages.push(x);
+    room.sceneImages = room.sceneImages.slice(-30);
+    for (const x of newHandouts) if (!room.handouts.some((y) => y.id === x.id)) room.handouts.push(x);
+    for (const x of newMsgs) if (!room.messages.some((y) => y.id === x.id)) room.messages.push(x);
+    room.imageCalls.push(...newImageCalls);
   }
   return { ok: true, text };
 }
@@ -1691,7 +1741,16 @@ async function aiTurn(room, env, mode, promptText) {
 // ---- Session recap：手動與自動共用同一函式 ----
 // 累積合併：舊 summary + 本段新訊息交給模型壓縮成 <=1500 字的新 summary，不覆寫遺失舊劇情。
 // 結構化 JSON {recap, summary, threads[], npcNotes[]}；解析失敗保留舊記憶並記 actionAudit。
+// 並發：AI 呼叫前 persist claim（_recapInFlight + claimId + 時間戳），回來後 load 最新房間，
+// 只把 recaps/storyMemory/lastRecapMsgSeq/aiCalls（及退避/claim/audit/公告）合併進最新狀態再 put，
+// 期間插入的訊息/擲骰/狀態不被舊快照覆寫。自動 recap 走背景（scheduleAutoRecap），不擋玩家回應。
 export const RECAP_AUTO_MESSAGE_THRESHOLD = 40;
+export const RECAP_AUTO_QUOTA_RESERVE = 5; // 每小時 AI 額度剩 <=5 時自動 recap 讓給 DM（手動不受限）
+export const RECAP_SEGMENT_MAX_CHARS = 12000; // 單段餵給模型的紀錄上限，超過分段、序號只推進到實際餵入處
+export const RECAP_SUMMARY_MAX_CHARS = 1500;
+const RECAP_BACKOFF_BASE_MS = 10 * 60_000; // 失敗後至少等 10 分鐘或 +20 則新訊息才重試，連續失敗等待倍增
+const RECAP_BACKOFF_MAX_MS = 24 * 3600_000;
+const RECAP_BACKOFF_MESSAGE_ESCAPE = 20;
 function parseRecapJson(raw) {
   const t = String(raw || "").trim();
   const fenced = t.match(/```(?:json)?\s*([\s\S]*?)```/);
@@ -1702,81 +1761,230 @@ function parseRecapJson(raw) {
   if (!Array.isArray(obj.threads) || !Array.isArray(obj.npcNotes)) return null;
   return obj;
 }
+// npcNotes 合併：更新過的 NPC 移到最後（最近更新），超長時從最舊的丟，永遠保留最新 NPC。
 function mergeNpcNotes(oldText, notes) {
   const map = new Map();
+  const setNote = (name, note) => { if (map.has(name)) map.delete(name); map.set(name, note); };
   for (const line of String(oldText || "").split("\n")) {
     const m = line.trim().match(/^([^：:]{1,40})[：:]\s*(.+)$/);
-    if (m) map.set(m[1].trim(), m[2].trim());
-    else if (line.trim()) map.set(line.trim(), "");
+    if (m) setNote(m[1].trim(), m[2].trim());
+    else if (line.trim()) setNote(line.trim(), "");
   }
   for (const n of notes.slice(0, 30)) {
     let name = "", note = "";
     if (typeof n === "string") {
       const m = n.trim().match(/^([^：:]{1,40})[：:]\s*(.+)$/);
-      if (m) { name = m[1].trim(); note = m[2].trim(); } else { name = n.trim(); }
+      if (m) { name = m[1].trim(); note = clampStr(m[2].trim(), 300); } else { name = clampStr(n.trim(), 40); }
     } else if (n && typeof n === "object") {
       name = clampStr(n.name, 40).trim(); note = clampStr(n.note ?? n.notes ?? n.detail, 300).trim();
     }
-    if (name) map.set(name, note || map.get(name) || "");
+    if (name) setNote(name, note || map.get(name) || "");
   }
-  return [...map.entries()].map(([k, v]) => (v ? `${k}：${v}` : k)).join("\n").slice(0, 2000);
+  const entries = [...map.entries()];
+  const render = (es) => es.map(([k, v]) => (v ? `${k}：${v}` : k)).join("\n");
+  while (entries.length > 1 && render(entries).length > 2000) entries.shift(); // 丟最舊，留最近更新
+  return render(entries).slice(0, 2000);
 }
-export async function generateRecap(room, env, { trigger = "manual", title = "" } = {}) {
+// summary 超長且模型再壓縮失敗時，截在上限內最後一個句界（無句界才硬截）。
+function truncateAtSentence(text, max) {
+  const t = String(text || "");
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const idx = Math.max(...["。", "！", "？", ".", "!", "?", "；", ";", "\n"].map((c) => cut.lastIndexOf(c)));
+  return (idx >= 0 ? cut.slice(0, idx + 1) : cut).trimEnd();
+}
+function recapBackoffWaitMs(failures) {
+  return Math.min(RECAP_BACKOFF_MAX_MS, RECAP_BACKOFF_BASE_MS * 2 ** Math.max(0, failures - 1));
+}
+function autoRecapBackoffActive(room) {
+  if (!room.recapFailures || !room.lastRecapFailureAt) return false;
+  if (Date.now() - room.lastRecapFailureAt >= recapBackoffWaitMs(room.recapFailures)) return false;
+  const newCount = room.messages.slice(room.lastRecapFailureMsgSeq || 0).filter((m) => m.kind !== "whisper").length;
+  return newCount < RECAP_BACKOFF_MESSAGE_ESCAPE; // +20 則新訊息可提前重試
+}
+function autoRecapFreshCount(room) {
+  return room.messages.slice(room.lastRecapMsgSeq).filter((m) => m.kind !== "whisper").length;
+}
+// 自動 recap 是否該跳過（手動不走這裡：quota 保留與退避只擋自動，手動永遠可試）。
+function autoRecapSkipReason(room, env, trigger) {
   ensureRoomShape(room);
-  if (room._recapInFlight) return { ok: false, skipped: true, reason: "in-flight" };
-  if (!aiConfigured(env)) return { ok: false, status: 501, aiConfigured: false, reason: "ai-not-configured", error: "AI 尚未設定，無法自動產生提要；仍可手動撰寫 recap。" };
-  if (aiCallsRemaining(room) <= 0) return { ok: false, status: 429, reason: "hourly-limit", error: "本房間 AI 呼叫已達每小時上限" };
+  if (room._recapInFlight) return "in-flight";
+  if (!aiConfigured(env)) return "ai-not-configured";
+  const freshCount = autoRecapFreshCount(room);
+  if (trigger === "messages" && freshCount < RECAP_AUTO_MESSAGE_THRESHOLD) return "below-threshold";
+  if (!freshCount) return "no-new-messages";
+  if (aiCallsRemaining(room) <= RECAP_AUTO_QUOTA_RESERVE) return "quota-reserve";
+  if (autoRecapBackoffActive(room)) return "backoff";
+  return null;
+}
+// 本段紀錄分段：新段 >12,000 字只餵前段，uptoSeq 只推進到最後一則實際餵入的訊息，
+// 其餘留待下次 recap，早期劇情永遠不被 slice(-12000) 跳過（舊房間第一次 recap 尤其重要）。
+function recapSegment(room) {
   const fromSeq = room.lastRecapMsgSeq;
-  const uptoSeq = room.messages.length;
-  const fresh = room.messages.slice(fromSeq, uptoSeq).filter((m) => m.kind !== "whisper");
-  if (!fresh.length) return { ok: false, skipped: true, reason: "no-new-messages" };
-  const recent = fresh.map((m) => `${m.author}：${clampStr(m.text, 500)}`).join("\n").slice(-12000);
+  const lines = [];
+  let chars = 0;
+  let uptoSeq = room.messages.length;
+  for (let i = fromSeq; i < room.messages.length; i++) {
+    const m = room.messages[i];
+    if (m.kind === "whisper") continue;
+    const line = `${m.author}：${clampStr(m.text, 500)}`;
+    if (lines.length && chars + line.length + 1 > RECAP_SEGMENT_MAX_CHARS) { uptoSeq = i; break; }
+    lines.push(line);
+    chars += line.length + 1;
+  }
+  return { fromSeq, uptoSeq, lines, recent: lines.join("\n") };
+}
+export async function generateRecap(room, env, { trigger = "manual", title = "", hooks = null, claimId = null } = {}) {
+  ensureRoomShape(room);
+  const isAuto = trigger !== "manual";
+  const ownClaim = !!(claimId && room._recapInFlight && room._recapClaimId === claimId);
+  // 預先 claim（背景排程）後若資格已消失，釋放自己的 claim 並落盤，不卡住之後的 recap
+  const releaseOwnClaim = async () => {
+    if (!ownClaim) return;
+    if (room._recapClaimId === claimId) { room._recapInFlight = false; room._recapStartedAt = null; room._recapClaimId = null; }
+    await persistRoom(room, hooks);
+  };
+  if (room._recapInFlight && !ownClaim) return { ok: false, skipped: true, reason: "in-flight" };
+  if (!aiConfigured(env)) { await releaseOwnClaim(); return { ok: false, status: 501, aiConfigured: false, reason: "ai-not-configured", error: "AI 尚未設定，無法自動產生提要；仍可手動撰寫 recap。" }; }
+  if (isAuto) {
+    if (aiCallsRemaining(room) <= RECAP_AUTO_QUOTA_RESERVE) { await releaseOwnClaim(); return { ok: false, skipped: true, reason: "quota-reserve" }; }
+    if (autoRecapBackoffActive(room)) { await releaseOwnClaim(); return { ok: false, skipped: true, reason: "backoff" }; }
+  } else if (aiCallsRemaining(room) <= 0) {
+    return { ok: false, status: 429, reason: "hourly-limit", error: "本房間 AI 呼叫已達每小時上限" };
+  }
+  const { fromSeq, uptoSeq, lines, recent } = recapSegment(room);
+  if (!lines.length) { await releaseOwnClaim(); return { ok: false, skipped: true, reason: "no-new-messages" }; }
   const old = room.storyMemory;
   const context = `你是桌上角色扮演的紀錄員，用繁體中文整理 session recap。劇本《${room.adventure.title}》。只根據紀錄整理，不要編造未發生的事；擲骰結果照實引用。\n既有劇情記憶（舊 summary）：${old.summary || "（無）"}\n既有未解線索：${old.threads || "（無）"}\n既有 NPC 筆記：${old.npcNotes || "（無）"}\n任務：把舊 summary 與本段新紀錄合併壓縮成不超過 1,500 字的新 summary，保留舊劇情的重要事實，不要遺失。只輸出 JSON，不要其他文字，格式：{"recap":"本段提要 150-300 字","summary":"合併後累積 summary（<=1500 字）","threads":["未解線索一","未解線索二"],"npcNotes":[{"name":"NPC 名稱","note":"筆記"}]}。threads 以新清單為準（已解的移除）；npcNotes 只列本段有新資訊的 NPC，server 會依名稱合併。`;
+  // claim 先落盤（比照自動推進 claim）：並發 op 看得到 in-flight，不會同時觸發第二次 recap
+  const myClaimId = ownClaim ? claimId : uid();
   room._recapInFlight = true;
   room._recapStartedAt = Date.now();
-  try {
-    let raw;
-    try { raw = await callAI(env, { mode: "recap", prompt: `本段冒險紀錄（自上次提要之後）：\n${recent}\n\n請產生本段提要並合併劇情記憶，只輸出 JSON。`, context }); }
-    catch (e) { return { ok: false, status: 502, reason: "ai-failed", error: `AI 呼叫失敗：${e.message}` }; }
-    if (!raw) return { ok: false, status: 502, reason: "ai-failed", error: "AI 呼叫失敗：沒有回傳內容" };
-    room.aiCalls.push(Date.now());
-    const parsed = parseRecapJson(raw);
-    if (!parsed) {
-      // 解析失敗：保留舊記憶、不推進 lastRecapMsgSeq（下次可重試），並記一筆 audit
+  room._recapClaimId = myClaimId;
+  room.lastRecapAttemptAt = Date.now();
+  const attemptAt = room.lastRecapAttemptAt;
+  await persistRoom(room, hooks);
+  // 失敗合併：adopt 最新房間後只寫退避狀態（+audit/aiCall），釋放自己的 claim 再落盤
+  const failRecap = async ({ status, reason, error, audit = null, countAiCall = false }) => {
+    await adoptLatestRoom(room, hooks);
+    if (countAiCall) room.aiCalls.push(Date.now());
+    room.lastRecapAttemptAt = attemptAt;
+    room.lastRecapFailureAt = Date.now();
+    room.recapFailures = (room.recapFailures || 0) + 1;
+    room.lastRecapFailureMsgSeq = room.messages.length;
+    if (audit) {
       if (!Array.isArray(room.actionAudit)) room.actionAudit = [];
-      room.actionAudit.push({ id: uid(), at: now(), summary: `recap 結構化輸出解析失敗（trigger=${trigger}），保留舊劇情記憶，未推進 lastRecapMsgSeq`, rejected: [{ action: { type: "recap", trigger }, reason: "模型輸出不是合法 JSON {summary,threads[],npcNotes[]}" }], undone: false, preState: null });
+      room.actionAudit.push(audit);
       room.actionAudit = room.actionAudit.slice(-30);
-      return { ok: false, status: 502, reason: "parse-failed", error: "AI 提要輸出格式無法解析，已保留舊劇情記憶" };
     }
-    const text = clampStr(parsed.recap || parsed.summary, 4000).trim();
-    const recap = { id: uid(), at: now(), title: clampStr(title || `第 ${room.recaps.length + 1} 場提要`, 80), text, source: trigger === "manual" ? "ai" : "auto", trigger, fromSeq, toSeq: uptoSeq };
-    room.recaps.push(recap);
-    room.recaps = room.recaps.slice(-5); // 只保留最近 5 則原文
-    room.storyMemory = {
-      summary: clampStr(parsed.summary, 1500),
-      threads: parsed.threads.slice(0, 20).map((x) => clampStr(x, 200).trim()).filter(Boolean).join("\n").slice(0, 2000),
-      npcNotes: mergeNpcNotes(old.npcNotes, parsed.npcNotes),
-    };
-    room.lastRecapMsgSeq = uptoSeq;
-    room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `❧ ${trigger === "manual" ? "AI" : "自動"}產生了 session 提要：《${recap.title}》（DM 可編輯）。` });
-    // 公告訊息本身不算新劇情：期間沒有其他新訊息時，序號一併推進避免重複摘要
-    if (room.messages.length === uptoSeq + 1) room.lastRecapMsgSeq = room.messages.length;
-    return { ok: true, recap };
-  } finally {
-    room._recapInFlight = false;
-    room._recapStartedAt = null;
+    if (room._recapClaimId === myClaimId) { room._recapInFlight = false; room._recapStartedAt = null; room._recapClaimId = null; }
+    await persistRoom(room, hooks);
+    return { ok: false, status, reason, error };
+  };
+  let raw;
+  try { raw = await callAI(env, { mode: "recap", prompt: `本段冒險紀錄（自上次提要之後）：\n${recent}\n\n請產生本段提要並合併劇情記憶，只輸出 JSON。`, context }); }
+  catch (e) { return failRecap({ status: 502, reason: "ai-failed", error: `AI 呼叫失敗：${e.message}` }); } // 例外也算失敗，進退避
+  if (!raw) return failRecap({ status: 502, reason: "ai-failed", error: "AI 呼叫失敗：沒有回傳內容" });
+  const parsed = parseRecapJson(raw);
+  if (!parsed) {
+    // 解析失敗：保留舊記憶、不推進 lastRecapMsgSeq（退避後可重試同一段），並記一筆 audit
+    return failRecap({
+      status: 502, reason: "parse-failed", error: "AI 提要輸出格式無法解析，已保留舊劇情記憶", countAiCall: true,
+      audit: { id: uid(), at: now(), summary: `recap 結構化輸出解析失敗（trigger=${trigger}），保留舊劇情記憶，未推進 lastRecapMsgSeq`, rejected: [{ action: { type: "recap", trigger }, reason: "模型輸出不是合法 JSON {summary,threads[],npcNotes[]}" }], undone: false, preState: null },
+    });
   }
+  await adoptLatestRoom(room, hooks);
+  if (room._recapClaimId && room._recapClaimId !== myClaimId) {
+    // claim 逾時被回收且已有另一個 recap 接手：只補記本次 aiCall，不覆寫對方的記憶
+    room.aiCalls.push(Date.now());
+    await persistRoom(room, hooks);
+    return { ok: false, skipped: true, reason: "claim-lost" };
+  }
+  room.aiCalls.push(Date.now());
+  room._recapInFlight = true; room._recapClaimId = myClaimId; // adopt 後重申自己的 claim（可能已被回收但無人接手）
+  // summary >1,500 字：請模型再壓縮一次（計入 aiCalls），失敗/仍超長則截在句界
+  let summary = String(parsed.summary || "").trim();
+  if (summary.length > RECAP_SUMMARY_MAX_CHARS) {
+    let recompressed = null;
+    // 自動 recap 的再壓縮也不吃 quota 保留（剩 <=5 改句界截斷）；手動只要還有額度就壓
+    if (aiCallsRemaining(room) > (isAuto ? RECAP_AUTO_QUOTA_RESERVE : 0)) {
+      await persistRoom(room, hooks);
+      try {
+        const raw2 = await callAI(env, {
+          mode: "recap",
+          prompt: `把以下劇情 summary 壓縮到不超過 1,500 字，保留重要事實與未解線索，只輸出壓縮後的 summary 文字，不要 JSON、不要其他說明：\n${summary}`,
+          context: "你是桌上角色扮演的紀錄員，用繁體中文整理劇情記憶。只輸出壓縮後的 summary。",
+        });
+        await adoptLatestRoom(room, hooks);
+        if (raw2) {
+          room.aiCalls.push(Date.now());
+          const t = String(raw2).trim();
+          const out = (parseRecapJson(t)?.summary || t).trim();
+          if (out && out.length <= RECAP_SUMMARY_MAX_CHARS) recompressed = out;
+        }
+      } catch { await adoptLatestRoom(room, hooks); /* 再壓縮失敗走句界截斷 */ }
+    }
+    summary = recompressed || truncateAtSentence(summary, RECAP_SUMMARY_MAX_CHARS);
+    if (room._recapClaimId && room._recapClaimId !== myClaimId) {
+      await persistRoom(room, hooks);
+      return { ok: false, skipped: true, reason: "claim-lost" };
+    }
+    room._recapInFlight = true; room._recapClaimId = myClaimId;
+  }
+  // 合併進最新房間：只動 recaps/storyMemory/lastRecapMsgSeq/aiCalls（已 push）與退避/claim/公告
+  const text = clampStr(parsed.recap || summary, 4000).trim();
+  const recap = { id: uid(), at: now(), title: clampStr(title || `第 ${room.recaps.length + 1} 場提要`, 80), text, source: trigger === "manual" ? "ai" : "auto", trigger, fromSeq, toSeq: uptoSeq };
+  room.recaps.push(recap);
+  room.recaps = room.recaps.slice(-5); // 只保留最近 5 則原文
+  room.storyMemory = {
+    summary,
+    threads: parsed.threads.slice(0, 20).map((x) => clampStr(x, 200).trim()).filter(Boolean).join("\n").slice(0, 2000),
+    // 以最新房間的 npcNotes 為底合併，期間新增的 NPC 不被舊快照蓋掉；超長丟最舊、留最近更新
+    npcNotes: mergeNpcNotes(room.storyMemory?.npcNotes || old.npcNotes, parsed.npcNotes),
+  };
+  room.lastRecapAttemptAt = attemptAt;
+  room.recapFailures = 0;
+  room.lastRecapFailureAt = null;
+  room.lastRecapFailureMsgSeq = 0;
+  const beforeAnnounce = room.messages.length;
+  room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `❧ ${trigger === "manual" ? "AI" : "自動"}產生了 session 提要：《${recap.title}》（DM 可編輯）。` });
+  // 序號只推進到實際餵入處；整段餵完且期間無並發訊息時，公告本身一併跳過避免重複摘要
+  room.lastRecapMsgSeq = uptoSeq >= beforeAnnounce ? room.messages.length : Math.max(room.lastRecapMsgSeq, uptoSeq);
+  if (room._recapClaimId === myClaimId) { room._recapInFlight = false; room._recapStartedAt = null; room._recapClaimId = null; }
+  await persistRoom(room, hooks);
+  return { ok: true, recap };
 }
-// 自動觸發：戰鬥結束 / session 結束（房間關閉）/ 累積 40 則新訊息。失敗不擋主流程。
-export async function maybeAutoRecap(room, env, trigger) {
-  ensureRoomShape(room);
-  if (room._recapInFlight || !aiConfigured(env)) return { ok: false, skipped: true };
-  const freshCount = room.messages.slice(room.lastRecapMsgSeq).filter((m) => m.kind !== "whisper").length;
-  if (trigger === "messages" && freshCount < RECAP_AUTO_MESSAGE_THRESHOLD) return { ok: false, skipped: true, freshCount };
-  if (!freshCount) return { ok: false, skipped: true, freshCount };
-  try { return await generateRecap(room, env, { trigger }); }
+// 自動觸發（同步版）：戰鬥結束 / session 結束（房間關閉）/ 累積 40 則新訊息。失敗不擋主流程。
+export async function maybeAutoRecap(room, env, trigger, hooks = null) {
+  const skip = autoRecapSkipReason(room, env, trigger);
+  if (skip) return { ok: false, skipped: true, reason: skip, freshCount: autoRecapFreshCount(room) };
+  try { return await generateRecap(room, env, { trigger, hooks }); }
   catch { return { ok: false, skipped: true }; }
+}
+// 自動觸發（背景版）：先同步 claim（呼叫端最終 put 會帶著 claim 落盤），再把 recap 交給
+// hooks.background 在呼叫端落盤後以 ctx/state waitUntil 執行，不擋玩家回應；
+// 背景任務重新 load 最新房間再 generateRecap（reload-merge）。無 background hook 時同步執行（測試/降級）。
+async function scheduleAutoRecap(room, env, hooks, trigger) {
+  const skip = autoRecapSkipReason(room, env, trigger);
+  if (skip) return { ok: false, skipped: true, reason: skip, freshCount: autoRecapFreshCount(room) };
+  const claimId = uid();
+  room._recapInFlight = true;
+  room._recapStartedAt = Date.now();
+  room._recapClaimId = claimId;
+  const task = async () => {
+    let target = room;
+    if (hooks?.load) {
+      try {
+        const latest = await hooks.load();
+        if (latest && latest.code === room.code) target = ensureRoomShape(latest);
+      } catch { /* load 失敗用呼叫端房間物件 */ }
+    }
+    try {
+      return await generateRecap(target, env, { trigger, hooks, claimId: target._recapClaimId === claimId ? claimId : null });
+    } catch { return { ok: false, skipped: true }; }
+  };
+  if (hooks?.background) { hooks.background(task); return { ok: true, scheduled: true }; }
+  return task();
 }
 
 // ---- 自動回合流程（turnFlow 狀態機）----
@@ -1910,8 +2118,8 @@ function notifyDmTurn(room, text) {
   }
 }
 // AI 隊友每回合自動行動一次；失敗也標記本回合已嘗試，不重試迴圈。
-async function maybeCompanionTurn(room, env) {
-  const tf = room.turnFlow;
+async function maybeCompanionTurn(room, env, hooks) {
+  let tf = room.turnFlow;
   if (!companionPending(room)) return { acted: false, skipped: true };
   if (!aiConfigured(env)) {
     tf.companionRound = tf.round;
@@ -1924,7 +2132,8 @@ async function maybeCompanionTurn(room, env) {
     systemMsg(room, `☾ AI 隊友「${room.aiCompanion.name}」本回合跳過自動行動（保留 AI 額度給 DM 推進）。`);
     return { acted: false, reason: "hourly-limit" };
   }
-  const res = await aiTurn(room, env, "companion", "所有真人玩家已行動完畢，輪到你行動一次：以角色身分做一個具體行動或發言，不要替其他玩家或 DM 做決定；需要檢定時說出你想做的檢定。");
+  const res = await aiTurn(room, env, "companion", "所有真人玩家已行動完畢，輪到你行動一次：以角色身分做一個具體行動或發言，不要替其他玩家或 DM 做決定；需要檢定時說出你想做的檢定。", hooks);
+  tf = room.turnFlow; // aiTurn adopt 最新房間後 turnFlow 物件可能已換
   tf.companionRound = tf.round;
   if (!res.ok) {
     systemMsg(room, `☾ AI 隊友「${room.aiCompanion.name}」自動行動失敗（${res.error}），本回合不再重試。`);
@@ -1936,7 +2145,7 @@ async function maybeCompanionTurn(room, env) {
 // force=房主強制換回合（不呼叫 AI）；retry=房主重新開啟自動推進（略過本回合失敗標記與最小間隔）。
 // 回傳 outcome {triggered, advanced, reason, companionActed}，reason 見前端文件。
 async function runTurnAdvance(room, env, hooks, { manual = false, force = false, retry = false } = {}) {
-  const tf = room.turnFlow;
+  let tf = room.turnFlow;
   if (room.combat?.active) return { triggered: false, advanced: false, reason: "combat" };
   // 卡死的 advancing（Worker 中斷）逾 2 分鐘自動回收，避免永久鎖死
   if (tf.inFlight && tf.advanceStartedAt && Date.now() - Date.parse(tf.advanceStartedAt) > 120_000) {
@@ -1960,11 +2169,12 @@ async function runTurnAdvance(room, env, hooks, { manual = false, force = false,
     if (companionPending(room) && aiConfigured(env)) {
       claimTurnAdvance(room);
       await hooks?.persist?.(room);
-      try { companionActed = (await maybeCompanionTurn(room, env)).acted; }
-      finally { tf.inFlight = false; }
+      try { companionActed = (await maybeCompanionTurn(room, env, hooks)).acted; }
+      finally { tf = room.turnFlow; tf.inFlight = false; }
     } else if (companionPending(room)) {
-      companionActed = (await maybeCompanionTurn(room, env)).acted;
+      companionActed = (await maybeCompanionTurn(room, env, hooks)).acted;
     }
+    tf = room.turnFlow;
     tf.lastReason = "auto-advance-off";
     notifyDmTurn(room, `✦ 全員已行動（第 ${tf.round} 回合）。自動推進已關閉，等待 DM 推進。`);
     return { triggered: companionActed, advanced: false, reason: "auto-advance-off", companionActed };
@@ -2001,7 +2211,8 @@ async function runTurnAdvance(room, env, hooks, { manual = false, force = false,
         return failAdvance("rate-limited", `✦ 全員已行動，但自動推進太頻繁（最小間隔 ${Math.round(minMs / 1000)} 秒）。請房主手動推進或稍後再試。`);
       }
     }
-    companionActed = (await maybeCompanionTurn(room, env)).acted;
+    companionActed = (await maybeCompanionTurn(room, env, hooks)).acted;
+    tf = room.turnFlow; // adopt 後重讀，避免寫到舊 turnFlow 物件
     if (!room.aiDm) {
       // 真人 DM：手動推進才換回合；自動觸發只讓隊友行動後停在 dm
       if (manual) {
@@ -2013,7 +2224,8 @@ async function runTurnAdvance(room, env, hooks, { manual = false, force = false,
       return { triggered: companionActed, advanced: false, reason: "waiting-dm", companionActed };
     }
     const names = turnWaitingPlayers(room).map((p) => playerTurnLabel(room, p).name).join("、");
-    const res = await aiTurn(room, env, "dm", `所有玩家（${names}）已行動完畢（第 ${tf.round} 回合）。請裁定他們行動的結果、敘事推進到下一回合，需要檢定時明確說出檢定種類與 DC，不要替玩家決定行動；最後提示玩家接下來可以做什麼。`);
+    const res = await aiTurn(room, env, "dm", `所有玩家（${names}）已行動完畢（第 ${tf.round} 回合）。請裁定他們行動的結果、敘事推進到下一回合，需要檢定時明確說出檢定種類與 DC，不要替玩家決定行動；最後提示玩家接下來可以做什麼。`, hooks);
+    tf = room.turnFlow;
     if (!res.ok) {
       return failAdvance(res.reason || "ai-failed", `✦ 全員已行動，但 AI DM 自動推進失敗（${res.error}）。本回合不再自動重試，請房主手動推進。`);
     }
@@ -2021,6 +2233,7 @@ async function runTurnAdvance(room, env, hooks, { manual = false, force = false,
     resetTurnRound(room, "advanced");
     return { triggered: true, advanced: true, reason: "advanced", companionActed };
   } finally {
+    tf = room.turnFlow;
     tf.inFlight = false;
     if (tf.phase === "advancing") tf.phase = turnAllActed(room) ? "dm" : "waiting";
   }
@@ -2846,7 +3059,7 @@ async function handleAuth(request, env, path) {
 
 // ---- 房間操作（純邏輯，DO 與本地 in-memory 共用）----
 export async function handleRoomOp(room, op, body, env, hooks) {
-  // room 為 null 表示房間不存在（create 除外）；hooks.persist 供自動推進 claim 時先落盤（DO 去重）
+  // room 為 null 表示房間不存在（create 除外）；hooks: persist（claim/AI 前先落盤）、load（AI 後 reload-merge）、background（落盤後以 waitUntil 跑自動 recap）
   if (op === "create") {
     if (body.discordUrl !== undefined) {
       const checked = validateDiscordUrl(body.discordUrl);
@@ -2969,7 +3182,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         room.status = "closed";
         room.closedAt = now();
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "⚿ 房主已關閉房間。本房間成為唯讀封存：可查看紀錄、角色與提要，但不能發言、擲骰、移動棋子或使用 AI。房主可重新開啟。" });
-        await maybeAutoRecap(room, env, "session-end");
+        await scheduleAutoRecap(room, env, hooks, "session-end");
         room.updatedAt = now();
         // 結團：全員計封存 + 劇本完成（只在 open→closed 轉換時計一次）
         await recordForLinkedPlayers(env, room, (acct, username) => {
@@ -3101,7 +3314,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
           touchAccountRoom(acct, room);
         });
       }
-      await maybeAutoRecap(room, env, "messages");
+      await scheduleAutoRecap(room, env, hooks, "messages");
       touch();
       const view = publicView(room, player.id);
       return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, acted, allActed: view.turnFlow.allActed, advanced: !!outcome?.advanced, autoAdvance: outcome } };
@@ -3226,7 +3439,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
             acct.history.unshift(historyEntry("combat-win", "贏得一場戰鬥", `${noDeath ? "全員站著獲勝" : "險勝"}${maxCr ? `，最高 CR ${maxCr}` : ""}`, room));
           });
         }
-        await maybeAutoRecap(room, env, "combat-end");
+        await scheduleAutoRecap(room, env, hooks, "combat-end");
       } else {
         return { room, status: 400, data: { error: "未知的戰鬥操作" } };
       }
@@ -3313,7 +3526,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       const mode = body.mode === "dm" ? "dm" : "companion";
       if (mode === "dm" && !room.aiDm) return { room, status: 400, data: { error: "AI DM 模式尚未開啟（房主可在「設定」分頁開啟）" } };
       if (mode === "companion" && !room.aiCompanion) return { room, status: 400, data: { error: "尚未加入 AI 隊友（房主可在「設定」分頁加入）" } };
-      const res = await aiTurn(room, env, mode, clampStr(body.prompt || "請推進劇情", 500));
+      const res = await aiTurn(room, env, mode, clampStr(body.prompt || "請推進劇情", 500), hooks);
       if (!res.ok) {
         return { room, status: res.status, data: { error: res.error, ...(res.aiConfigured === false ? { aiConfigured: false } : {}) } };
       }
@@ -3409,7 +3622,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         };
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "❧ DM 更新了 session 提要與劇情記憶。" });
       } else if (body.action === "generate") {
-        const res = await generateRecap(room, env, { trigger: "manual", title: body.title || "" });
+        const res = await generateRecap(room, env, { trigger: "manual", title: body.title || "", hooks });
         if (!res.ok) {
           if (res.skipped && res.reason === "no-new-messages") return { room, status: 400, data: { error: "自上次提要之後沒有新訊息可摘要" } };
           if (res.skipped) return { room, status: 409, data: { error: "提要產生中，請稍候再試" } };
@@ -4001,11 +4214,17 @@ export class RoomDO {
     const { op, body } = await request.json();
     let room = (await this.state.storage.get("room")) || null;
     if (op === "create" && room) return json({ error: "代碼碰撞，請重試" }, 409);
+    const background = [];
     const result = await handleRoomOp(room, op, body || {}, this.env, {
       persist: async (r) => { await this.state.storage.put("room", r); },
+      load: async () => (await this.state.storage.get("room")) || null,
+      background: (task) => background.push(task),
     });
     if (result.deleted) await this.state.storage.deleteAll();
     else if (result.room && !result.noPersist) await this.state.storage.put("room", result.room);
+    // 自動 recap 背景執行：先落盤（含 claim）再以 state.waitUntil 啟動，不擋玩家回應；
+    // 任務內 reload 最新房間合併，之後的並發 op 不會被蓋掉。
+    if (!result.deleted) for (const task of background) this.state.waitUntil(Promise.resolve().then(task).catch(() => {}));
     if (result.raw) return result.raw;
     return json(result.data, result.status);
   }
@@ -4013,27 +4232,39 @@ export class RoomDO {
 
 // ---- 本地 in-memory fallback（開發/測試）----
 const memoryRooms = new Map();
-async function memoryOp(code, op, body, env) {
+async function memoryOp(code, op, body, env, ctx) {
   const room = code ? memoryRooms.get(code) || null : null;
   if (op === "create" && code && memoryRooms.has(code)) return json({ error: "代碼碰撞，請重試" }, 409);
-  const result = await handleRoomOp(room, op, body || {}, env, { persist: async () => {} });
+  const background = [];
+  const result = await handleRoomOp(room, op, body || {}, env, {
+    persist: async (r) => { if (r?.code) memoryRooms.set(r.code, r); },
+    load: async () => (code ? memoryRooms.get(code) || null : null),
+    background: (task) => background.push(task),
+  });
   if (result.deleted) memoryRooms.delete(code);
   else if (result.room && !result.noPersist) memoryRooms.set(result.room.code, result.room);
+  // 有 ctx.waitUntil 就背景跑自動 recap；無 ctx（本地測試直呼）同步跑完，行為與舊版一致
+  if (!result.deleted) {
+    for (const task of background) {
+      if (ctx?.waitUntil) ctx.waitUntil(Promise.resolve().then(task).catch(() => {}));
+      else await task().catch(() => {});
+    }
+  }
   if (result.raw) return result.raw;
   return json(result.data, result.status);
 }
 
-async function dispatch(env, code, op, body) {
+async function dispatch(env, code, op, body, ctx) {
   if (env.ROOMS) {
     const id = env.ROOMS.idFromName(code);
     const stub = env.ROOMS.get(id);
     return stub.fetch("https://room.internal/", { method: "POST", body: JSON.stringify({ op, body }) });
   }
-  return memoryOp(code, op, body, env);
+  return memoryOp(code, op, body, env, ctx);
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
     // CORS：預設同源（前端與 API 同一個 Worker，不需要 CORS）。
@@ -4049,12 +4280,12 @@ export default {
       const h = new Headers(res.headers); h.set("access-control-allow-origin", corsOrigin); h.set("access-control-allow-credentials", "true");
       return new Response(res.body, { status: res.status, headers: h });
     };
-    const res = await route(request, env, url, path);
+    const res = await route(request, env, url, path, ctx);
     return withCors(res);
   },
 };
 
-async function route(request, env, url, path) {
+async function route(request, env, url, path, ctx) {
 
     if (path === "/manifest.webmanifest") return textRes(JSON.stringify(MANIFEST), "application/manifest+json; charset=utf-8");
     if (path === "/sw.js") return textRes(SERVICE_WORKER, "text/javascript; charset=utf-8", "no-cache");
@@ -4096,7 +4327,7 @@ async function route(request, env, url, path) {
       for (let i = 0; i < 5; i++) {
         const code = roomCode();
         // handleRoomOp create 會自己產代碼；這裡改走預先指定：暫存到 body
-        const res = await dispatch(env, code, "create", { ...body, _forceCode: code });
+        const res = await dispatch(env, code, "create", { ...body, _forceCode: code }, ctx);
         if (res.status !== 409) {
           const data = await res.json();
           // 若代碼與 DO 名稱不一致（in-memory 路徑），以回傳代碼為準即可
@@ -4109,7 +4340,7 @@ async function route(request, env, url, path) {
     const imgM = path.match(/^\/api\/rooms\/([A-Z0-9]{6})\/images\/([A-Za-z0-9-]{1,80})$/);
     if (imgM && request.method === "GET") {
       const token = request.headers.get("x-player-token") || url.searchParams.get("token") || "";
-      return dispatch(env, imgM[1], "lifecycle", { token, action: "image", imageId: imgM[2] });
+      return dispatch(env, imgM[1], "lifecycle", { token, action: "image", imageId: imgM[2] }, ctx);
     }
     const m = path.match(/^\/api\/rooms\/([A-Z0-9]{6})(?:\/(join|characters|messages|roll|combat|tokens|settings|ai|map|handouts|recap|character-actions|encounters|lifecycle|scene|npc-dialogue|loot|director-tools|action-cards)|\/turn\/(end|settings|advance))?$/);
     if (m) {
@@ -4118,7 +4349,7 @@ async function route(request, env, url, path) {
       const turnSub = m[3];
       if (!sub && !turnSub && request.method === "GET") {
         const token = request.headers.get("x-player-token") || url.searchParams.get("token") || "";
-        return dispatch(env, code, "view", { token, since: url.searchParams.get("since") || "" });
+        return dispatch(env, code, "view", { token, since: url.searchParams.get("since") || "" }, ctx);
       }
       if (request.method === "POST" && (sub || turnSub)) {
         const body = await request.json().catch(() => ({}));
@@ -4127,7 +4358,7 @@ async function route(request, env, url, path) {
         if (auth) body._accountUsername = auth.username;
         const opMap = { join: "join", characters: "character", messages: "message", roll: "roll", combat: "combat", tokens: "token", settings: "settings", ai: "ai", map: "map", handouts: "handout", recap: "recap", "character-actions": "characterAction", encounters: "encounter", lifecycle: "lifecycle", scene: "scene", "npc-dialogue": "npcDialogue", loot: "loot", "director-tools": "directorTools", "action-cards": "actionCard" };
         const turnOpMap = { end: "turnEnd", settings: "turnSettings", advance: "turnAdvance" };
-        return dispatch(env, code, turnSub ? turnOpMap[turnSub] : opMap[sub], body);
+        return dispatch(env, code, turnSub ? turnOpMap[turnSub] : opMap[sub], body, ctx);
       }
     }
 
