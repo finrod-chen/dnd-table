@@ -902,7 +902,21 @@ function syncHp(room, entry, character, hp) {
   let en = entry || (ch ? (room.combat?.entries || []).find((e) => e.characterId === ch.id) : null);
   if (en) en.hp = clampInt(hp, 0, en.maxHp || 999, en.hp);
   if (ch) ch.hp = clampInt(hp, 0, ch.maxHp || 999, ch.hp);
-  if (en?.isNpc && en.hp <= 0) maybeAutoAwardEncounterXp(room);
+  if (en?.isNpc && en.hp <= 0) {
+    // 對應 npcCatalog 的單位倒下：worldState 標記死亡（只在存活→死亡轉換時記 audit，避免重複）
+    const npc = catalogNpcForEntry(room, en);
+    if (npc) {
+      if (!room.worldState || typeof room.worldState !== "object") normalizeWorldState(room);
+      const st = worldNpc(room, npc);
+      if (st.alive !== false) {
+        st.alive = false;
+        if (!Array.isArray(room.actionAudit)) room.actionAudit = [];
+        room.actionAudit.push({ id: uid(), at: now(), summary: `NPC「${npc.name}」在戰鬥中倒下，世界狀態標記已死亡`, rejected: [], undone: false, preState: null });
+        room.actionAudit = room.actionAudit.slice(-30);
+      }
+    }
+    maybeAutoAwardEncounterXp(room);
+  }
   return { entry: en || null, character: ch || null, hp: en ? en.hp : (ch ? ch.hp : hp) };
 }
 function parseDiceExpr(expr, fallback) {
@@ -989,6 +1003,55 @@ function worldNpc(room, npc) {
   const ws = room.worldState;
   if (!ws.npcs[npc.id]) ws.npcs[npc.id] = { alive: true, location: "", notes: "" };
   return ws.npcs[npc.id];
+}
+// 物品歸屬同步：非金幣物品登記進 worldState.items（同 id 更新 owner，找不到就登記，上限 100）
+function registerWorldItem(room, item, ownerType, ownerId) {
+  if (!item || item.kind === "貨幣" || item.name === "金幣") return null;
+  if (!room.worldState || !Array.isArray(room.worldState.items)) normalizeWorldState(room);
+  const existing = room.worldState.items.find((it) => it.id === item.id);
+  if (existing) { existing.name = clampStr(item.name, 80); existing.ownerType = ownerType; existing.ownerId = ownerId; return existing; }
+  if (room.worldState.items.length >= 100) return null;
+  const rec = { id: clampStr(item.id, 80) || uid(), name: clampStr(item.name, 80), ownerType, ownerId };
+  room.worldState.items.push(rec);
+  return rec;
+}
+function removeWorldItem(room, match) {
+  if (!room.worldState || !Array.isArray(room.worldState.items)) return false;
+  const idx = room.worldState.items.findIndex(match);
+  if (idx < 0) return false;
+  room.worldState.items.splice(idx, 1);
+  return true;
+}
+// preState 只存好感度快照（全目錄 NPC，缺 thread 視為 0），undo 不碰對話 messages
+function npcDispositionsSnapshot(room) {
+  const out = {};
+  for (const npc of npcCatalog(room)) out[npc.id] = clampInt(room.npcDialogues?.[npc.id]?.disposition, -5, 5, 0);
+  for (const [id, t] of Object.entries(room.npcDialogues || {})) {
+    if (!(id in out)) out[id] = clampInt(t?.disposition, -5, 5, 0);
+  }
+  return out;
+}
+function restoreNpcDispositions(room, dispositions) {
+  if (!dispositions || typeof dispositions !== "object") return;
+  if (!room.npcDialogues || typeof room.npcDialogues !== "object") room.npcDialogues = {};
+  const catalog = new Map(npcCatalog(room).map((n) => [n.id, n]));
+  for (const [id, disp] of Object.entries(dispositions)) {
+    const thread = room.npcDialogues[id] || { npcId: id, name: catalog.get(id)?.name || id, disposition: 0, messages: [] };
+    thread.disposition = clampInt(disp, -5, 5, 0);
+    room.npcDialogues[id] = thread;
+  }
+}
+// 戰鬥單位對應 npcCatalog id：monsterId（library-/custom- 前綴）或名稱（去編號、去 NPC・前綴）
+function catalogNpcForEntry(room, entry) {
+  if (!entry?.isNpc) return null;
+  const catalog = npcCatalog(room);
+  const byId = new Map(catalog.map((n) => [n.id, n]));
+  if (entry.monsterId) {
+    const hit = byId.get(entry.monsterId) || byId.get(`library-${entry.monsterId}`) || byId.get(`custom-${entry.monsterId}`);
+    if (hit) return hit;
+  }
+  const name = String(entry.name || "").replace(/\s+\d+$/, "").trim();
+  return catalog.find((n) => n.name === name) || catalog.find((n) => n.name === name.replace(/^NPC・/, "")) || null;
 }
 function findWorldLocation(room, name, create = false) {
   const q = clampStr(name, 80).trim();
@@ -1189,7 +1252,7 @@ export function applyAiActions(room, actions, opts = {}) {
   const preState = stripLargeData(deepClone({
     characters: room.characters, combat: room.combat, lootPool: room.lootPool,
     quests: room.quests, pendingRolls: room.pendingRolls, rolls: room.rolls,
-    worldState: room.worldState, npcDialogues: room.npcDialogues,
+    worldState: room.worldState, npcDispositions: npcDispositionsSnapshot(room),
     lastEncounterMaxCr: room.lastEncounterMaxCr || 0,
   }));
   for (const a of list) {
@@ -1446,9 +1509,11 @@ export function applyAiActions(room, actions, opts = {}) {
         done(a, `陣營「${fac.name}」聲望 ${fac.reputation > 0 ? "+" : ""}${fac.reputation}`);
       } else if (a.type === "item_transfer") {
         const itemName = clampStr(a.item, 80).trim();
-        const item = room.worldState.items.find((it) => it.name === itemName || it.id === itemName);
-        if (!item) { reject(a, `找不到物品「${itemName}」；物品不能憑空生成，新物品只能透過 loot`); continue; }
         const from = resolveOwner(room, a.from);
+        // 同名物品先用名稱+from 的 owner 找，找不到才退回只用名稱（再由下方 owner 檢查拒絕）
+        const candidates = room.worldState.items.filter((it) => it.name === itemName || it.id === itemName);
+        const item = (from && candidates.find((it) => it.ownerType === from.ownerType && it.ownerId === from.ownerId)) || candidates[0];
+        if (!item) { reject(a, `找不到物品「${itemName}」；物品不能憑空生成，新物品只能透過 loot`); continue; }
         const currentLabel = ownerLabel(room, item.ownerType, item.ownerId);
         if (!from || from.ownerType !== item.ownerType || from.ownerId !== item.ownerId) {
           reject(a, `物品「${item.name}」目前屬於「${currentLabel}」，與 from「${clampStr(a.from, 80)}」不符`); continue;
@@ -3720,6 +3785,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         if (combatWon) {
           const loot = rollLootItems({ cr: maxCr || 1, scenarioId: room.adventure.id });
           room.lootPool.push(...loot);
+          for (const it of loot) registerWorldItem(room, it, "party", "party");
           room.messages.push({ id: uid(), at: now(), author: "系統", kind: "loot", text: `⚖ 戰利品出現：${loot.map((x) => x.kind === "貨幣" ? `${x.qty} gp` : `${x.name}（${x.rarity}）`).join("、")}。到角色頁戰利品池領取。` });
         }
         if (combatWon) {
@@ -4140,6 +4206,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         if (!isHost) return { room, status: 403, data: { error: "只有 DM 能擲戰利品" } };
         const loot = rollLootItems({ cr: Math.min(30, Math.max(0, parseFloat(body.cr) || 1)), scenarioId: room.adventure.id, count: body.count });
         room.lootPool.push(...loot);
+        for (const it of loot) registerWorldItem(room, it, "party", "party");
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "loot", text: `⚖ DM 擲出戰利品：${loot.map((x) => x.kind === "貨幣" ? `${x.qty} gp` : `${x.name}（${x.rarity}）`).join("、")}。` });
       } else if (body.action === "grant") {
         if (!isHost) return { room, status: 403, data: { error: "只有 DM 能發放物品" } };
@@ -4148,8 +4215,8 @@ export async function handleRoomOp(room, op, body, env, hooks) {
           qty: clampInt(body.qty, 1, 999, 1), value: clampInt(body.value, 0, 999999, 0), notes: clampStr(body.notes, 200), source: "grant" };
         if (item.kind === "貨幣") item.name = "金幣";
         const target = body.characterId ? room.characters.find((x) => x.id === body.characterId) : null;
-        if (target) { addItemToCharacter(target, item); room.messages.push({ id: uid(), at: now(), author: "系統", kind: "loot", text: `⚖ DM 發放 ${item.kind === "貨幣" ? item.qty + " gp" : item.name} 給 ${target.name}。` }); }
-        else room.lootPool.push(item);
+        if (target) { addItemToCharacter(target, item); registerWorldItem(room, item, "character", target.id); room.messages.push({ id: uid(), at: now(), author: "系統", kind: "loot", text: `⚖ DM 發放 ${item.kind === "貨幣" ? item.qty + " gp" : item.name} 給 ${target.name}。` }); }
+        else { room.lootPool.push(item); registerWorldItem(room, item, "party", "party"); }
       } else if (body.action === "claim") {
         const ch = myChar();
         if (!ch) return { room, status: 400, data: { error: "先建立角色才能領取戰利品" } };
@@ -4157,6 +4224,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         if (idx < 0) return { room, status: 404, data: { error: "這件戰利品已被領取或不存在" } };
         const [item] = room.lootPool.splice(idx, 1);
         addItemToCharacter(ch, item);
+        registerWorldItem(room, item, "character", ch.id);
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "loot", text: `⚖ ${ch.name} 領取了 ${item.kind === "貨幣" ? item.qty + " gp" : `${item.name}（${item.rarity}）`}。` });
         await recordAccountEvent(env, player.accountUsername, (acct) => {
           acct.stats.lootClaimed += 1;
@@ -4167,6 +4235,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       } else if (body.action === "remove") {
         if (!isHost) return { room, status: 403, data: { error: "只有 DM 能移除戰利品" } };
         room.lootPool = room.lootPool.filter((x) => x.id !== body.itemId);
+        removeWorldItem(room, (it) => it.id === body.itemId);
       } else if (body.action === "buy") {
         if (!room.shopOpen && !isHost) return { room, status: 400, data: { error: "商店尚未開啟，請 DM 在設定開啟（城鎮場景）" } };
         const ch = myChar();
@@ -4189,7 +4258,10 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         const goods = SHOP_ITEMS.find((x) => x.name === name) || LOOT_POOL.find((x) => x.name === name);
         const price = Math.max(1, Math.floor(((goods?.price ?? goods?.value ?? 10)) / 2));
         found.qty -= 1;
-        if (found.qty <= 0) ch.equipmentItems = ch.equipmentItems.filter((x) => x !== found);
+        if (found.qty <= 0) {
+          ch.equipmentItems = ch.equipmentItems.filter((x) => x !== found);
+          removeWorldItem(room, (it) => it.name === name && it.ownerType === "character" && it.ownerId === ch.id);
+        }
         ch.currency.gp = Math.min(999999, (ch.currency.gp || 0) + price);
         ch.inventory = ch.equipmentItems.map((x) => `${x.name} x${x.qty}`).join("、").slice(0, 500);
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "loot", text: `⚖ ${ch.name} 賣掉 ${name}，得到 ${price} gp。` });
@@ -4364,7 +4436,10 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         if (Array.isArray(pre.rolls)) room.rolls = pre.rolls;
         if (pre.lastEncounterMaxCr !== undefined) room.lastEncounterMaxCr = pre.lastEncounterMaxCr;
         if (pre.worldState) room.worldState = pre.worldState;
-        if (pre.npcDialogues) room.npcDialogues = pre.npcDialogues;
+        // 只還原好感度，不動 messages（之後新增的 NPC 對話保留）；舊 audit 的 npcDialogues 也只取 disposition
+        if (pre.npcDispositions) restoreNpcDispositions(room, pre.npcDispositions);
+        else if (pre.npcDialogues) restoreNpcDispositions(room, Object.fromEntries(
+          Object.entries(pre.npcDialogues).map(([id, t]) => [id, t?.disposition])));
         entry.undone = true;
         ensureRoomShape(room);
         systemMsg(room, `↩ 房主復原了上一次 AI 結算：${entry.summary}`);

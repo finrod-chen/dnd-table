@@ -2390,6 +2390,88 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
       const sceneRes = await runOp(store, "scene", { token, kind: "scene", prompt: "碼頭" }, envImg);
       check("圖片 API fetch 帶 AbortSignal timeout", sceneRes.status === 200 && imgSignal instanceof AbortSignal);
     }
+    // 18) 物品歸屬同步 / undo 只還原好感 / 同名轉交 / 戰鬥擊殺 NPC 標記死亡
+    {
+      const { applyAiActions: applyWs2 } = await import("../src/worker.js");
+      const { store, token } = await makeStore("歸屬同步房", true);
+      const view = await runOp(store, "view", { token });
+      const npc = view.data.room.npcs[0];
+      let room = clone(store.get());
+      room.characters.push({ id: "char-sync", name: "阿嵐", ownerId: room.hostId, hp: 10, maxHp: 10, ac: 14, level: 1, xp: 0, equipmentItems: [], currency: { gp: 0, sp: 0, cp: 0 }, inventory: "" });
+      store.set(room);
+      // DM grant 進 lootPool 登記隊伍持有；claim 後 owner 變角色；sell 後從 worldState 移除
+      await runOp(store, "loot", { token, action: "grant", name: "同步鑰匙", kind: "奇物", qty: 1, value: 10 });
+      const poolItem = store.get().lootPool.find((x) => x.name === "同步鑰匙");
+      check("DM grant 入池登記 worldState 隊伍持有", !!poolItem
+        && store.get().worldState.items.some((it) => it.id === poolItem.id && it.ownerType === "party"));
+      await runOp(store, "loot", { token, action: "claim", itemId: poolItem.id, characterId: "char-sync" });
+      check("loot claim 後 owner 變成該角色", store.get().worldState.items.find((it) => it.id === poolItem.id)?.ownerType === "character"
+        && store.get().worldState.items.find((it) => it.id === poolItem.id)?.ownerId === "char-sync");
+      await runOp(store, "loot", { token, action: "sell", name: "同步鑰匙", characterId: "char-sync" });
+      check("sell 後從 worldState 移除", !store.get().worldState.items.some((it) => it.id === poolItem.id));
+      // DM grant 直接給角色登記角色持有；DM roll 非金幣登記隊伍；loot remove 同步刪除
+      await runOp(store, "loot", { token, action: "grant", name: "登記短劍", kind: "武器", qty: 1, value: 10, characterId: "char-sync" });
+      check("DM grant 給角色登記角色持有", store.get().worldState.items.some((it) => it.name === "登記短劍" && it.ownerType === "character" && it.ownerId === "char-sync"));
+      await runOp(store, "loot", { token, action: "roll", cr: 1 });
+      const rolled = store.get().lootPool.filter((x) => x.kind !== "貨幣");
+      check("DM roll 非金幣戰利品登記 worldState", rolled.length > 0
+        && rolled.every((x) => store.get().worldState.items.some((it) => it.id === x.id && it.ownerType === "party")));
+      await runOp(store, "loot", { token, action: "remove", itemId: rolled[0].id });
+      check("loot remove 同步刪除 worldState 項目", !store.get().worldState.items.some((it) => it.id === rolled[0].id));
+      // 同名物品依 from 正確轉交（先名稱+from，找不到才退回名稱）
+      room = clone(store.get());
+      room.worldState.items = [
+        { id: "key-party", name: "銀鑰匙", ownerType: "party", ownerId: "party" },
+        { id: "key-npc", name: "銀鑰匙", ownerType: "npc", ownerId: npc.id },
+      ];
+      let res = applyWs2(room, [{ type: "item_transfer", item: "銀鑰匙", from: npc.name, to: "阿嵐" }]);
+      check("同名物品依 from 正確轉交", res.applied.length === 1
+        && room.worldState.items.find((it) => it.id === "key-npc").ownerType === "character"
+        && room.worldState.items.find((it) => it.id === "key-party").ownerType === "party");
+      store.set(room);
+      // undo 只還原好感度，不刪除之後新增的 NPC 對話；preState 不 clone 整個 npcDialogues
+      room = clone(store.get());
+      applyWs2(room, [{ type: "npc_update", name: npc.name, dispositionDelta: 1 }]);
+      const audit = room.actionAudit.at(-1);
+      check("preState 存 npcDispositions 不存 npcDialogues", !!audit.preState.npcDispositions && !("npcDialogues" in audit.preState));
+      room.npcDialogues[npc.id].messages.push({ id: "later-msg", at: new Date().toISOString(), from: "player", author: "阿嵐", text: "undo 之後才新增的對話" });
+      store.set(room);
+      const undoRes = await runOp(store, "directorTools", { token, action: "undoAction" });
+      check("undo 還原好感且不刪之後新增對話", undoRes.status === 200
+        && store.get().npcDialogues[npc.id].disposition === 0
+        && store.get().npcDialogues[npc.id].messages.some((m) => m.id === "later-msg"));
+      // 舊 audit（preState 含 npcDialogues）undo 也只取 disposition
+      room = clone(store.get());
+      room.npcDialogues[npc.id].disposition = 3;
+      room.actionAudit.push({ id: "old-audit", at: new Date().toISOString(), summary: "舊結算", rejected: [], undone: false,
+        preState: { characters: clone(room.characters), combat: clone(room.combat), lootPool: clone(room.lootPool), quests: clone(room.quests),
+          pendingRolls: clone(room.pendingRolls), rolls: clone(room.rolls), worldState: clone(room.worldState),
+          npcDialogues: { [npc.id]: { npcId: npc.id, name: npc.name, disposition: -2, messages: [{ id: "old-msg", text: "舊對話" }] } },
+          lastEncounterMaxCr: 0 } });
+      store.set(room);
+      const oldUndo = await runOp(store, "directorTools", { token, action: "undoAction" });
+      check("舊 audit undo 只還原 disposition 保留新對話", oldUndo.status === 200
+        && store.get().npcDialogues[npc.id].disposition === -2
+        && store.get().npcDialogues[npc.id].messages.some((m) => m.id === "later-msg"));
+      // 戰鬥擊殺對應 npcCatalog 的單位：worldState 標記死亡 + audit（劇本 NPC 與庫內 NPC 各一）
+      room = clone(store.get());
+      room.combat = { active: true, round: 1, turnIndex: 0, xpAwarded: false, xpAwardedIds: [], entries: [
+        { id: "e-char", name: "阿嵐", initiative: 18, hp: 10, maxHp: 10, ac: 14, conditions: "", isNpc: false, characterId: "char-sync", cr: 0, monsterId: null, attacks: "" },
+        { id: "e-npc", name: npc.name, initiative: 12, hp: 5, maxHp: 5, ac: 12, conditions: "", isNpc: true, characterId: null, cr: 0, monsterId: null, attacks: "" },
+      ] };
+      store.set(room);
+      await runOp(store, "combat", { token, action: "update", entryId: "e-npc", hp: 0 });
+      check("戰鬥擊殺 NPC 標記 worldState 死亡並記 audit", store.get().worldState.npcs[npc.id]?.alive === false
+        && store.get().actionAudit.some((a) => a.summary.includes(npc.name) && a.summary.includes("已死亡")));
+      room = clone(store.get());
+      room.combat = { active: true, round: 1, turnIndex: 0, xpAwarded: false, xpAwardedIds: [], entries: [
+        { id: "e-char2", name: "阿嵐", initiative: 18, hp: 10, maxHp: 10, ac: 14, conditions: "", isNpc: false, characterId: "char-sync", cr: 0, monsterId: null, attacks: "" },
+        { id: "e-inn", name: "NPC・旅店老闆", initiative: 10, hp: 8, maxHp: 8, ac: 10, conditions: "", isNpc: true, characterId: null, cr: 0, monsterId: "npc-innkeeper", attacks: "" },
+      ] };
+      store.set(room);
+      await runOp(store, "combat", { token, action: "update", entryId: "e-inn", hp: 0 });
+      check("戰鬥擊殺庫內 NPC 標記死亡（library id）", store.get().worldState.npcs["library-npc-innkeeper"]?.alive === false);
+    }
     globalThis.fetch = realFetch;
   }
 
