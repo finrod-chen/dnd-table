@@ -48,3 +48,14 @@ new_sqlite_classes = ["RoomDO"]
 #   wrangler secret put SESSION_SECRET
 #   wrangler secret put TTS_API_KEY   # 只有 TTS_PROVIDER 不是 browser 時需要
 #   wrangler secret put IMAGE_API_KEY # 非 MartLLM 圖片 API 才需要；MartLLM 圖片會沿用 AI_API_KEY（Dashboard plain vars: IMAGE_PROVIDER/IMAGE_BASE_URL/IMAGE_MODEL）
+
+# Worker Previews（PR 分支 npx wrangler preview）：previews 不繼承正式設定，
+# 缺此區塊 preview build 會直接失敗。ROOMS 由 Cloudflare 為每個 Preview
+# 自動配獨立 DO namespace；ACCOUNTS 綁獨立的 preview KV，不共用正式帳號資料。
+[[previews.durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomDO"
+
+[[previews.kv_namespaces]]
+binding = "ACCOUNTS"
+id = "e7c0d402584c409687553a6d5e35d9bb"
