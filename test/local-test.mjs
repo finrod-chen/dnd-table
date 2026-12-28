@@ -2123,6 +2123,91 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
       rr = await call(env, "GET", `/api/rooms/${ctxCode}`, null, { "x-player-token": ctxToken });
       check("ctx 背景 recap 完成後提要出現", rr.data.room.recaps.length === 1 && rr.data.room.storyMemory.summary.includes("ctx 背景"));
     }
+    // 10) AI 回合互斥：兩個同時的 AI DM 請求只結算一次，撞到回 409
+    {
+      const { store, token } = await makeStore("互斥房", true);
+      let resolveAi;
+      handlers = [() => new Promise((res) => { resolveAi = () => res(jsonRes("鐘聲只響一次。\n```actions\n" + JSON.stringify([{ type: "quest", title: "互斥任務", detail: "只加一次", status: "active" }]) + "\n```")); })];
+      const callsBefore = bgCaptured.length;
+      const first = runOp(store, "ai", { token, mode: "dm", prompt: "推進劇情" });
+      for (let i = 0; i < 50 && !resolveAi; i++) await new Promise((r) => setImmediate(r));
+      check("AI 回合 claim 已落盤", !!store.get()._aiTurnInFlight?.claimId && Number.isFinite(store.get()._aiTurnInFlight.startedAt));
+      const second = await runOp(store, "ai", { token, mode: "dm", prompt: "同時推進" });
+      check("同時第二個 AI DM 請求回 409", second.status === 409 && second.data.error === "AI 正在回應中，請稍候", JSON.stringify(second.data));
+      resolveAi();
+      const firstRes = await first;
+      const after = store.get();
+      check("兩個同時 AI DM 只結算一次", firstRes.status === 200 && bgCaptured.length === callsBefore + 1
+        && after.messages.filter((m) => m.kind === "ai" && m.text.includes("鐘聲只響一次")).length === 1
+        && after.quests.filter((q) => q.title === "互斥任務").length === 1
+        && after.aiCalls.length === 1 && !after._aiTurnInFlight);
+      // 失敗也釋放自己的 claim，之後可再呼叫
+      handlers = [() => { throw new Error("AI 掛了"); }, () => jsonRes("恢復後的敘事。")];
+      const failed = await runOp(store, "ai", { token, mode: "dm", prompt: "推進" });
+      check("AI 失敗釋放 claim", failed.status === 502 && !store.get()._aiTurnInFlight);
+      const recovered = await runOp(store, "ai", { token, mode: "dm", prompt: "再推進" });
+      check("claim 釋放後 AI 可再呼叫", recovered.status === 200 && store.get().messages.some((m) => m.text.includes("恢復後的敘事")));
+    }
+    // 11) claim 逾時回收：逾 2 分鐘的舊 claim 不擋新回合；未逾時仍擋
+    {
+      const { store, token } = await makeStore("回收房", true);
+      const stale = clone(store.get());
+      stale._aiTurnInFlight = { claimId: "stale-claim", startedAt: Date.now() - 121_000 };
+      store.set(stale);
+      handlers = [() => jsonRes("回收後推進。")];
+      const res = await runOp(store, "ai", { token, mode: "dm", prompt: "推進" });
+      check("claim 逾 2 分鐘可回收", res.status === 200 && store.get().messages.some((m) => m.text.includes("回收後推進")) && !store.get()._aiTurnInFlight);
+      const fresh = clone(store.get());
+      fresh._aiTurnInFlight = { claimId: "fresh-claim", startedAt: Date.now() - 60_000 };
+      store.set(fresh);
+      const callsBefore = bgCaptured.length;
+      const blocked = await runOp(store, "ai", { token, mode: "dm", prompt: "推進" });
+      check("未逾時 claim 仍擋 AI 回合", blocked.status === 409 && bgCaptured.length === callsBefore
+        && store.get()._aiTurnInFlight.claimId === "fresh-claim");
+    }
+    // 12) recap 退避訊息門檻倍增：failures=2 需 +40 則（+20 不夠）、failures=5 上限 200
+    {
+      const { store } = await makeStore("退避門檻房");
+      seedMessages(store, 5);
+      const mkRoom = (failures, extra) => {
+        const room = clone(store.get());
+        room.recapFailures = failures;
+        room.lastRecapFailureAt = Date.now();
+        room.lastRecapFailureMsgSeq = room.messages.length;
+        for (let i = 0; i < extra; i++) room.messages.push({ id: `thr-${failures}-${i}`, at: new Date().toISOString(), author: "DM", kind: "chat", text: `門檻訊息 ${i}` });
+        return room;
+      };
+      const callsBefore = bgCaptured.length;
+      let attempt = await maybeAutoRecap(mkRoom(2, 20), envBg, "combat-end", store.hooks);
+      check("退避門檻倍增（2 次失敗 +20 則仍退避）", attempt.skipped && attempt.reason === "backoff" && bgCaptured.length === callsBefore);
+      handlers = [() => jsonRes(recapJson("+40 則重試 summary。"))];
+      attempt = await maybeAutoRecap(mkRoom(2, 40), envBg, "combat-end", store.hooks);
+      check("退避門檻倍增（2 次失敗 +40 則可重試）", attempt.ok === true);
+      attempt = await maybeAutoRecap(mkRoom(5, 199), envBg, "combat-end", store.hooks);
+      check("退避訊息門檻上限 200（5 次失敗 +199 仍退避）", attempt.skipped && attempt.reason === "backoff");
+      handlers = [() => jsonRes(recapJson("+200 則重試 summary。"))];
+      attempt = await maybeAutoRecap(mkRoom(5, 200), envBg, "combat-end", store.hooks);
+      check("退避訊息門檻上限 200（+200 可重試）", attempt.ok === true);
+    }
+    // 13) recap 空 threads 保留舊線索；非空才替換
+    {
+      const { store, token } = await makeStore("空線索房");
+      seedMessages(store, 5);
+      const seeded = clone(store.get());
+      seeded.storyMemory = { summary: "舊 summary。", threads: "鐘樓的鑰匙下落不明\n失蹤的漁夫", npcNotes: "" };
+      store.set(seeded);
+      handlers = [() => jsonRes(recapJson("新 summary。", { threads: [] }))];
+      let res = await runOp(store, "recap", { token, action: "generate" });
+      check("recap 空 threads 不清空線索", res.status === 200
+        && store.get().storyMemory.threads.includes("鐘樓的鑰匙") && store.get().storyMemory.summary.includes("新 summary"));
+      const more = clone(store.get());
+      more.messages.push({ id: "threads-fresh", at: new Date().toISOString(), author: "DM", kind: "chat", text: "鑰匙找到了" });
+      store.set(more);
+      handlers = [() => jsonRes(recapJson("更新 summary。", { threads: ["失蹤的漁夫"] }))];
+      res = await runOp(store, "recap", { token, action: "generate" });
+      check("recap 非空 threads 替換舊線索", res.status === 200
+        && store.get().storyMemory.threads === "失蹤的漁夫");
+    }
     globalThis.fetch = realFetch;
   }
 
