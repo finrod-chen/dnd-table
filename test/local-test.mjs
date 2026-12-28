@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v19", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v19"));
+check("service worker served v20", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v20"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -646,7 +646,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
   check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  check("SW 快取 v19", sw.includes("dicetower-shell-v19"));
+  check("SW 快取 v20", sw.includes("dicetower-shell-v20"));
 }
 
 // ---- 自動回合流程 turnFlow 狀態機 ----
@@ -982,7 +982,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("發言身分輪詢保留+頂欄不換行", html.includes("speakPrev") && html.includes(".room-slim{flex-wrap:nowrap"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v19 前後端一致", sw.includes("dicetower-shell-v19") && workerSrc.includes("dicetower-shell-v19") && !sw.includes("dicetower-shell-v8"));
+  check("SW v20 前後端一致", sw.includes("dicetower-shell-v20") && workerSrc.includes("dicetower-shell-v20") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1021,7 +1021,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("手動朗讀走 speakText", html.includes("await speakText(m.text,m.id)") && html.includes('data-speak='));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v19 前後端一致", sw.includes("dicetower-shell-v19") && workerSrc.includes("dicetower-shell-v19") && !sw.includes("dicetower-shell-v8"));
+  check("SW v20 前後端一致", sw.includes("dicetower-shell-v20") && workerSrc.includes("dicetower-shell-v20") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1286,7 +1286,7 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   }
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v19 前後端一致", sw.includes("dicetower-shell-v19") && workerSrc.includes("dicetower-shell-v19"));
+  check("SW v20 前後端一致", sw.includes("dicetower-shell-v20") && workerSrc.includes("dicetower-shell-v20"));
 }
 
 // ---- QA 2026-12-26: 圖片輪詢瘦身 / preset / since ----
@@ -1331,7 +1331,7 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   check("動畫 prefers-reduced-motion", html.includes("@media(prefers-reduced-motion:reduce)") && html.includes(".embers{display:none}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v19 前後端一致", sw.includes("dicetower-shell-v19") && workerSrc.includes("dicetower-shell-v19"));
+  check("SW v20 前後端一致", sw.includes("dicetower-shell-v20") && workerSrc.includes("dicetower-shell-v20"));
 }
 
 // ---- 劇本左右滑動輪播 2026-12-26 ----
@@ -1351,7 +1351,7 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   check("輪播 aria listbox/option", html.includes('role="listbox"') && html.includes('role="option"') && html.includes('aria-selected="${selected}"'));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v19 前後端一致", sw.includes("dicetower-shell-v19") && workerSrc.includes("dicetower-shell-v19"));
+  check("SW v20 前後端一致", sw.includes("dicetower-shell-v20") && workerSrc.includes("dicetower-shell-v20"));
 }
 
 // ---- 劇本預覽卡 + 詳情彈窗開團 2026-12-26 ----
@@ -1375,7 +1375,191 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   check("開團壞 Discord 連結 400", dr.status === 400, JSON.stringify(dr.data).slice(0,200));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v19 前後端一致", sw.includes("dicetower-shell-v19") && workerSrc.includes("dicetower-shell-v19"));
+  check("SW v20 前後端一致", sw.includes("dicetower-shell-v20") && workerSrc.includes("dicetower-shell-v20"));
+}
+
+
+// ---- 導演工具 / 悄悄話 / 結構化結算 / 行動卡 v20 ----
+{
+  const { parseAiActions } = await import("../src/worker.js");
+  const parsed = parseAiActions("敘事。\n```actions\n[{\"type\":\"xp\",\"target\":\"all\",\"amount\":10}]\n```");
+  check("parseAiActions 剝除區塊", parsed.text === "敘事。" && parsed.actions.length === 1 && parsed.actions[0].type === "xp");
+  check("parseAiActions 無效 JSON 忽略", parseAiActions("文\n```actions\n{bad json\n```").actions.length === 0);
+
+  let dr = await call(env, "POST", "/api/rooms", { name: "導演房", hostName: "DM2", aiDm: true });
+  const dc2 = dr.data.code, dh = dr.data.token;
+  check("新房 seeded beats/quests", dr.data.room.beats.length === 3 && dr.data.room.beats[0].status === "current" && dr.data.room.quests[0].source === "beat:0" && dr.data.room.quests[0].status === "active", JSON.stringify(dr.data.room.beats));
+  dr = await call(env, "POST", `/api/rooms/${dc2}/join`, { displayName: "阿友" });
+  const df = dr.data.token, dfId = dr.data.playerId;
+  dr = await call(env, "POST", `/api/rooms/${dc2}/join`, { displayName: "阿三" });
+  const d3 = dr.data.token, d3Id = dr.data.playerId;
+  dr = await call(env, "POST", `/api/rooms/${dc2}/characters`, { token: df, character: { name: "劍客", ancestry: "人類", className: "戰士", level: 1, abilities: { str: 16, dex: 14, con: 12, int: 16, wis: 10, cha: 10 }, hp: 5, maxHp: 20, ac: 12, equipmentItems: [{ name: "治療藥水", qty: 1 }] } });
+  const dChar = dr.data.character.id;
+  check("導演房建角含藥水", dr.status === 200 && dr.data.character.equipmentItems.some((i) => i.name === "治療藥水"));
+
+  // 悄悄話：只有寄件/收件看得到，房主不在其中也看不到；不標記行動；匯出不含
+  dr = await call(env, "POST", `/api/rooms/${dc2}/messages`, { token: df, kind: "whisper", toPlayerId: d3Id, text: "秘密悄悄話XYZ" });
+  check("悄悄話寄出不標記行動", dr.status === 200 && dr.data.acted === false && dr.data.room.messages.some((m) => m.kind === "whisper" && m.toName === "阿三"));
+  dr = await call(env, "GET", `/api/rooms/${dc2}`, null, { "x-player-token": dh });
+  check("房主看不到他人悄悄話", !JSON.stringify(dr.data.room.messages).includes("秘密悄悄話XYZ"));
+  dr = await call(env, "GET", `/api/rooms/${dc2}`, null, { "x-player-token": d3 });
+  check("收件者看得到悄悄話", dr.data.room.messages.some((m) => m.kind === "whisper" && m.fromPlayerId === dfId));
+  dr = await call(env, "POST", `/api/rooms/${dc2}/messages`, { token: df, kind: "whisper", toPlayerId: dfId, text: "自言自語" });
+  check("悄悄話給自己 400", dr.status === 400);
+  dr = await call(env, "POST", `/api/rooms/${dc2}/lifecycle`, { token: dh, action: "export" });
+  check("匯出不含他人悄悄話", !JSON.stringify(dr.data.export).includes("秘密悄悄話XYZ"));
+
+  // 釘選記憶上限（則數/總字數，拒絕不默默淘汰）+ 權限
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: df, action: "pin", text: "記住潮汐表" });
+  const pinId = dr.data.room.pinnedMemory.at(-1).id;
+  check("玩家可釘選", dr.status === 200 && dr.data.room.pinnedMemory.length === 1);
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: d3, action: "unpin", pinId });
+  check("他人取消釘選 403", dr.status === 403);
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: dh, action: "pin", text: "x".repeat(2000) });
+  check("釘選總字數超限 400", dr.status === 400);
+  for (let i = 2; i <= 10; i++) dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: dh, action: "pin", text: `釘選${i}` });
+  check("釘選達 10 則", dr.data.room.pinnedMemory.length === 10);
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: dh, action: "pin", text: "第十一則" });
+  check("釘選第 11 則 400", dr.status === 400);
+  dr = await call(env, "GET", `/api/rooms/${dc2}`, null, { "x-player-token": dh });
+  for (const pin of [...dr.data.room.pinnedMemory]) {
+    if (pin.text !== "記住潮汐表") dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: dh, action: "unpin", pinId: pin.id });
+  }
+  check("房主清理釘選保留一則", dr.data.room.pinnedMemory.length === 1);
+
+  // 快照 / 倒帶 + 安全快照 + 不踢人
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: df, action: "snapshot", label: "玩家快照" });
+  check("玩家快照 403", dr.status === 403);
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: dh, action: "snapshot", label: "出發前" });
+  const snapId = dr.data.snapshot.id;
+  check("房主快照且 view 不含 state", dr.status === 200 && !JSON.stringify(dr.data.room.snapshots).includes('"state"'));
+  dr = await call(env, "POST", `/api/rooms/${dc2}/messages`, { token: df, kind: "ooc", text: "快照後訊息ABC" });
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: dh, action: "rewind", snapshotId: snapId });
+  check("倒帶移除快照後訊息", dr.status === 200 && !JSON.stringify(dr.data.room.messages).includes("快照後訊息ABC"));
+  check("倒帶保留安全快照與全員", dr.data.room.snapshots.some((x) => x.label === "倒帶前安全快照") && dr.data.room.players.length === 3);
+  dr = await call(env, "GET", `/api/rooms/${dc2}`, null, { "x-player-token": df });
+  check("玩家 view snapshots 為空", Array.isArray(dr.data.room.snapshots) && dr.data.room.snapshots.length === 0);
+
+  // 導演指示：host-only、pending 旗標、AI 消耗
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: df, action: "director", text: "玩家指示" });
+  check("玩家導演指示 403", dr.status === 403);
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: dh, action: "director", text: "秘密導演指示ABC" });
+  check("房主導演指示 pending", dr.status === 200 && dr.data.room.director.pending === true && dr.data.room.director.text === "秘密導演指示ABC");
+  dr = await call(env, "GET", `/api/rooms/${dc2}`, null, { "x-player-token": df });
+  check("玩家只見 directorPending 不見內容", dr.data.room.director === null && dr.data.room.directorPending === true && !JSON.stringify(dr.data.room).includes("秘密導演指示ABC"));
+
+  const captured = [];
+  const queue = [];
+  globalThis.fetch = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    captured.push(body);
+    return new Response(JSON.stringify({ text: queue.shift() || "敘事推進。" }), { headers: { "content-type": "application/json" } });
+  };
+  const envMock = { ...env, AI_PROVIDER: "n8n-webhook", N8N_AI_WEBHOOK_URL: "https://example.invalid/webhook" };
+  queue.push("霧裡傳來鐘聲，劍客感到一陣寒意。\n```actions\n" + JSON.stringify([
+    { type: "request_roll", characterName: "劍客", label: "察覺檢定", ability: "wis", dc: 5, modifier: 10 },
+    { type: "damage", target: "劍客", amount: 3 },
+    { type: "loot", items: [{ name: "星圖寶石", qty: 1 }, { gp: 50 }] },
+    { type: "xp", target: "劍客", amount: 100 },
+    { type: "quest", title: "找老陶", detail: "在漲潮前找到守燈人", status: "active" },
+  ]) + "\n```");
+  dr = await call(envMock, "POST", `/api/rooms/${dc2}/ai`, { token: dh, mode: "dm", prompt: "推進劇情" });
+  check("AI context 注入導演指示與釘選", captured.at(-1).context.includes("秘密導演指示ABC") && captured.at(-1).context.includes("記住潮汐表"));
+  check("AI context 不含悄悄話", !captured.at(-1).prompt.includes("秘密悄悄話XYZ"));
+  check("導演指示被消耗", dr.data.room.director.pending === false && dr.data.room.directorPending === false);
+  check("系統訊息只說導演已安排", dr.data.room.messages.some((m) => m.text.includes("導演已安排了某件事")) && !JSON.stringify(dr.data.room.messages).includes("秘密導演指示ABC"));
+  const aiMsg = dr.data.room.messages.find((m) => m.kind === "ai");
+  check("actions 區塊不顯示", aiMsg && !aiMsg.text.includes("request_roll") && !aiMsg.text.includes("```"));
+  check("結構化結算 pendingRoll/damage/loot/xp/quest", dr.data.room.pendingRolls.length === 1 && dr.data.room.pendingRolls[0].status === "pending"
+    && dr.data.room.characters.find((c) => c.id === dChar).hp === 2
+    && dr.data.room.lootPool.some((x) => x.name === "星圖寶石") && dr.data.room.lootPool.some((x) => x.name === "金幣" && x.qty === 50)
+    && dr.data.room.characters.find((c) => c.id === dChar).xp === 100
+    && dr.data.room.quests.some((q) => q.title === "找老陶"), JSON.stringify(dr.data.room.pendingRolls));
+  check("actionAudit host-only 且不含 preState", dr.data.room.actionAudit.length >= 1 && !JSON.stringify(dr.data.room).includes("preState"));
+  const pendingId = dr.data.room.pendingRolls[0].id;
+  dr = await call(env, "GET", `/api/rooms/${dc2}`, null, { "x-player-token": df });
+  check("玩家 view actionAudit 為空", dr.data.room.actionAudit.length === 0);
+
+  // 待擲檢定結算權限與結果
+  dr = await call(env, "POST", `/api/rooms/${dc2}/roll`, { token: d3, pendingRollId: pendingId });
+  check("他人擲待擲檢定 403", dr.status === 403);
+  dr = await call(env, "POST", `/api/rooms/${dc2}/roll`, { token: df, pendingRollId: pendingId });
+  check("待擲檢定結算成功", dr.status === 200 && dr.data.pendingRoll.status === "done" && dr.data.pendingRoll.success === true && dr.data.pendingRoll.result >= 11, JSON.stringify(dr.data.pendingRoll));
+
+  // undo 復原 AI 結算
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: df, action: "undoAction" });
+  check("玩家 undo 403", dr.status === 403);
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: dh, action: "undoAction" });
+  check("undo 復原 hp/xp/loot/quest/pendingRolls", dr.status === 200
+    && dr.data.room.characters.find((c) => c.id === dChar).hp === 5
+    && dr.data.room.characters.find((c) => c.id === dChar).xp === 0
+    && !dr.data.room.lootPool.some((x) => x.name === "星圖寶石")
+    && !dr.data.room.quests.some((q) => q.title === "找老陶")
+    && dr.data.room.pendingRolls.length === 0
+    && dr.data.room.actionAudit.at(-1).undone === true, JSON.stringify(dr.data.room.actionAudit));
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: dh, action: "undoAction" });
+  check("無可復原結算 400", dr.status === 400);
+
+  // 任務 / 節拍
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: df, action: "questAdd", title: "玩家任務" });
+  check("玩家 questAdd 403", dr.status === 403);
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: dh, action: "questAdd", title: "新任務", detail: "測試" });
+  const nq = dr.data.room.quests.find((q) => q.title === "新任務");
+  check("questAdd active", !!nq && nq.status === "active");
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: dh, action: "questUpdate", questId: nq.id, status: "done" });
+  check("questUpdate done", dr.data.room.quests.find((q) => q.id === nq.id).status === "done");
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: dh, action: "beatUpdate", actIndex: 0, status: "done" });
+  check("beat done 連動 quest done", dr.data.room.beats[0].status === "done" && dr.data.room.quests.find((q) => q.source === "beat:0").status === "done");
+  dr = await call(env, "POST", `/api/rooms/${dc2}/director-tools`, { token: dh, action: "beatUpdate", actIndex: 1, status: "current" });
+  check("beat current", dr.data.room.beats[1].status === "current");
+
+  // 重擲敘事
+  queue.push("改寫後敘事，鐘聲如詩。");
+  dr = await call(envMock, "POST", `/api/rooms/${dc2}/director-tools`, { token: df, action: "rerollNarration", messageId: aiMsg.id });
+  check("玩家重擲敘事 403", dr.status === 403);
+  dr = await call(envMock, "POST", `/api/rooms/${dc2}/director-tools`, { token: dh, action: "rerollNarration", messageId: aiMsg.id, style: "詩意" });
+  check("重擲敘事同 id 換文字", dr.status === 200 && dr.data.message.id === aiMsg.id && dr.data.message.text.includes("改寫後敘事"), JSON.stringify(dr.data).slice(0, 200));
+
+  // 敘事守衛：失敗檢定後 AI 說成功 -> 改寫一次
+  queue.push("牆面濕滑，先擲攀爬。\n```actions\n" + JSON.stringify([{ type: "request_roll", characterName: "劍客", label: "攀爬", ability: "str", dc: 30, modifier: -10 }]) + "\n```");
+  dr = await call(envMock, "POST", `/api/rooms/${dc2}/ai`, { token: dh, mode: "dm", prompt: "攀爬石階" });
+  const climbId = dr.data.room.pendingRolls.at(-1).id;
+  dr = await call(env, "POST", `/api/rooms/${dc2}/roll`, { token: df, pendingRollId: climbId });
+  check("攀爬檢定必失敗", dr.data.pendingRoll.success === false);
+  const callsBefore = captured.length;
+  queue.push("你成功命中了落腳點，順利爬上石階！", "攀爬失敗，你滑了下來，摔在濕石上。");
+  dr = await call(envMock, "POST", `/api/rooms/${dc2}/ai`, { token: dh, mode: "dm", prompt: "結算攀爬" });
+  check("敘事守衛改寫矛盾敘事", dr.status === 200 && captured.length === callsBefore + 2 && dr.data.text.includes("滑了下來"), JSON.stringify(dr.data).slice(0, 200));
+  globalThis.fetch = realFetch;
+
+  // 行動卡：武器/藥水/行動經濟/end-turn
+  dr = await call(env, "POST", `/api/rooms/${dc2}/combat`, { token: dh, action: "start", entries: [{ name: "劍客", initiative: 20, hp: 5, maxHp: 20, ac: 12 }, { name: "哥布林", initiative: 10, hp: 20, maxHp: 20, ac: 10, isNpc: true, cr: 0.25 }] });
+  const gobId = dr.data.room.combat.entries.find((e) => e.name === "哥布林").id;
+  check("戰鬥開始自動快照", dr.data.room.snapshots.some((x) => x.auto && x.label.includes("戰鬥開始前")));
+  dr = await call(env, "POST", `/api/rooms/${dc2}/action-cards`, { token: df, card: "weapon", characterId: dChar, targetEntryId: gobId, weaponName: "長劍", attackBonus: 20, damageDice: "1d8+3" });
+  check("武器卡消耗 action", dr.status === 200 && !!dr.data.room.actionEconomy[dfId]?.action, JSON.stringify(dr.data).slice(0, 200));
+  dr = await call(env, "POST", `/api/rooms/${dc2}/action-cards`, { token: df, card: "weapon", characterId: dChar, targetEntryId: gobId, attackBonus: 20, damageDice: "1d8+3" });
+  check("action 已用再攻擊 400", dr.status === 400);
+  dr = await call(env, "POST", `/api/rooms/${dc2}/action-cards`, { token: df, card: "potion", characterId: dChar });
+  const healedChar = dr.data.room.characters.find((c) => c.id === dChar);
+  check("藥水卡用 bonus 並回血同步", dr.status === 200 && !!dr.data.room.actionEconomy[dfId]?.bonus && healedChar.hp > 5
+    && dr.data.room.combat.entries.find((e) => e.name === "劍客").hp === healedChar.hp
+    && !healedChar.equipmentItems.some((i) => i.name.includes("藥水")), JSON.stringify(healedChar));
+  dr = await call(env, "POST", `/api/rooms/${dc2}/action-cards`, { token: df, card: "potion", characterId: dChar });
+  check("無藥水/經濟用完 400", dr.status === 400);
+  dr = await call(env, "POST", `/api/rooms/${dc2}/action-cards`, { token: df, card: "dodge", characterId: dChar });
+  check("action 已用閃避 400", dr.status === 400);
+  dr = await call(env, "POST", `/api/rooms/${dc2}/action-cards`, { token: df, card: "end-turn", characterId: dChar });
+  check("end-turn 推進並重置經濟", dr.status === 200 && dr.data.actionCard.advanced === true && dr.data.room.combat.round === 2
+    && !dr.data.room.actionEconomy[dfId]?.action, JSON.stringify(dr.data.room.combat));
+  dr = await call(env, "POST", `/api/rooms/${dc2}/action-cards`, { token: df, card: "cantrip", characterId: dChar, targetEntryId: gobId, spellName: "火焰箭", attackBonus: 20, damageDice: "1d10" });
+  check("戲法卡新回合可用", dr.status === 200 && !!dr.data.room.actionEconomy[dfId]?.action);
+
+  // 劇本切換 reseed beats/quests（保留手動任務）
+  dr = await call(env, "POST", `/api/rooms/${dc2}/settings`, { token: dh, scenarioId: "skywhale-heist" });
+  check("切換劇本 reseed beats/quests", dr.status === 200 && dr.data.room.beats[0].status === "current"
+    && dr.data.room.quests.find((q) => q.source === "beat:0").title === dr.data.room.beats[0].name
+    && dr.data.room.quests.some((q) => q.title === "新任務"), JSON.stringify(dr.data.room.beats));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -321,7 +321,7 @@ export const MANIFEST = {
   ],
 };
 export const SERVICE_WORKER = `
-const CACHE = "dicetower-shell-v19";
+const CACHE = "dicetower-shell-v20";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/icon-maskable.svg", "/offline.html"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -744,7 +744,7 @@ async function generateScene(room, env, { kind = "scene", prompt = "", setMap = 
   const hourAgo = Date.now() - 3600_000;
   room.imageCalls = room.imageCalls.filter((t) => t > hourAgo);
   if (room.imageCalls.length >= MAX_IMAGE_PER_HOUR) return { ok: false, status: 429, error: "本房間場景生成已達每小時上限（10 次）" };
-  const scenePrompt = clampStr(prompt, 600) || room.messages.slice(-3).map((m) => m.text).join(" ").slice(0, 400) || room.adventure.playerHandout;
+  const scenePrompt = clampStr(prompt, 600) || room.messages.filter((m) => m.kind !== "whisper").slice(-3).map((m) => m.text).join(" ").slice(0, 400) || room.adventure.playerHandout;
   const fullPrompt = kind === "map"
     ? `Top-down tabletop RPG battle map, painterly fantasy rulebook style, no text, no labels, clear terrain and paths. Scenario: ${room.adventure.title}. Scene: ${scenePrompt}`
     : `Painterly fantasy RPG rulebook illustration, rich oil painting, no text, no watermark. Scenario: ${room.adventure.title}. Scene: ${scenePrompt}`;
@@ -774,6 +774,249 @@ function addItemToCharacter(ch, item) {
 }
 
 function defaultMap() { return { imageUrl: null, builtin: "parchment-grid", cols: 10, rows: 8, fogEnabled: false, revealed: [] }; }
+// ---- 導演工具 / 任務節拍 / 待擲骰 / 行動卡（原創實作，概念參考 open-game-master MIT）----
+function deepClone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+function abilityMod(ch, key) { return Math.floor(((ch?.abilities?.[key] || 10) - 10) / 2); }
+function seedBeatsAndQuests(room, force = false) {
+  const acts = room.adventure?.acts || [];
+  if (force || !Array.isArray(room.beats) || !room.beats.length) {
+    room.beats = acts.map((a, i) => ({ actIndex: i, name: a.name, status: i === 0 ? "current" : "pending" }));
+  }
+  if (force || !Array.isArray(room.quests) || !room.quests.length) {
+    const keep = force && Array.isArray(room.quests) ? room.quests.filter((q) => !String(q.source || "").startsWith("beat:")) : [];
+    room.quests = [...acts.map((a, i) => ({ id: uid(), title: a.name, detail: a.player || "", status: "active", source: `beat:${i}` })), ...keep];
+  }
+}
+function stripLargeData(v) {
+  if (typeof v === "string") return v.length > 20000 && v.startsWith("data:") ? null : v;
+  if (Array.isArray(v)) return v.map(stripLargeData);
+  if (v && typeof v === "object") { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = stripLargeData(x); return o; }
+  return v;
+}
+function takeSnapshot(room, label, auto = false) {
+  if (!Array.isArray(room.snapshots)) room.snapshots = [];
+  const copy = { ...room };
+  delete copy.snapshots; // 避免遞迴膨脹
+  const snap = { id: uid(), at: now(), label: clampStr(label || "手動快照", 80), auto: !!auto, state: JSON.stringify(stripLargeData(copy)) };
+  room.snapshots.push(snap);
+  while (room.snapshots.length > 10) {
+    const idx = room.snapshots.findIndex((x) => x.auto);
+    room.snapshots.splice(idx >= 0 ? idx : 0, 1); // 先丟最舊自動快照
+  }
+  return snap;
+}
+function autoSnapshot(room, label) { return takeSnapshot(room, label, true); }
+function restoreSnapshot(room, snap) {
+  const players = room.players, snapshots = room.snapshots, code = room.code, hostId = room.hostId, expiresAt = room.expiresAt;
+  const state = JSON.parse(snap.state);
+  for (const k of Object.keys(room)) delete room[k];
+  Object.assign(room, state);
+  room.code = code; room.hostId = hostId; room.expiresAt = expiresAt;
+  room.players = players; // 不踢任何人：保留目前玩家名單（含 token）
+  room.snapshots = snapshots;
+  ensureRoomShape(room);
+}
+function economySignature(room) {
+  return room.combat?.active ? `combat:${room.combat.round}:${room.combat.turnIndex}` : `round:${room.turnFlow?.round || 1}`;
+}
+function refreshActionEconomy(room) {
+  if (!room.actionEconomy || typeof room.actionEconomy !== "object" || Array.isArray(room.actionEconomy)) room.actionEconomy = {};
+  const sig = economySignature(room);
+  if (room._economySig !== sig) { room._economySig = sig; room.actionEconomy = {}; }
+  return room.actionEconomy;
+}
+function economyFor(room, playerId) {
+  refreshActionEconomy(room);
+  if (!room.actionEconomy[playerId]) {
+    room.actionEconomy[playerId] = { action: false, bonus: false, reaction: false, round: room.combat?.active ? room.combat.round : (room.turnFlow?.round || 1) };
+  }
+  return room.actionEconomy[playerId];
+}
+function syncHp(room, entry, character, hp) {
+  let ch = character || (entry?.characterId ? room.characters.find((c) => c.id === entry.characterId) : null);
+  let en = entry || (ch ? (room.combat?.entries || []).find((e) => e.characterId === ch.id) : null);
+  if (en) en.hp = clampInt(hp, 0, en.maxHp || 999, en.hp);
+  if (ch) ch.hp = clampInt(hp, 0, ch.maxHp || 999, ch.hp);
+  return { entry: en || null, character: ch || null, hp: en ? en.hp : (ch ? ch.hp : hp) };
+}
+function parseDiceExpr(expr, fallback) {
+  const m = String(expr || "").trim().match(/^(\d+)d(\d+)([+-]\d+)?$/i);
+  if (!m) return parseDiceExpr(fallback, "1d8");
+  return { count: clampInt(m[1], 1, 10, 1), sides: [4, 6, 8, 10, 12, 20].includes(parseInt(m[2], 10)) ? parseInt(m[2], 10) : 8, modifier: clampInt(m[3] || 0, -10, 20, 0) };
+}
+function rollDiceExpr(expr, crit = false) {
+  const dice = Array.from({ length: expr.count * (crit ? 2 : 1) }, () => 1 + Math.floor(Math.random() * expr.sides));
+  return { dice, total: Math.max(0, dice.reduce((a, b) => a + b, 0) + expr.modifier) };
+}
+function resolveTarget(room, name) {
+  const q = clampStr(name, 60).trim();
+  if (!q) return null;
+  const entries = room.combat?.entries || [];
+  let ch = room.characters.find((c) => c.name === q) || room.characters.find((c) => c.name.includes(q) || q.includes(c.name));
+  let en = entries.find((e) => e.name === q) || entries.find((e) => e.name.includes(q) || q.includes(e.name));
+  if (ch && !en) en = entries.find((e) => e.characterId === ch.id) || null;
+  if (en && !ch && en.characterId) ch = room.characters.find((c) => c.id === en.characterId) || null;
+  if (!ch && !en) return null;
+  return { character: ch || null, entry: en || null, name: en?.name || ch.name };
+}
+// AI DM 結構化結算：解析文末 ```actions [JSON]``` 區塊，剝除後才顯示敘事。
+export function parseAiActions(text) {
+  const actions = [];
+  const stripped = String(text || "").replace(/```actions\s*([\s\S]*?)```/gi, (_m, body) => {
+    try {
+      const parsed = JSON.parse(body.trim());
+      if (Array.isArray(parsed)) actions.push(...parsed);
+      else if (parsed && typeof parsed === "object") actions.push(parsed);
+    } catch { /* 無效 JSON 靜默忽略 */ }
+    return "";
+  }).trim();
+  return { text: stripped, actions: actions.slice(0, 8) };
+}
+export function applyAiActions(room, actions) {
+  ensureRoomShape(room);
+  const list = (Array.isArray(actions) ? actions : []).slice(0, 8);
+  if (!list.length) return [];
+  const preState = stripLargeData(deepClone({
+    characters: room.characters, combat: room.combat, lootPool: room.lootPool,
+    quests: room.quests, pendingRolls: room.pendingRolls,
+  }));
+  const summaries = [];
+  for (const a of list) {
+    if (!a || typeof a !== "object") continue;
+    try {
+      if (a.type === "request_roll") {
+        const ch = a.characterName ? room.characters.find((c) => c.name === clampStr(a.characterName, 40)) || room.characters.find((c) => c.name.includes(clampStr(a.characterName, 40))) : null;
+        const pl = ch ? room.players.find((p) => p.id === ch.ownerId)
+          : room.players.find((p) => p.displayName === clampStr(a.playerName, 30));
+        if (!pl) continue;
+        const own = ch || room.characters.find((c) => c.ownerId === pl.id) || null;
+        const pr = {
+          id: uid(), playerId: pl.id, characterName: own?.name || clampStr(a.characterName, 40) || pl.displayName,
+          label: clampStr(a.label || "檢定", 60), ability: clampStr(a.ability, 20),
+          dc: clampInt(a.dc, 5, 30, 10), modifier: clampInt(a.modifier, -10, 20, 0),
+          status: "pending", result: null, success: null,
+        };
+        room.pendingRolls.push(pr);
+        summaries.push(`請 ${pr.characterName} 做「${pr.label}」檢定（DC ${pr.dc}${pr.modifier ? `，修正 ${pr.modifier > 0 ? "+" : ""}${pr.modifier}` : ""}）`);
+      } else if (a.type === "start_encounter") {
+        const specs = [];
+        if (Array.isArray(a.monsterIds)) for (const id of a.monsterIds) specs.push({ monsterId: id, count: 1 });
+        if (Array.isArray(a.monsters)) for (const m of a.monsters) specs.push(m || {});
+        const monsterEntries = [];
+        for (const spec of specs) {
+          if (monsterEntries.length >= 10) break;
+          const base = MONSTERS.find((m) => m.id === (spec.monsterId || spec.id)) || (room.customMonsters || []).find((m) => m.id === (spec.monsterId || spec.id));
+          const count = Math.min(clampInt(spec.count, 1, 10, 1), 10 - monsterEntries.length);
+          for (let i = 0; i < count; i++) {
+            const name = clampStr(spec.name || base?.name || "敵人", 40) + (count > 1 ? ` ${i + 1}` : "");
+            const hp = clampInt(spec.hp ?? base?.hp, 1, 999, 10);
+            monsterEntries.push({
+              id: uid(), name, initiative: 1 + Math.floor(Math.random() * 20),
+              hp, maxHp: hp, ac: clampInt(spec.ac ?? base?.ac, 0, 30, 10), conditions: "",
+              isNpc: true, characterId: null,
+              portraitId: base && MONSTERS.some((m) => m.id === base.id) ? "monster-" + base.id : "ai-dm",
+              portraitUrl: null, monsterId: base?.id || null,
+              cr: Math.min(30, Math.max(0, parseFloat(spec.cr ?? base?.cr) || 0)),
+            });
+          }
+        }
+        if (!monsterEntries.length) continue;
+        if (!room.combat?.active) {
+          autoSnapshot(room, "戰鬥開始前（自動）");
+          const party = room.characters.map((c) => ({
+            id: uid(), name: c.name, initiative: 1 + Math.floor(Math.random() * 20) + abilityMod(c, "dex"),
+            hp: c.hp, maxHp: c.maxHp, ac: c.ac, conditions: c.conditions || "", isNpc: false,
+            characterId: c.id, portraitId: c.portraitId || defaultPortrait(c.ancestry, c.className),
+            portraitUrl: c.portraitUrl || null, cr: 0, monsterId: null,
+          }));
+          room.combat = { active: true, round: 1, turnIndex: 0, entries: [...party, ...monsterEntries].sort((x, y) => y.initiative - x.initiative) };
+          room.turnFlow.actedPlayerIds = [];
+        } else {
+          room.combat.entries.push(...monsterEntries);
+          room.combat.entries.sort((x, y) => y.initiative - x.initiative);
+          room.combat.turnIndex = Math.min(room.combat.turnIndex, room.combat.entries.length - 1);
+        }
+        syncCombatTurn(room);
+        summaries.push(`戰鬥開始：${monsterEntries.map((e) => e.name).join("、")} 加入先攻`);
+        if (combatCurrentEntry(room)?.isNpc) resolveNpcChain(room);
+        else if (combatCurrentEntry(room)) systemMsg(room, `⚔ 第 ${room.combat.round} 輪，輪到 ${combatCurrentEntry(room).name}。`);
+      } else if (a.type === "damage" || a.type === "heal") {
+        const t = resolveTarget(room, a.target);
+        if (!t) continue;
+        const amount = clampInt(a.amount, 0, 100, 0);
+        const cur = t.entry ? t.entry.hp : t.character.hp;
+        const max = t.entry ? t.entry.maxHp : t.character.maxHp;
+        const next = a.type === "damage" ? Math.max(0, cur - amount) : Math.min(max, cur + amount);
+        syncHp(room, t.entry, t.character, next);
+        summaries.push(a.type === "damage"
+          ? `${t.name} 受到 ${amount} 傷害（HP ${next}/${max}）${next <= 0 ? "，倒下了" : ""}`
+          : `${t.name} 回復 ${amount} HP（${next}/${max}）`);
+      } else if (a.type === "condition") {
+        const t = resolveTarget(room, a.target);
+        const cond = clampStr(a.condition, 30).trim();
+        if (!t || !cond) continue;
+        const apply = (obj) => {
+          const list2 = String(obj.conditions || "").split(/[、,]/).map((x) => x.trim()).filter(Boolean);
+          obj.conditions = (a.remove ? list2.filter((x) => x !== cond) : [...new Set([...list2, cond])]).join("、");
+        };
+        if (t.entry) apply(t.entry);
+        if (t.character) apply(t.character);
+        summaries.push(`${t.name} ${a.remove ? "解除" : "獲得"}狀態「${cond}」`);
+      } else if (a.type === "loot") {
+        const items = (Array.isArray(a.items) ? a.items : []).slice(0, 10);
+        const names = [];
+        for (const it of items) {
+          if (!it || typeof it !== "object") continue;
+          const gp = clampInt(it.gp, 0, 999999, 0);
+          const name = clampStr(it.name || (gp ? "金幣" : ""), 60);
+          if (!name) continue;
+          const isCoin = name === "金幣";
+          const qty = isCoin ? (gp || clampInt(it.qty, 1, 999999, 1)) : clampInt(it.qty, 1, 99, 1);
+          room.lootPool.push({ id: uid(), name, kind: isCoin ? "貨幣" : clampStr(it.kind || "奇物", 20), rarity: "普通", qty, value: gp || clampInt(it.value, 0, 999999, 0), notes: "AI DM 發放", source: "ai" });
+          names.push(isCoin ? `${qty} gp` : `${name} x${qty}`);
+        }
+        if (names.length) summaries.push(`戰利品加入戰利品池：${names.join("、")}`);
+      } else if (a.type === "xp") {
+        const amount = clampInt(a.amount, 0, 5000, 0);
+        const targets = (a.all || a.target === "all") ? [...room.characters]
+          : [resolveTarget(room, a.target)?.character].filter(Boolean);
+        for (const ch of targets) {
+          Object.assign(ch, sanitizeCharacterDepth({}, ch));
+          ch.xp = Math.max(0, (ch.xp || 0) + amount);
+          const lv = levelForXp(ch.xp);
+          if (lv > ch.level) { ch.level = lv; ch.hitDice.total = Math.max(ch.hitDice.total, lv); summaries.push(`${ch.name} 獲得 ${amount} XP，升級到 ${lv} 級！`); }
+          else summaries.push(`${ch.name} 獲得 ${amount} XP（共 ${ch.xp}）`);
+        }
+      } else if (a.type === "quest") {
+        const title = clampStr(a.title, 80).trim();
+        if (!title) continue;
+        const status = ["active", "done", "failed"].includes(a.status) ? a.status : "active";
+        const existing = room.quests.find((q) => q.title === title);
+        if (existing) { existing.status = status; if (a.detail) existing.detail = clampStr(a.detail, 500); }
+        else room.quests.push({ id: uid(), title, detail: clampStr(a.detail, 500), status, source: "ai" });
+        summaries.push(`任務「${title}」${status === "done" ? "完成" : status === "failed" ? "失敗" : "更新"}`);
+      }
+    } catch { /* 單一無效 action 不擋其餘結算 */ }
+  }
+  if (summaries.length) {
+    room.actionAudit.push({ id: uid(), at: now(), summary: summaries.join("；"), undone: false, preState });
+    room.actionAudit = room.actionAudit.slice(-30);
+    for (const s2 of summaries) systemMsg(room, `✦ AI DM 結算：${s2}`);
+  }
+  return summaries;
+}
+function narrationContradiction(room, text) {
+  const done = [...(room.pendingRolls || [])].reverse().find((r) => r.status === "done");
+  if (!done || !done.resolvedAt) return null;
+  const lastAiAt = [...(room.messages || [])].reverse().find((m) => m.kind === "ai")?.at;
+  if (lastAiAt && done.resolvedAt <= lastAiAt) return null; // 舊檢定不干擾新敘事，降低誤判
+  const t = String(text || "");
+  if (done.success === false && /(成功|命中|擊中|打中)/.test(t) && !/(沒有命中|未命中|沒打中|沒有成功|未能|失敗|落空)/.test(t)) return done;
+  if (done.success === true && /(檢定失敗|攻擊落空|落空|閃開了攻擊|沒有命中|未命中)/.test(t)) return done;
+  return null;
+}
+
+
 function ensureRoomShape(room) {
   if (!room.map) room.map = defaultMap();
   if (!Array.isArray(room.handouts)) room.handouts = [];
@@ -793,7 +1036,17 @@ function ensureRoomShape(room) {
   if (room.shopOpen === undefined) room.shopOpen = false;
   if (room.status !== "closed") room.status = "open";
   if (room.closedAt === undefined) room.closedAt = null;
-  room.turnFlow = normalizeTurnFlow(room.turnFlow);
+  if (!Array.isArray(room.snapshots)) room.snapshots = [];
+  if (!room.director || typeof room.director !== "object") room.director = { text: "", at: null, pending: false };
+  room.director.text = clampStr(room.director.text, 1000); room.director.at = room.director.at || null; room.director.pending = !!room.director.pending;
+  if (!Array.isArray(room.pinnedMemory)) room.pinnedMemory = [];
+  if (!Array.isArray(room.pendingRolls)) room.pendingRolls = [];
+  if (!Array.isArray(room.actionAudit)) room.actionAudit = [];
+  if (!room.actionEconomy || typeof room.actionEconomy !== "object" || Array.isArray(room.actionEconomy)) room.actionEconomy = {};
+  seedBeatsAndQuests(room);
+  // 原地正規化保持物件參照：推進流程中途呼叫 ensureRoomShape 不可換掉 turnFlow，否則 tf 參照變舊、inFlight 卡死
+  if (!room.turnFlow || typeof room.turnFlow !== "object") room.turnFlow = normalizeTurnFlow(room.turnFlow);
+  else Object.assign(room.turnFlow, normalizeTurnFlow(room.turnFlow));
   // 卡死的 advancing（Worker 中斷）逾 2 分鐘回收，避免永久鎖死
   if (room.turnFlow.inFlight && room.turnFlow.advanceStartedAt && Date.now() - Date.parse(room.turnFlow.advanceStartedAt) > 120_000) {
     room.turnFlow.inFlight = false;
@@ -829,7 +1082,7 @@ function sanitizeCharacterDepth(c, existing) {
 
 function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, discordUrl, _forceCode, _accountUsername }) {
   const hostId = uid();
-  return {
+  const room = {
     code: _forceCode || roomCode(),
     name: clampStr(name || "未命名冒險", 60),
     createdAt: now(),
@@ -859,7 +1112,11 @@ function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, discordUrl, _
     turnFlow: defaultTurnFlow(),
     sceneImages: [], imageCalls: [], featureSettings: { autoSceneImage: false },
     npcDialogues: {}, lootPool: [], shopOpen: false,
+    snapshots: [], director: { text: "", at: null, pending: false },
+    pinnedMemory: [], quests: [], beats: [], pendingRolls: [], actionAudit: [], actionEconomy: {},
   };
+  seedBeatsAndQuests(room, true);
+  return room;
 }
 
 export function roomImageUrl(room, ownerId, imageUrl) {
@@ -886,7 +1143,8 @@ function publicView(room, viewerId) {
     // accountUsername 為私有連結資訊，不外露；只給 accountLinked 旗標
     players: room.players.map((p) => ({ id: p.id, displayName: p.displayName, isHost: p.isHost, joinedAt: p.joinedAt, accountLinked: !!p.accountUsername })),
     characters: room.characters.map((c) => ({ portraitId: defaultPortrait(c.ancestry, c.className), portraitUrl: null, ...sanitizeCharacterDepth({}, c), ...c })),
-    messages: room.messages.slice(-200).map((m) => m.imageUrl ? { ...m, imageUrl: roomImageUrl(room, m.id, m.imageUrl) } : m),
+    messages: room.messages.filter((m) => m.kind !== "whisper" || m.fromPlayerId === viewerId || m.toPlayerId === viewerId)
+      .slice(-200).map((m) => m.imageUrl ? { ...m, imageUrl: roomImageUrl(room, m.id, m.imageUrl) } : m),
     rolls: room.rolls.slice(-100),
     combat: room.combat,
     turnFlow: turnFlowView(room),
@@ -905,6 +1163,15 @@ function publicView(room, viewerId) {
     lootPool: room.lootPool,
     shopOpen: !!room.shopOpen,
     shopItems: SHOP_ITEMS,
+    snapshots: isHost ? room.snapshots.map(({ state, ...rest }) => rest) : [],
+    director: isHost ? room.director : null,
+    directorPending: !!room.director.pending,
+    pinnedMemory: room.pinnedMemory,
+    quests: room.quests,
+    beats: room.beats,
+    pendingRolls: room.pendingRolls,
+    actionAudit: isHost ? room.actionAudit.map(({ preState, ...rest }) => rest) : [],
+    actionEconomy: refreshActionEconomy(room),
     adventure: (() => {
       const adv = room.adventure || seedAdventure();
       const strip = (arr) => (arr || []).map((x) => ({ name: x.name, player: x.player, dm: isHost ? x.dm : undefined }));
@@ -995,13 +1262,27 @@ export function aiConfigured(env) {
 
 // ---- AI 回合共用（手動 /ai 與自動推進共用 context、限流與訊息寫入）----
 function buildAiContext(room, mode) {
+  ensureRoomShape(room);
   const party = room.characters.map((c) => `${c.name}（${c.ancestry} ${c.className} Lv${c.level}，HP ${c.hp}/${c.maxHp}）`).join("、") || "（尚無角色）";
   const memory = room.storyMemory || { summary: "", threads: "", npcNotes: "" };
   const lastRecap = (room.recaps || []).at(-1);
   const memoryText = [memory.summary && `劇情記憶：${memory.summary}`, memory.threads && `未解線索：${memory.threads}`, memory.npcNotes && `NPC 筆記：${memory.npcNotes}`, lastRecap && `上回提要：${lastRecap.text}`].filter(Boolean).join("\n");
-  return mode === "dm"
-    ? `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事與裁定。劇本《${room.adventure.title}》：${room.adventure.playerHandout}\n幕次與 DM 筆記：\n${room.adventure.acts.map((a) => `${a.name}\n玩家面：${a.player}\nDM筆記：${a.dm}`).join("\n")}\nNPC：${(room.adventure.npcs||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n地點：${(room.adventure.locations||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n遭遇：${(room.adventure.encounters||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n鉤子：${(room.adventure.hooks||[]).map((n)=>`${n.player}（DM：${n.dm||""}）`).join("；")}\n隊伍：${party}\n${memoryText}\n規則：需要檢定時明確說出檢定種類與 DC，請玩家用站內擲骰，不要自己編造擲骰結果；不要替玩家決定行動。`
-    : `你是桌上角色扮演遊戲的 AI 隊友「${room.aiCompanion.name}」（${room.aiCompanion.className}，個性：${room.aiCompanion.personality}），用繁體中文以角色身分說話與行動。隊伍：${party}。${memoryText} 不要替其他玩家或 DM 做決定；需要檢定時說出你想做的檢定。`;
+  const pinnedText = room.pinnedMemory.length ? `釘選記憶（務必記住）：\n${room.pinnedMemory.map((x) => `- ${x.text}`).join("\n")}` : "";
+  if (mode !== "dm") {
+    return `你是桌上角色扮演遊戲的 AI 隊友「${room.aiCompanion.name}」（${room.aiCompanion.className}，個性：${room.aiCompanion.personality}），用繁體中文以角色身分說話與行動。隊伍：${party}。${memoryText}${pinnedText ? "\n" + pinnedText : ""} 不要替其他玩家或 DM 做決定；需要檢定時說出你想做的檢定。`;
+  }
+  const questText = room.quests.length ? `任務日誌：${room.quests.map((q) => `「${q.title}」[${q.status}]${q.detail ? " " + q.detail : ""}`).join("；")}` : "";
+  const beatText = room.beats.length ? `劇情節拍：${room.beats.map((b) => `${b.name}[${b.status}]`).join(" → ")}` : "";
+  const directorText = room.director.pending && room.director.text
+    ? `【導演祕密指示】${room.director.text}\n請自然融入本次敘事，不要提及導演指示本身，也不要洩漏這段文字。` : "";
+  const pendingText = room.pendingRolls.length ? `待擲/已擲檢定：${room.pendingRolls.slice(-6).map((r) => `${r.characterName}「${r.label}」DC ${r.dc} ${r.status === "done" ? `結果 ${r.result}（${r.success ? "成功" : "失敗"}）` : "待擲"}`).join("；")}` : "";
+  const combatText = room.combat?.active ? `戰鬥中（第 ${room.combat.round} 輪）：${room.combat.entries.map((e) => `${e.name} HP ${e.hp}/${e.maxHp} AC ${e.ac}${e.conditions ? " " + e.conditions : ""}`).join("；")}` : "";
+  const actionsHelp = [
+    "結構化結算（重要）：敘事寫完後，如需結算遊戲狀態，在文末附上一個 fenced block，格式 ```actions 後接 JSON 陣列再以 ``` 結尾。可用 type：",
+    'request_roll{characterName,label,ability,dc,modifier}（需要檢定時用這個，不要自己編造擲骰結果）、start_encounter{monsters:[{name,count,hp,ac,cr}]} 或 {monsterIds:[...]}、damage{target,amount}、heal{target,amount}、condition{target,condition,remove}、loot{items:[{name,qty,gp}]}、xp{target 或 "all",amount}、quest{title,detail,status}。',
+    "target 用角色或戰鬥單位的正確名稱。沒有要結算時不要附區塊；區塊外不要提及這些指令。",
+  ].join("\n");
+  return `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事與裁定。劇本《${room.adventure.title}》：${room.adventure.playerHandout}\n幕次與 DM 筆記：\n${room.adventure.acts.map((a) => `${a.name}\n玩家面：${a.player}\nDM筆記：${a.dm}`).join("\n")}\nNPC：${(room.adventure.npcs||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n地點：${(room.adventure.locations||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n遭遇：${(room.adventure.encounters||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n鉤子：${(room.adventure.hooks||[]).map((n)=>`${n.player}（DM：${n.dm||""}）`).join("；")}\n隊伍：${party}\n${memoryText}\n${[pinnedText, questText, beatText, pendingText, combatText, directorText].filter(Boolean).join("\n")}\n規則：需要檢定時明確說出檢定種類與 DC，請玩家用站內擲骰，不要自己編造擲骰結果；不要替玩家決定行動。\n${actionsHelp}`;
 }
 function aiCallsRemaining(room) {
   const hourAgo = Date.now() - 3600_000;
@@ -1010,24 +1291,49 @@ function aiCallsRemaining(room) {
 }
 // 成功才計入每小時上限並寫入紀錄；失敗回 {ok:false,status,error} 不寫訊息。
 async function aiTurn(room, env, mode, promptText) {
+  ensureRoomShape(room);
   if (!aiConfigured(env)) {
     return { ok: false, status: 501, reason: "ai-not-configured", error: "AI 尚未設定：站長需在 Worker 設定 AI_PROVIDER 與 AI_API_KEY（或 N8N_AI_WEBHOOK_URL）後才能使用。", aiConfigured: false };
   }
   if (aiCallsRemaining(room) <= 0) {
     return { ok: false, status: 429, reason: "hourly-limit", error: "本房間 AI 呼叫已達每小時上限，請稍後再試" };
   }
-  const recent = room.messages.slice(-20).map((m) => `${m.author}：${m.text}`).join("\n");
+  if (mode === "dm") autoSnapshot(room, "AI DM 回合前（自動）");
+  const recent = room.messages.filter((m) => m.kind !== "whisper").slice(-20).map((m) => `${m.author}：${m.text}`).join("\n");
   const prompt = `最近的冒險紀錄：\n${recent}\n\n玩家請求：${clampStr(promptText || "請推進劇情", 500)}`;
-  let text;
+  let rawText;
   try {
-    text = await callAI(env, { mode, prompt, context: buildAiContext(room, mode) });
+    rawText = await callAI(env, { mode, prompt, context: buildAiContext(room, mode) });
   } catch (e) {
     return { ok: false, status: 502, reason: "ai-failed", error: `AI 呼叫失敗：${e.message}` };
   }
-  if (!text) return { ok: false, status: 502, reason: "ai-failed", error: "AI 呼叫失敗：沒有回傳內容" };
+  if (!rawText) return { ok: false, status: 502, reason: "ai-failed", error: "AI 呼叫失敗：沒有回傳內容" };
   room.aiCalls.push(Date.now());
+  if (mode === "dm" && room.director.pending) room.director.pending = false; // 導演指示已注入本次 context，消耗掉
+  let text = rawText, actions = [];
+  if (mode === "dm") {
+    const parsed = parseAiActions(rawText);
+    text = parsed.text || rawText;
+    actions = parsed.actions;
+    // 敘事守衛：與最近已結算檢定矛盾時，請 AI 改寫一次（計入 aiCalls；失敗保留原文）
+    const contra = narrationContradiction(room, text);
+    if (contra && aiCallsRemaining(room) > 0) {
+      try {
+        const rewritten = await callAI(env, {
+          mode,
+          prompt: `以下敘事與已結算的檢定結果矛盾：${contra.characterName}「${contra.label}」DC ${contra.dc}，結果 ${contra.result}，判定${contra.success ? "成功" : "失敗"}。請改寫敘事使其與判定一致，保留其他事實，不要附任何 actions 區塊，不要提及改寫。\n\n原文：\n${text}`,
+          context: "你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事。只輸出改寫後的敘事。",
+        });
+        if (rewritten) {
+          room.aiCalls.push(Date.now());
+          text = parseAiActions(rewritten).text || text;
+        }
+      } catch { /* 改寫失敗保留原文 */ }
+    }
+  }
   const author = mode === "dm" ? "❦ AI DM" : `☾ ${room.aiCompanion.name}`;
   room.messages.push({ id: uid(), at: now(), author, kind: "ai", text, portraitId: mode === "dm" ? "ai-dm" : (room.aiCompanion.portraitId || "ai-companion"), portraitUrl: mode === "dm" ? null : (room.aiCompanion.portraitUrl || null) });
+  if (mode === "dm" && actions.length) applyAiActions(room, actions);
   if (mode === "dm" && room.featureSettings?.autoSceneImage) {
     try { await generateScene(room, env, { kind: "scene", prompt: text.slice(0, 500) }); } catch { /* 場景圖失敗不影響 AI 推進 */ }
   }
@@ -2300,6 +2606,14 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       const text = clampStr(body.text, 1000).trim();
       if (!text) return { room, status: 400, data: { error: "訊息不能是空的" } };
       const ch = room.characters.find((x) => x.id === body.characterId && x.ownerId === player.id);
+      if (body.kind === "whisper") {
+        const to = room.players.find((x) => x.id === body.toPlayerId);
+        if (!to || to.id === player.id) return { room, status: 400, data: { error: "悄悄話需要指定一位其他玩家（toPlayerId）" } };
+        room.messages.push({ id: uid(), at: now(), author: ch ? ch.name : player.displayName, kind: "whisper", text, characterId: ch?.id || null, portraitId: ch?.portraitId || null, portraitUrl: ch?.portraitUrl || null, fromPlayerId: player.id, toPlayerId: to.id, toName: to.displayName });
+        touch();
+        const wview = publicView(room, player.id);
+        return { room, status: 200, data: { room: wview, turnFlow: wview.turnFlow, acted: false, allActed: wview.turnFlow.allActed, advanced: false } };
+      }
       // 行動訊息預設標記本回合已行動；kind:"ooc"/"chat" 或 marksActed:false 為場外聊天不標記。
       // kind:"action"、action:true、endTurn:true 明確標記。戰鬥中訊息只標記、不推進先攻。
       const marksActed = !(body.kind === "ooc" || body.kind === "chat" || body.marksActed === false);
@@ -2329,6 +2643,20 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, acted, allActed: view.turnFlow.allActed, advanced: !!outcome?.advanced, autoAdvance: outcome } };
     }
     case "roll": {
+      if (body.pendingRollId) {
+        const pr = room.pendingRolls.find((x) => x.id === body.pendingRollId);
+        if (!pr) return { room, status: 404, data: { error: "找不到這個待擲檢定" } };
+        if (pr.status === "done") return { room, status: 400, data: { error: "這個檢定已經擲過了" } };
+        if (pr.playerId !== player.id && !isHost) return { room, status: 403, data: { error: "只有被指定的玩家（或房主）能擲這個檢定" } };
+        const rr = rollDice({ sides: 20, count: 1, modifier: pr.modifier });
+        pr.status = "done"; pr.result = rr.total; pr.success = rr.total >= pr.dc; pr.resolvedAt = now();
+        const pch = room.characters.find((x) => x.ownerId === pr.playerId);
+        const prec = { id: uid(), at: now(), author: pr.characterName, label: pr.label, characterId: pch?.id || null, portraitId: pch?.portraitId || null, portraitUrl: pch?.portraitUrl || null, ...rr };
+        room.rolls.push(prec);
+        room.messages.push({ id: uid(), at: now(), author: pr.characterName, kind: "roll", text: `✦ ${pr.label}：d20 擲出 [${rr.dice.join(", ")}]${rr.modifier ? (rr.modifier > 0 ? " +" : " ") + rr.modifier : ""} = ${rr.total}（DC ${pr.dc}，${pr.success ? "成功" : "失敗"}）`, characterId: prec.characterId, portraitId: prec.portraitId, portraitUrl: prec.portraitUrl });
+        touch();
+        return { room, status: 200, data: { roll: prec, pendingRoll: pr, room: publicView(room, player.id) } };
+      }
       const r = rollDice(body);
       const ch = room.characters.find((x) => x.id === body.characterId && x.ownerId === player.id);
       const rec = { id: uid(), at: now(), author: ch ? ch.name : player.displayName, label: clampStr(body.label, 60), characterId: ch?.id || null, portraitId: ch?.portraitId || null, portraitUrl: ch?.portraitUrl || null, ...r };
@@ -2355,6 +2683,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       if (!isHost) return { room, status: 403, data: { error: "只有 DM（房主）能操作戰鬥追蹤" } };
       const action = body.action;
       if (action === "start") {
+        autoSnapshot(room, "戰鬥開始前（自動）");
         const entries = (Array.isArray(body.entries) ? body.entries : []).slice(0, 30).map((e) => {
           const ch = room.characters.find((x) => x.id === e.characterId) || room.characters.find((x) => x.name === clampStr(e.name, 40));
           const portraitId = PORTRAIT_IDS.includes(e.portraitId) ? e.portraitId : (ch?.portraitId || (e.isNpc ? "ai-dm" : defaultPortrait("", "")));
@@ -2384,7 +2713,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       } else if (action === "update") {
         const e = room.combat.entries.find((x) => x.id === body.entryId);
         if (!e) return { room, status: 404, data: { error: "找不到戰鬥單位" } };
-        if (body.hp !== undefined) e.hp = clampInt(body.hp, 0, 999, e.hp);
+        if (body.hp !== undefined) syncHp(room, e, null, clampInt(body.hp, 0, 999, e.hp));
         if (body.conditions !== undefined) e.conditions = clampStr(body.conditions, 120);
       } else if (action === "end") {
         // 結束前判定勝負：NPC 全倒（且至少一位 NPC）= 勝；PC 全站著 = 無傷勝
@@ -2456,6 +2785,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         const sc = SCENARIOS.find((x) => x.id === body.scenarioId);
         if (!sc) return { room, status: 400, data: { error: "未知的劇本" } };
         room.adventure = seedAdventure(sc.id);
+        if (sc.id !== prevScenarioId) seedBeatsAndQuests(room, true);
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `❧ 劇本切換為《${sc.title}》（${sc.genre}，${sc.level}，${sc.duration}）。` });
       }
       if (body.aiCompanion !== undefined) {
@@ -2600,7 +2930,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         const hourAgo = Date.now() - 3600_000;
         room.aiCalls = room.aiCalls.filter((t) => t > hourAgo);
         if (room.aiCalls.length >= MAX_AI_PER_HOUR) return { room, status: 429, data: { error: "本房間 AI 呼叫已達每小時上限" } };
-        const recent = room.messages.slice(-60).map((m) => `${m.author}：${m.text}`).join("\n");
+        const recent = room.messages.filter((m) => m.kind !== "whisper").slice(-60).map((m) => `${m.author}：${m.text}`).join("\n");
         const context = `你是桌上角色扮演的紀錄員，用繁體中文整理 session recap。劇本《${room.adventure.title}》。既有劇情記憶：${room.storyMemory.summary || "（無）"}；未解線索：${room.storyMemory.threads || "（無）"}。只根據紀錄整理，不要編造未發生的事；擲骰結果照實引用。輸出格式：第一段提要（150-300字），接著「未解線索：」條列，最後「NPC 筆記：」條列。`;
         let text;
         try { text = await callAI(env, { mode: "recap", prompt: `冒險紀錄：\n${recent}\n\n請產生本場提要。`, context }); }
@@ -2702,7 +3032,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         for (let i = 0; i < count; i++) {
           const suffix = count > 1 ? ` ${i + 1}` : "";
           const entry = { id: uid(), name: monster.name + suffix, initiative: 1 + Math.floor(Math.random() * 20), hp: monster.hp, maxHp: monster.hp, ac: monster.ac, conditions: "", isNpc: true, characterId: null, portraitId: MONSTERS.some((m) => m.id === monster.id) ? "monster-" + monster.id : "ai-dm", portraitUrl: null, monsterId: monster.id, cr: monster.cr };
-          if (!room.combat.active) room.combat = { active: true, round: 1, turnIndex: 0, entries: [] };
+          if (!room.combat.active) { autoSnapshot(room, "戰鬥開始前（自動）"); room.combat = { active: true, round: 1, turnIndex: 0, entries: [] }; }
           room.combat.entries.push(entry);
           const gx = (room.tokens.length * 2) % room.map.cols, gy = Math.floor(room.tokens.length * 2 / room.map.cols) % room.map.rows;
           if (room.tokens.length < 60) room.tokens.push({ id: uid(), label: (monster.name + suffix).slice(0, 20), x: gx, y: gy, color: "#822000", ownerId: player.id, characterId: null, portraitId: MONSTERS.some((m) => m.id === monster.id) ? "monster-" + monster.id : "ai-dm", portraitUrl: null, monsterId: monster.id });
@@ -2967,6 +3297,217 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       const view = publicView(room, player.id);
       return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, allActed: view.turnFlow.allActed, advanced: !!outcome.advanced, autoAdvance: outcome } };
     }
+    case "directorTools": {
+      const action = body.action;
+      const hostOnly = ["snapshot", "rewind", "deleteSnapshot", "director", "directorClear", "questAdd", "questUpdate", "beatUpdate", "undoAction", "rerollNarration"];
+      if (hostOnly.includes(action) && !isHost) return { room, status: 403, data: { error: "只有房主（DM）能使用這個導演工具" } };
+      if (action === "snapshot") {
+        const snap = takeSnapshot(room, clampStr(body.label || "手動快照", 80), false);
+        touch();
+        return { room, status: 200, data: { snapshot: { id: snap.id, at: snap.at, label: snap.label, auto: snap.auto }, room: publicView(room, player.id) } };
+      }
+      if (action === "rewind") {
+        const snap = room.snapshots.find((x) => x.id === body.snapshotId);
+        if (!snap) return { room, status: 404, data: { error: "找不到這個快照" } };
+        takeSnapshot(room, "倒帶前安全快照", false);
+        const label = snap.label;
+        restoreSnapshot(room, snap);
+        systemMsg(room, `⏪ 房主已倒帶到快照「${label}」（倒帶前狀態已存為安全快照）。`);
+        touch();
+        return { room, status: 200, data: { room: publicView(room, player.id) } };
+      }
+      if (action === "deleteSnapshot") {
+        const before = room.snapshots.length;
+        room.snapshots = room.snapshots.filter((x) => x.id !== body.snapshotId);
+        if (room.snapshots.length === before) return { room, status: 404, data: { error: "找不到這個快照" } };
+      } else if (action === "director") {
+        const text = clampStr(body.text, 1000).trim();
+        if (!text) return { room, status: 400, data: { error: "導演指示不能是空的" } };
+        room.director = { text, at: now(), pending: true };
+        systemMsg(room, "🎬 導演已安排了某件事。");
+      } else if (action === "directorClear") {
+        room.director = { text: "", at: null, pending: false };
+      } else if (action === "pin") {
+        const text = clampStr(body.text, 2000).trim();
+        if (!text) return { room, status: 400, data: { error: "釘選內容不能是空的" } };
+        const total = room.pinnedMemory.reduce((a, x) => a + String(x.text || "").length, 0);
+        if (room.pinnedMemory.length >= 10) return { room, status: 400, data: { error: "釘選記憶已達上限 10 則，請先取消釘選" } };
+        if (total + text.length > 2000) return { room, status: 400, data: { error: `釘選記憶總字數上限 2000（目前 ${total}），請先取消釘選或縮短內容` } };
+        room.pinnedMemory.push({ id: uid(), text, by: player.displayName, byPlayerId: player.id, at: now() });
+      } else if (action === "unpin") {
+        const pin = room.pinnedMemory.find((x) => x.id === body.pinId);
+        if (!pin) return { room, status: 404, data: { error: "找不到這則釘選" } };
+        if (!isHost && pin.byPlayerId !== player.id) return { room, status: 403, data: { error: "只有釘選者或房主能取消釘選" } };
+        room.pinnedMemory = room.pinnedMemory.filter((x) => x.id !== body.pinId);
+      } else if (action === "questAdd") {
+        const title = clampStr(body.title, 80).trim();
+        if (!title) return { room, status: 400, data: { error: "任務需要標題" } };
+        room.quests.push({ id: uid(), title, detail: clampStr(body.detail, 500), status: "active", source: clampStr(body.source || "manual", 40) });
+      } else if (action === "questUpdate") {
+        const q = room.quests.find((x) => x.id === body.questId);
+        if (!q) return { room, status: 404, data: { error: "找不到這個任務" } };
+        if (!["active", "done", "failed"].includes(body.status)) return { room, status: 400, data: { error: "任務狀態必須是 active/done/failed" } };
+        q.status = body.status;
+        if (body.detail !== undefined) q.detail = clampStr(body.detail, 500);
+        if (body.title !== undefined && clampStr(body.title, 80).trim()) q.title = clampStr(body.title, 80).trim();
+      } else if (action === "beatUpdate") {
+        const beat = room.beats.find((b) => b.actIndex === clampInt(body.actIndex, 0, 99, -1));
+        if (!beat) return { room, status: 404, data: { error: "找不到這個劇情節拍" } };
+        if (!["pending", "current", "done", "skipped"].includes(body.status)) return { room, status: 400, data: { error: "節拍狀態必須是 pending/current/done/skipped" } };
+        if (body.status === "current") {
+          for (const b of room.beats) if (b !== beat && b.status === "current") b.status = b.actIndex < beat.actIndex ? "done" : "pending";
+        }
+        beat.status = body.status;
+        const quest = room.quests.find((q) => q.source === `beat:${beat.actIndex}`);
+        if (quest && body.status === "done") quest.status = "done";
+        if (quest && body.status === "current" && quest.status !== "failed") quest.status = "active";
+      } else if (action === "undoAction") {
+        const entry = [...room.actionAudit].reverse().find((x) => !x.undone && x.preState);
+        if (!entry) return { room, status: 400, data: { error: "沒有可復原的 AI 結算" } };
+        const pre = deepClone(entry.preState);
+        room.characters = pre.characters; room.combat = pre.combat; room.lootPool = pre.lootPool;
+        room.quests = pre.quests; room.pendingRolls = pre.pendingRolls;
+        entry.undone = true;
+        ensureRoomShape(room);
+        systemMsg(room, `↩ 房主復原了上一次 AI 結算：${entry.summary}`);
+      } else if (action === "rerollNarration") {
+        const msg = room.messages.find((m) => m.id === body.messageId);
+        if (!msg) return { room, status: 404, data: { error: "找不到這則訊息" } };
+        if (msg.kind !== "ai" || !String(msg.author).includes("AI DM")) return { room, status: 400, data: { error: "只能重擲 AI DM 的敘事" } };
+        if (!aiConfigured(env)) return { room, status: 501, data: { error: "AI 尚未設定，無法重擲敘事", aiConfigured: false } };
+        if (aiCallsRemaining(room) <= 0) return { room, status: 429, data: { error: "本房間 AI 呼叫已達每小時上限，請稍後再試" } };
+        const style = clampStr(body.style, 100).trim();
+        let rewritten;
+        try {
+          rewritten = await callAI(env, {
+            mode: "dm",
+            prompt: `請改寫以下 DM 敘事：保留所有事實、結果與數字，只換敘事寫法${style ? `，風格：${style}` : ""}。不要附任何 actions 區塊，不要改變擲骰或狀態結果，只輸出改寫後的敘事。\n\n原文：\n${msg.text}`,
+            context: "你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事。",
+          });
+        } catch (e) {
+          return { room, status: 502, data: { error: `AI 呼叫失敗：${e.message}` } };
+        }
+        if (!rewritten) return { room, status: 502, data: { error: "AI 呼叫失敗：沒有回傳內容" } };
+        room.aiCalls.push(Date.now());
+        msg.text = parseAiActions(rewritten).text || msg.text;
+        msg.rerolledAt = now();
+        touch();
+        return { room, status: 200, data: { message: msg, room: publicView(room, player.id) } };
+      } else {
+        return { room, status: 400, data: { error: "未知的導演工具操作" } };
+      }
+      touch();
+      return { room, status: 200, data: { room: publicView(room, player.id) } };
+    }
+    case "actionCard": {
+      const cardRaw = String(body.card || "");
+      const card = cardRaw === "end-turn" ? "endTurn" : cardRaw;
+      if (!["weapon", "cantrip", "potion", "dodge", "dash", "disengage", "help", "endTurn"].includes(card)) {
+        return { room, status: 400, data: { error: "未知的行動卡" } };
+      }
+      const ch = body.characterId
+        ? room.characters.find((x) => x.id === body.characterId && x.ownerId === player.id)
+        : room.characters.find((x) => x.ownerId === player.id);
+      if (!ch) return { room, status: 400, data: { error: "先建立自己的角色才能使用行動卡" } };
+      Object.assign(ch, sanitizeCharacterDepth({}, ch));
+      const econ = economyFor(room, player.id);
+      const findEntry = () => body.targetEntryId ? (room.combat?.entries || []).find((e) => e.id === body.targetEntryId) : null;
+      const findChar = () => body.targetCharacterId ? room.characters.find((c) => c.id === body.targetCharacterId) : null;
+      const sayRoll = (text) => room.messages.push({ id: uid(), at: now(), author: ch.name, kind: "roll", text, characterId: ch.id, portraitId: ch.portraitId, portraitUrl: ch.portraitUrl });
+      const saySys = (text) => room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text, characterId: ch.id, portraitId: ch.portraitId, portraitUrl: ch.portraitUrl });
+      let result = { card };
+      if (card === "endTurn") {
+        if (room.combat?.active) {
+          const cur = combatCurrentEntry(room);
+          const owner = combatEntryOwner(room, cur);
+          if (!cur) return { room, status: 400, data: { error: "戰鬥中沒有先攻單位" } };
+          if (owner?.id !== player.id && !isHost) return { room, status: 403, data: { error: `現在是 ${cur.name} 的回合，還不能結束你的回合` } };
+          econ.action = true; econ.bonus = true; econ.reaction = true;
+          if (owner && !room.turnFlow.actedPlayerIds.includes(owner.id)) room.turnFlow.actedPlayerIds.push(owner.id);
+          moveCombatNext(room);
+          const chain = resolveNpcChain(room);
+          result = { card, advanced: true, resolvedNpc: chain.resolved };
+        } else {
+          econ.action = true; econ.bonus = true; econ.reaction = true;
+          result = { card, advanced: false };
+        }
+        touch();
+        return { room, status: 200, data: { actionCard: result, room: publicView(room, player.id) } };
+      }
+      // 先驗證目標/物品，失敗不消耗行動經濟
+      let targetEntry = null, targetChar = null, potionItem = null;
+      if (card === "weapon" || card === "cantrip") {
+        targetEntry = findEntry(); targetChar = findChar();
+        if (body.targetEntryId && !targetEntry) return { room, status: 404, data: { error: "找不到目標戰鬥單位" } };
+        if (body.targetCharacterId && !targetChar) return { room, status: 404, data: { error: "找不到目標角色" } };
+        if (!targetEntry && !targetChar) return { room, status: 400, data: { error: "攻擊需要指定目標（targetEntryId 或 targetCharacterId）" } };
+        if (targetChar && !targetEntry) targetEntry = (room.combat?.entries || []).find((e) => e.characterId === targetChar.id) || null;
+        if (targetEntry?.characterId && !targetChar) targetChar = room.characters.find((c) => c.id === targetEntry.characterId) || null;
+      }
+      if (card === "potion") {
+        potionItem = ch.equipmentItems.find((x) => x.name.includes("藥水") || x.name.includes("治療"));
+        if (!potionItem) return { room, status: 400, data: { error: "背包裡沒有治療藥水" } };
+        targetChar = findChar() || ch;
+        if (body.targetCharacterId && !findChar()) return { room, status: 404, data: { error: "找不到目標角色" } };
+      }
+      // 行動經濟：potion 用附贈動作（bonus），其餘用動作（action）；truthy = 已用
+      const slot = card === "potion" ? (econ.bonus ? (econ.action ? null : "action") : "bonus") : (econ.action ? null : "action");
+      if (!slot) return { room, status: 400, data: { error: card === "potion" ? "本回合附贈動作與動作都已用完" : "本回合動作已用完" } };
+      econ[slot] = true;
+      if (card === "weapon" || card === "cantrip") {
+        const isWeapon = card === "weapon";
+        const atkBonus = body.attackBonus !== undefined && Number.isFinite(Number(body.attackBonus))
+          ? clampInt(body.attackBonus, -5, 20, 0)
+          : 2 + (isWeapon ? Math.max(abilityMod(ch, "str"), abilityMod(ch, "dex")) : Math.max(abilityMod(ch, "int"), abilityMod(ch, "wis"), abilityMod(ch, "cha")));
+        const ac = targetEntry ? targetEntry.ac : targetChar.ac;
+        const targetName = targetEntry ? targetEntry.name : targetChar.name;
+        const nat = 1 + Math.floor(Math.random() * 20);
+        const total = nat + atkBonus;
+        const crit = nat === 20;
+        const hit = crit || (nat !== 1 && total >= ac);
+        const label = isWeapon ? clampStr(body.weaponName || "武器攻擊", 40) : clampStr(body.spellName || "戲法", 40);
+        room.rolls.push({ id: uid(), at: now(), author: ch.name, label, characterId: ch.id, portraitId: ch.portraitId, portraitUrl: ch.portraitUrl, sides: 20, count: 1, modifier: atkBonus, advantage: null, dice: [nat], kept: [nat], total });
+        if (!hit) {
+          sayRoll(`⚔ ${ch.name} 以${label}攻擊 ${targetName}：d20 [${nat}]${atkBonus ? (atkBonus > 0 ? " +" : " ") + atkBonus : ""} = ${total}（AC ${ac}，${nat === 1 ? "自然 1，" : ""}未命中）`);
+          result = { card, hit: false, crit: false, attackRoll: nat, attackTotal: total, targetName };
+        } else {
+          const expr = parseDiceExpr(body.damageDice, isWeapon ? "1d8" : "1d10");
+          const dmg = rollDiceExpr(expr, crit);
+          const curHp = targetEntry ? targetEntry.hp : targetChar.hp;
+          const synced = syncHp(room, targetEntry, targetChar, Math.max(0, curHp - dmg.total));
+          sayRoll(`⚔ ${ch.name} 以${label}攻擊 ${targetName}：d20 [${nat}]${atkBonus ? (atkBonus > 0 ? " +" : " ") + atkBonus : ""} = ${total}（AC ${ac}，${crit ? "自然 20 爆擊！" : "命中"}）造成 ${dmg.total} 傷害 [${dmg.dice.join(", ")}]，${targetName} HP ${synced.hp}${synced.hp <= 0 ? "，倒下了！" : ""}`);
+          result = { card, hit: true, crit, attackRoll: nat, attackTotal: total, damage: dmg.total, targetName, targetHp: synced.hp };
+        }
+      } else if (card === "potion") {
+        const greater = potionItem.name.includes("高等");
+        const healRoll = rollDiceExpr({ count: greater ? 4 : 2, sides: 4, modifier: greater ? 4 : 2 });
+        potionItem.qty -= 1;
+        if (potionItem.qty <= 0) ch.equipmentItems = ch.equipmentItems.filter((x) => x !== potionItem);
+        ch.inventory = ch.equipmentItems.map((x) => `${x.name} x${x.qty}`).join("、").slice(0, 500);
+        const synced = syncHp(room, null, targetChar, Math.min(targetChar.maxHp, targetChar.hp + healRoll.total));
+        saySys(`✦ ${ch.name} 喝下治療藥水${targetChar !== ch ? `（餵給 ${targetChar.name}）` : ""}，回復 ${healRoll.total} HP [${healRoll.dice.join(", ")}]（${targetChar.name} HP ${synced.hp}/${targetChar.maxHp}）。`);
+        result = { card, healed: healRoll.total, targetName: targetChar.name, targetHp: synced.hp, slot };
+      } else {
+        const flags = { dodge: "dodging", dash: "dashing", disengage: "disengaged", help: "helping" };
+        econ[flags[card]] = true;
+        const ownEntry = (room.combat?.entries || []).find((e) => e.characterId === ch.id);
+        if (card === "dodge" && ownEntry) {
+          const list2 = String(ownEntry.conditions || "").split(/[、,]/).map((x) => x.trim()).filter(Boolean);
+          ownEntry.conditions = [...new Set([...list2, "閃避中"])].join("、");
+        }
+        const helpTarget = card === "help" ? (findEntry()?.name || findChar()?.name || "") : "";
+        const texts = {
+          dodge: `🛡 ${ch.name} 採取閃避姿態：到下回合前，攻擊者對其攻擊劣勢、敏捷豁免優勢。`,
+          dash: `🏃 ${ch.name} 疾走：本回合移動距離加倍。`,
+          disengage: `↩ ${ch.name} 撤離：本回合移動不引發藉機攻擊。`,
+          help: `🤝 ${ch.name} 幫助${helpTarget ? " " + helpTarget : "隊友"}：其下一次相關檢定/攻擊獲得優勢（由 DM 裁定）。`,
+        };
+        saySys(texts[card]);
+        result = { card, flag: flags[card] };
+      }
+      touch();
+      return { room, status: 200, data: { actionCard: result, room: publicView(room, player.id) } };
+    }
     default:
       return { room, status: 400, data: { error: "未知操作" } };
   }
@@ -3089,7 +3630,7 @@ async function route(request, env, url, path) {
       const token = request.headers.get("x-player-token") || url.searchParams.get("token") || "";
       return dispatch(env, imgM[1], "lifecycle", { token, action: "image", imageId: imgM[2] });
     }
-    const m = path.match(/^\/api\/rooms\/([A-Z0-9]{6})(?:\/(join|characters|messages|roll|combat|tokens|settings|ai|map|handouts|recap|character-actions|encounters|lifecycle|scene|npc-dialogue|loot)|\/turn\/(end|settings|advance))?$/);
+    const m = path.match(/^\/api\/rooms\/([A-Z0-9]{6})(?:\/(join|characters|messages|roll|combat|tokens|settings|ai|map|handouts|recap|character-actions|encounters|lifecycle|scene|npc-dialogue|loot|director-tools|action-cards)|\/turn\/(end|settings|advance))?$/);
     if (m) {
       const code = m[1];
       const sub = m[2];
@@ -3103,7 +3644,7 @@ async function route(request, env, url, path) {
         delete body._accountUsername;
         const auth = await resolveAccount(request, env);
         if (auth) body._accountUsername = auth.username;
-        const opMap = { join: "join", characters: "character", messages: "message", roll: "roll", combat: "combat", tokens: "token", settings: "settings", ai: "ai", map: "map", handouts: "handout", recap: "recap", "character-actions": "characterAction", encounters: "encounter", lifecycle: "lifecycle", scene: "scene", "npc-dialogue": "npcDialogue", loot: "loot" };
+        const opMap = { join: "join", characters: "character", messages: "message", roll: "roll", combat: "combat", tokens: "token", settings: "settings", ai: "ai", map: "map", handouts: "handout", recap: "recap", "character-actions": "characterAction", encounters: "encounter", lifecycle: "lifecycle", scene: "scene", "npc-dialogue": "npcDialogue", loot: "loot", "director-tools": "directorTools", "action-cards": "actionCard" };
         const turnOpMap = { end: "turnEnd", settings: "turnSettings", advance: "turnAdvance" };
         return dispatch(env, code, turnSub ? turnOpMap[turnSub] : opMap[sub], body);
       }

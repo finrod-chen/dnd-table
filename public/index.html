@@ -265,6 +265,62 @@ box-shadow:inset 0 0 0 3px rgba(253,243,220,.8),0 3px 9px rgba(90,55,20,.2)}
 .sc-dot.on i{width:24px;border-radius:999px;opacity:1;background:linear-gradient(90deg,var(--gold2),var(--gold),var(--goldlight));
  box-shadow:0 0 10px rgba(201,161,58,.75)}
 .sc-hint{text-align:center;font-size:12px;color:var(--muted);margin:0 0 2px;letter-spacing:.14em}
+
+/* ===== 導演工具／密談／任務／行動卡（v20） ===== */
+.msg.whisper{border:1.5px dashed var(--gold2);border-left:4px dashed var(--red);background:linear-gradient(90deg,rgba(88,24,13,.14),rgba(255,250,238,.35));font-style:italic}
+.whisper-tag{display:inline-block;border:1px dashed var(--red);border-radius:999px;padding:0 8px;margin-left:6px;font-size:11.5px;font-style:normal;font-weight:700;color:var(--burgundy);background:#fff8e6;line-height:1.7}
+.msg-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.msg-tools button{margin:0}
+.msg-tools select{width:auto;min-width:104px;padding:6px 8px;font-size:13px}
+.action-dock.whisper textarea{border:1.5px dashed var(--red);background:linear-gradient(180deg,#fdf0e2,#f3e0c4)}
+#whisperTo{border-style:dashed}
+.table-extras{flex:0 0 auto;margin-bottom:6px}
+.pin-strip{display:flex;gap:6px;align-items:stretch;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
+.pin-strip .pin-label{flex:0 0 auto;align-self:center;font-family:var(--display);font-weight:900;color:var(--burgundy);font-size:13px;letter-spacing:.06em}
+.pin-chip{flex:0 0 auto;display:flex;align-items:center;gap:4px;max-width:min(78vw,340px);border:1px solid var(--gold2);border-left:4px solid var(--red);border-radius:3px;background:linear-gradient(180deg,#fff8e6,#f3e3bc);padding:2px 4px 2px 10px;font-size:13px}
+.pin-chip .pin-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pin-chip button{margin:0;flex:0 0 auto;padding:6px 10px;font-size:12.5px}
+.quest-details{border:1px solid var(--gold2);border-radius:3px;background:linear-gradient(180deg,rgba(255,250,238,.9),rgba(241,226,192,.7));padding:0 10px}
+.quest-details>summary{font-family:var(--display);font-weight:900;color:var(--burgundy);letter-spacing:.06em;cursor:pointer;gap:8px;flex-wrap:wrap}
+.beat-dots{letter-spacing:.25em;font-size:13px;color:var(--gold2)}
+.beat-dots .bd-done{color:var(--ok)}.beat-dots .bd-current{color:var(--red)}.beat-dots .bd-skipped{color:var(--muted)}
+.quest-item{padding:7px 0;border-top:1px solid rgba(168,137,74,.45)}
+.quest-item b{color:var(--burgundy)}
+.quest-status{display:inline-block;border:1px solid var(--gold2);border-radius:999px;padding:0 8px;font-size:11.5px;background:#fff8e6;line-height:1.7;margin-left:6px}
+.quest-status.done{background:linear-gradient(180deg,#e6efc8,#d3e2a8);border-color:var(--ok)}
+.quest-status.failed{background:linear-gradient(180deg,#e8c9c0,#d8a894);border-color:var(--red)}
+.pending-rolls{flex:0 0 auto;margin-top:8px}
+.pending-roll{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:2px solid var(--red);border-radius:4px;padding:8px 10px;margin-bottom:6px;background:linear-gradient(180deg,#fff3d0,#f3dfae);box-shadow:0 3px 12px rgba(88,24,13,.3)}
+.pending-roll .pr-text{flex:1;min-width:min(100%,200px);font-weight:700;color:var(--burgundy)}
+.pending-roll button{margin:0;padding:10px 18px;font-size:15.5px}
+.action-hand-wrap{margin-top:8px;border-top:1px dashed var(--gold2);padding-top:8px}
+.action-hand-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.action-hand-head b{font-family:var(--display);color:var(--burgundy);letter-spacing:.06em}
+.econ-pip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--gold2);border-radius:999px;padding:2px 10px;font-size:12.5px;background:#fff8e6;line-height:1.8}
+.econ-pip.used{opacity:.55;text-decoration:line-through;background:rgba(120,85,35,.16)}
+.action-hand{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x proximity;scrollbar-width:thin}
+.action-card{flex:0 0 auto;width:172px;scroll-snap-align:start;display:flex;flex-direction:column;gap:5px;border:1.5px solid var(--gold2);border-radius:6px;padding:10px;background:linear-gradient(180deg,#fff8e6,#f1dfb2);box-shadow:0 3px 9px rgba(88,24,13,.2)}
+.action-card .ac-icon{font-size:20px;color:var(--red);line-height:1.1}
+.action-card .ac-name{font-family:var(--display);font-weight:900;color:var(--burgundy);font-size:15.5px}
+.action-card .ac-cost{font-size:11.5px;color:var(--muted);letter-spacing:.08em}
+.action-card .ac-desc{font-size:12.5px;color:var(--ink2);flex:1}
+.action-card label{margin:2px 0 0;font-size:12px}
+.action-card input,.action-card select{padding:6px 8px;font-size:13.5px}
+.action-card>button{margin:auto 0 0;width:100%;padding:10px 6px}
+.action-card.disabled{opacity:.62}
+.hand-reason{font-size:12.5px;font-weight:700;color:var(--burgundy);margin-top:2px}
+.beat-list{list-style:none;margin:8px 0;padding:0}
+.beat-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(168,137,74,.45)}
+.beat-row .beat-name{flex:1;min-width:min(100%,180px)}
+.beat-row.current .beat-name{font-weight:900;color:var(--burgundy)}
+.beat-row.done{opacity:.72}.beat-row.skipped{opacity:.55}
+.beat-row button,.quest-item button{margin:0}
+.director-tools h3{margin-top:16px}
+.director-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(168,137,74,.45)}
+.director-row .dr-main{flex:1;min-width:min(100%,200px)}
+.director-row button{margin:0}
+.director-pending{display:inline-block;border:1.5px dashed var(--red);border-radius:999px;padding:2px 12px;font-weight:700;color:var(--burgundy);background:#fff3d0;line-height:1.8}
+.audit-undone{opacity:.6;text-decoration:line-through}
 @media(prefers-reduced-motion:reduce){.scenario-card,.scenario-card .sc-check,.sc-dot i{transition:none}}
 /* 劇本預覽卡只留主題+插圖；點選彈出詳情 sheet（大圖+完整內容+開團表單） */
 .scenario-card .sc-overlay{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
@@ -699,9 +755,12 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
     <div class="game-layout">
       <div class="card game-main" id="gameMain">
         <div id="turnBar" class="turn-bar" aria-live="polite">載入回合狀態…</div>
+        <div class="table-extras" id="tableExtras"></div>
         <div class="log-wrap"><div id="log"></div><button type="button" id="logNewBtn" class="hidden">↓ 有新訊息</button></div>
+        <div class="pending-rolls" id="pendingRolls" aria-live="polite"></div>
         <div class="action-dock" id="actionDock">
           <div class="dock-context" id="dockContext"></div>
+          <div id="tableActionCards"></div>
           <div class="dock-row">
             <textarea id="msgText" maxlength="1000" placeholder="宣告你的行動…（送出＝本回合已行動）例：我蹲下來檢查碼頭的濕腳印。"></textarea>
             <button id="sendBtn" type="button">行動送出</button>
@@ -709,6 +768,7 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
           <div class="dock-tools">
             <button type="button" class="ghost" id="oocToggle" aria-pressed="false" title="場外聊天不會標記本回合已行動">場外聊天</button>
             <button type="button" class="ghost" id="diceToggle" aria-expanded="false">⚄ 擲骰</button>
+            <select id="whisperTo" aria-label="密談對象"><option value="">公開</option></select>
             <select id="speakAs" aria-label="以角色身分發言"><option value="">用顯示名稱</option></select>
           </div>
           <div class="dice-panel hidden" id="dicePanel">
@@ -845,6 +905,7 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
         <div id="combatHost"></div>
       </details>
     </div>
+    <div id="combatActionCards"></div>
     <div class="sticky-dock" id="combatDock"></div>
     <details class="drawer" id="monsterDrawer">
       <summary>怪物／NPC 庫與 Encounter（DM 準備敵人時展開）</summary>
@@ -857,7 +918,7 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
 
   <!-- 劇本 -->
   <section id="tab-adventure" class="hidden">
-    <div class="card"><h2 id="advTitle"></h2><div class="adv-art" id="advArt"></div><div class="adv-meta" id="advMeta"></div><p id="advHandout" class="dropcap"></p><div class="divider"><span>✦</span></div><div id="advActs"></div><div id="advExtra"></div><p class="muted" id="advSwitchHint">切換劇本在「設定」分頁（房主）。DM 筆記預設收合，點開才看。</p></div>
+    <div class="card"><h2 id="advTitle"></h2><div class="adv-art" id="advArt"></div><div class="adv-meta" id="advMeta"></div><p id="advHandout" class="dropcap"></p><div id="advProgress"></div><div class="divider"><span>✦</span></div><div id="advActs"></div><div id="advExtra"></div><p class="muted" id="advSwitchHint">切換劇本在「設定」分頁（房主）。DM 筆記預設收合，點開才看。</p></div>
   </section>
 
   <!-- 規則 -->
@@ -940,7 +1001,7 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
         <li>只是閒聊先按「場外聊天」切換再送出，場外訊息不會標記已行動，也不會觸發推進。</li>
         <li><b>全員都行動完，DM 自己繼續推進</b>：AI DM 房會先讓 AI 隊友自動行動一次，再由 AI DM 裁定結果、敘事到下一回合，狀態列會顯示「自動推進中」；真人 DM 房則停在「全員已行動，等待 DM 推進」，DM 按 dock 的「推進回合」換回合。自動推進／AI 隊友自動行動可在「設定」分頁關閉，關閉後改手動推進。</li>
         <li>需要擲骰時按 dock 的「⚄ 擲骰」展開：填標籤（例：察覺檢定）、修正值，選一般／優勢／劣勢，再點 d20 或其他骰子。優勢擲兩顆取高、劣勢取低；檢定總值 ≥ DC 成功。所有擲骰公開記錄。</li>
-        <li>本站目前沒有站內密談（whisper）；秘密溝通請用 Discord 私訊，不要寫進公開冒險紀錄。</li>
+        <li><b>站內密談（whisper）：</b>dock 下方選單預設「公開」，改選「密談給某位玩家」再送出，訊息只有你與對方看得到（虛線框＋「密談」標籤），而且不算本回合行動、不會觸發自動推進。想秘密溝通不用再跳去 Discord。</li>
         <li>重複「宣告 → 全員完成 → 自動推進」，直到進入戰鬥、休息或下一幕。手動請 AI 只在需要備援時展開 dock 的「手動請 AI」。</li>
       </ol></div>
 
@@ -1006,6 +1067,15 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
         <li><b>戰利品：</b>戰鬥勝利自動依敵人 CR 擲戰利品進隊伍池（金幣、藥水、裝備、稀有奇物）；DM 也可在桌面／角色頁手動擲或發放。玩家按「領取」進自己背包／金幣，稀有物品會計入成就。</li>
         <li><b>商店：</b>城鎮場景由 DM 在「設定」開啟商店，玩家在「角色」分頁背包區用金幣買補給、賣物品（半價）。</li>
       </ol></div>
+    <div class="card" id="guide-director"><h2><span class="chap">Director · Quests · Cards</span>密談、任務、行動卡與導演工具</h2>
+      <ol>
+        <li><b>密談：</b>桌面 dock 選「密談給…」送出，只有雙方看得到，不標記已行動。切回「公開」就是一般行動／場外聊天。</li>
+        <li><b>待擲骰：</b>DM／AI 要求你檢定時，桌面 dock 上方會出現紅框橫幅（標籤、DC、修正值），按「一鍵擲骰」就擲，結果公開記錄並自動判定成功／失敗，不用自己填骰子面板。</li>
+        <li><b>釘選記憶：</b>AI／系統訊息下方按「❦ 釘選」把重要線索釘到桌面上方條列，全團都看得到；按「取消釘選」移除。AI 之後敘事也會記得這些釘選內容。</li>
+        <li><b>任務日誌與劇情節拍：</b>桌面上方收合卡看進行中任務與節拍進度點；「劇本」分頁有完整任務清單與節拍清單。房主可在劇本頁新增任務、改任務狀態（進行中／完成／失敗），並把節拍標為目前／完成／跳過。</li>
+        <li><b>戰鬥行動卡：</b>戰鬥中、輪到你時（房主也可代操作），戰鬥頁與桌面 dock 會出現一排行動卡：武器攻擊（選 NPC 目標、填武器／命中／傷害骰）、戲法、治療藥水（附贈動作）、閃避、疾走、脫離、援助、結束回合。上方圓點顯示本回合動作／附贈／反應是否已用，用過的卡會停用並說明原因。</li>
+        <li><b>導演工具（房主，設定分頁）：</b>建立快照後可隨時回溯（rewind）到該時間點或刪除快照；寫「導演指令」給 AI DM，下一次推進時套用（玩家只會看到「導演已安排」，看不到內容）；「復原上一個 AI 動作」可撤銷 AI 剛做的變更，下方有稽核清單；桌面 AI 訊息下方選風格（更黑暗／更輕快／更簡短）按「重擲敘事」可讓 AI 重寫該段。</li>
+      </ol></div>
     <div class="card" id="guide-faq"><h2><span class="chap">FAQ</span>常見問題</h2>
       <h3>AI 顯示未設定或沒回覆</h3><p>請站長檢查 Worker 後台 <code>AI_PROVIDER</code>、<code>AI_API_KEY</code>／<code>AI_BASE_URL</code>／<code>AI_MODEL</code>，或 n8n webhook 是否有回應；Dashboard 改完會自動生效，不需重新部署；變數不要寫進 wrangler.toml。真人 DM 不受影響。</p>
       <h3>語音沒聲音</h3><p>到「設定」分頁語音區按「♪ 測試聲音」：有聽到代表語音正常，再開自動朗讀；沒聽到請確認裝置不是靜音模式、音量已開，並換一個瀏覽器聲音再測。iPhone 需先在設定頁親手開一次自動朗讀或按測試聲音解鎖語音，之後新的 AI 訊息才會自動唸；自動朗讀只唸開啟後的新訊息，不唸歷史紀錄。若顯示「朗讀中」卻沒聲音，按「■ 停止朗讀」再按測試聲音即可重置。</p>
@@ -1030,6 +1100,8 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
         <tr><td>發言、擲骰、移自己的棋子</td><td>可以</td><td>可以</td></tr>
         <tr><td>請 AI DM／AI 隊友、朗讀</td><td>可以</td><td>可以（房間開啟時）</td></tr>
         <tr><td>匯出 JSON</td><td>含 DM 筆記</td><td>不含 DM 筆記</td></tr>
+        <tr><td>導演工具（快照／導演指令／復原 AI／重擲敘事）、任務與節拍管理</td><td>可以</td><td>只看到「導演已安排」與公開進度</td></tr>
+        <tr><td>密談、釘選記憶、一鍵待擲骰、戰鬥行動卡</td><td>可以</td><td>可以</td></tr>
       </tbody></table>
       <div class="check"><h3>房主快速清單</h3><ol>
         <li>滑動預覽劇本 → 點卡片看詳情 → 彈窗填表（密碼、真人或 AI DM）→ 建立房間</li><li>設定分頁複製邀請連結、貼 Discord、確認自動推進開關</li>
@@ -1106,6 +1178,10 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
       <p class="muted" id="dmContentHint"></p>
     </div>
     <div class="card wide">
+      <h2><span class="chap">Settings · Director</span>導演工具</h2>
+      <div id="directorTools" class="director-tools"></div>
+    </div>
+    <div class="card wide">
       <h2><span class="chap">Settings · Lifecycle</span>匯出、關閉與刪除</h2>
       <div class="settings-actions" id="settingsActions"></div>
       <p class="muted">關閉＝唯讀封存（可重開）；刪除無法復原，請先匯出 JSON 備份。</p>
@@ -1161,7 +1237,7 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
 
 <script>
 const $=id=>document.getElementById(id);
-const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,ttsVoices:[],presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set(),npcSelected:null,imageConfigured:false,sceneBusy:false,aiThinking:false,prevHp:{},prevLevel:{},prevLootIds:null,prevRevealed:null,prevTurnKey:null,prevInitKey:null,busy:{},advSwitchKey:null,switchScenarioId:null,scModalMode:null,scModalId:null,scModalOpener:null};
+const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,ttsVoices:[],presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set(),npcSelected:null,imageConfigured:false,sceneBusy:false,aiThinking:false,prevHp:{},prevLevel:{},prevLootIds:null,prevRevealed:null,prevTurnKey:null,prevInitKey:null,busy:{},advSwitchKey:null,switchScenarioId:null,scModalMode:null,scModalId:null,scModalOpener:null,whisperTo:"",whisperSig:"",questOpen:false,cardBusy:false,cardTarget:"",cardWeapon:"",cardAttackBonus:"5",cardDamage:"1d8+3",cardSpell:"",cardScroll:{},pinScroll:0,directorDraft:null,snapshotLabelDraft:"",questTitleDraft:"",questDetailDraft:"",rerollStyle:"更黑暗"};
 const ABIL=[["str","力量"],["dex","敏捷"],["con","體質"],["int","智力"],["wis","感知"],["cha","魅力"]];
 $("abilityRow").innerHTML=ABIL.map(([k,n])=>`<div><label>${n}</label><input id="ab-${k}" type="number" value="10" min="1" max="30"></div>`).join("");
 $("spellSlotRow").innerHTML=[1,2,3,4,5].map(lv=>`<div><label>${lv} 環法術位上限</label><input id="slot-${lv}" type="number" value="0" min="0" max="20"></div>`).join("");
@@ -1963,15 +2039,20 @@ $("joinBtn").onclick=async()=>{if(state.busy.join)return;err("");
 async function post(sub,body){err("");if(sub==="messages"||sub==="ai"||sub==="roll"||sub.startsWith("turn/"))state.forceLogBottom=true;try{const d=await api(`/api/rooms/${state.code}/${sub}`,{method:"POST",body:{token:state.token,...body}});if(d.room){state.room=d.room;render()}if(d.autoAdvance)showTurnOutcome(d.autoAdvance);scheduleMeCheck();return d}catch(e){state.forceLogBottom=false;err(e.message);throw e}}
 const TURN_REASON_TEXT={advanced:"✓ 全員已行動，AI DM 已自動推進到下一回合。","dm-advance":"✓ 已推進到下一回合。",forced:"✓ 已強制換到下一回合。","combat-advanced":"✓ 已換到下一位先攻（NPC 回合自動結算）。","waiting-dm":"✦ 全員已行動，等待 DM 推進。","auto-advance-off":"✦ 全員已行動；自動推進已關閉，等待 DM 推進。","ai-not-configured":"✦ 全員已行動，但 AI 尚未設定，無法自動推進；請房主手動推進。","hourly-limit":"✦ 全員已行動，但 AI 已達每小時上限；請房主手動推進或稍後再試。","rate-limited":"✦ 全員已行動，但自動推進太頻繁；請房主手動推進或稍後再試。","already-attempted":"✦ 本回合已嘗試自動推進，請房主手動推進。","in-flight":"◌ 正在自動推進中，請稍候…",waiting:"等待其他玩家行動…",combat:"戰鬥中：依先攻順序行動，結束回合換下一位。"};
 function showTurnOutcome(outcome){const el=$("dockStatus");if(!el||!outcome)return;const t=TURN_REASON_TEXT[outcome.reason];if(t)el.textContent=t}
-function syncOocUI(){const on=state.ooc;$("oocToggle").setAttribute("aria-pressed",String(on));$("actionDock").classList.toggle("ooc",on);
-  $("sendBtn").textContent=on?"場外送出":"行動送出";
-  $("msgText").placeholder=on?"場外聊天…（不會標記本回合已行動）":"宣告你的行動…（送出＝本回合已行動）例：我蹲下來檢查碼頭的濕腳印。";}
+function syncOocUI(){const on=state.ooc,whisper=!!state.whisperTo;$("oocToggle").setAttribute("aria-pressed",String(on));$("actionDock").classList.toggle("ooc",on&&!whisper);$("actionDock").classList.toggle("whisper",whisper);
+  const tf=state.room?.turnFlow||{},acted=(tf.actedPlayerIds||[]).includes(state.playerId);
+  $("sendBtn").textContent=whisper?"密談送出":on?"場外送出":(acted&&!tf.combatActive?"再送出行動":"行動送出");
+  $("msgText").placeholder=whisper?"密談內容…（只有對方看得到，不算本回合行動）":on?"場外聊天…（不會標記本回合已行動）":"宣告你的行動…（送出＝本回合已行動）例：我蹲下來檢查碼頭的濕腳印。";}
+$("whisperTo").onchange=e=>{state.whisperTo=e.target.value;syncOocUI();$("msgText").focus()};
 $("oocToggle").onclick=()=>{state.ooc=!state.ooc;syncOocUI();$("msgText").focus()};
 $("diceToggle").onclick=()=>{state.diceOpen=!state.diceOpen;$("dicePanel").classList.toggle("hidden",!state.diceOpen);$("diceToggle").setAttribute("aria-expanded",String(state.diceOpen))};
-$("sendBtn").onclick=async()=>{const t=$("msgText").value.trim();if(!t||state.busy.send)return;const wasOoc=state.ooc;
-  setBusy("send",true);if(!wasOoc&&state.room?.aiDm)setAiThinking(true,"送出行動，等待全員／AI DM 推進");
-  try{const d=await post("messages",{text:t,characterId:$("speakAs").value||undefined,kind:wasOoc?"ooc":"action"});
-    $("msgText").value="";if(!wasOoc&&d.acted)$("dockStatus").textContent="✓ 本回合已行動。"+($("dockStatus").textContent||"");
+$("sendBtn").onclick=async()=>{const t=$("msgText").value.trim();if(!t||state.busy.send)return;const wasOoc=state.ooc,whisperTo=state.whisperTo;
+  setBusy("send",true);if(!wasOoc&&!whisperTo&&state.room?.aiDm)setAiThinking(true,"送出行動，等待全員／AI DM 推進");
+  try{const d=whisperTo?await post("messages",{kind:"whisper",toPlayerId:whisperTo,text:t})
+    :await post("messages",{text:t,characterId:$("speakAs").value||undefined,kind:wasOoc?"ooc":"action"});
+    $("msgText").value="";
+    if(whisperTo)$("dockStatus").textContent="❧ 密談已送出（不算本回合行動）。";
+    else if(!wasOoc&&d.acted)$("dockStatus").textContent="✓ 本回合已行動。"+($("dockStatus").textContent||"");
   }catch(_){/* 保留輸入，錯誤已顯示 */}finally{setBusy("send",false);setAiThinking(false);if(state.room)render()}};
 $("msgText").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();$("sendBtn").click()}});
 // 回合操作：結束/跳過（自己）、推進/強制（房主）
@@ -2736,6 +2817,247 @@ function renderFeatures(r){
   document.querySelectorAll(".lootRoll").forEach(b=>b.onclick=()=>post("loot",{action:"roll",cr:+b.closest(".card")?.querySelector(".lootCr")?.value||1}).catch(()=>{}));
   document.querySelectorAll(".lootGrant").forEach(b=>b.onclick=()=>post("loot",{action:"grant",name:b.closest(".card")?.querySelector(".grantName")?.value||"",rarity:b.closest(".card")?.querySelector(".grantRarity")?.value||"普通"}).catch(()=>{}));
 }
+
+// ---- v20：密談／釘選／任務節拍／待擲骰／行動卡／導演工具 ----
+// 後端新欄位在舊房間可能 undefined，一律 guard 預設值。
+const arrOf=v=>Array.isArray(v)?v:[];
+function fmtAt(at){if(at==null||at==="")return"";const d=new Date(typeof at==="number"&&at<1e12?at*1000:at);
+  return isNaN(d)?String(at).slice(0,16):d.toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});}
+const QUEST_STATUS_TEXT={active:"進行中",open:"進行中","進行中":"進行中",done:"已完成",completed:"已完成",complete:"已完成","已完成":"已完成",failed:"已失敗",fail:"已失敗","已失敗":"已失敗"};
+const questDone=q=>["done","completed","complete","failed","fail","已完成","已失敗"].includes(String(q?.status||"active"));
+const BEAT_STATUS_TEXT={pending:"待進行",upcoming:"待進行","待進行":"待進行",current:"進行中",active:"進行中","進行中":"進行中",done:"已完成",completed:"已完成","已完成":"已完成",skipped:"已跳過",skip:"已跳過","已跳過":"已跳過"};
+const beatNorm=b=>{const v=String(b?.status||"pending");return["done","completed","已完成"].includes(v)?"done":["skipped","skip","已跳過"].includes(v)?"skipped":["current","active","進行中"].includes(v)?"current":"pending";};
+function beatsOf(r){const beats=arrOf(r.beats);
+  if(beats.length)return beats.map((b,i)=>({actIndex:b.actIndex??i,name:b.name||r.adventure?.acts?.[b.actIndex??i]?.name||("第 "+((b.actIndex??i)+1)+" 幕"),status:b.status}));
+  return arrOf(r.adventure?.acts).map((a,i)=>({actIndex:i,name:a.name,status:"pending"}));}
+async function directorPost(body,key){if(state.busy[key])return false;state.busy[key]=true;render();
+  try{await post("director-tools",body);return true}catch(_){return false}
+  finally{state.busy[key]=false;if(state.room)render()}}
+function questItemHTML(q,r,closed,full){
+  const st=String(q.status||"active"),cls=questDone(q)?(["failed","fail","已失敗"].includes(st)?"failed":"done"):"";
+  return `<div class="quest-item"><b>${esc(q.title||"未命名任務")}</b><span class="quest-status ${cls}">${esc(QUEST_STATUS_TEXT[st]||st)}</span>${q.source?` <span class="muted">來源：${esc(q.source)}</span>`:""}
+    ${q.detail?`<div>${esc(q.detail)}</div>`:""}
+    ${full&&r.isHost?`<div class="msg-tools">${[["active","進行中"],["done","完成"],["failed","失敗"]].map(([v,t])=>`<button type="button" class="small ghost" data-quest-status="${esc(q.id)}" data-status="${v}" ${closed||st===v||state.busy.quest?"disabled":""}>${t}</button>`).join("")}</div>`:""}</div>`;}
+function renderTableExtras(r,closed){
+  const pins=arrOf(r.pinnedMemory),quests=arrOf(r.quests).filter(q=>!questDone(q)),beats=beatsOf(r);
+  const dots=beats.map(b=>{const n=beatNorm(b);return `<span class="bd-${n}" title="${esc(b.name)}：${BEAT_STATUS_TEXT[b.status]||b.status}">${n==="done"?"●":n==="current"?"◉":n==="skipped"?"✕":"○"}</span>`}).join("");
+  $("tableExtras").innerHTML=`
+    <div class="pin-strip" id="pinStrip"><span class="pin-label">❦ 釘選記憶</span>${pins.length?pins.map(p=>`<span class="pin-chip" title="${esc(p.text||"")}"><span class="pin-text">${esc(p.text||"")}</span>${p.by?`<span class="muted">${esc(p.by)}</span>`:""}<button type="button" class="small ghost" data-unpin="${esc(p.id)}" aria-label="取消釘選" ${closed||state.busy.pin?"disabled":""}>✕ 取消釘選</button></span>`).join(""):'<span class="muted" style="align-self:center;font-size:12.5px">在 AI／系統訊息下方按「❦ 釘選」，把線索釘在這裡。</span>'}</div>
+    <details class="quest-details" id="questDetails" ${state.questOpen?"open":""}>
+      <summary><span>✦ 任務日誌（進行中 ${quests.length}）</span>${beats.length?`<span class="beat-dots" aria-label="劇情節拍進度">${dots}</span>`:""}</summary>
+      ${quests.length?quests.map(q=>questItemHTML(q,r,closed,false)).join(""):'<p class="muted">尚無進行中任務。房主可在「劇本」分頁新增任務。</p>'}
+    </details>`;
+  const strip=$("pinStrip");strip.scrollLeft=state.pinScroll||0;
+  strip.onscroll=()=>{state.pinScroll=strip.scrollLeft};
+  $("questDetails").ontoggle=e=>{state.questOpen=e.target.open};
+  $("tableExtras").querySelectorAll("[data-unpin]").forEach(b=>b.onclick=()=>directorPost({action:"unpin",pinId:b.dataset.unpin},"pin"));
+}
+function renderPendingRolls(r,closed){
+  const mine=arrOf(r.pendingRolls).filter(p=>p.playerId===state.playerId&&!["done","rolled","completed","resolved"].includes(String(p.status||"pending")));
+  $("pendingRolls").innerHTML=mine.map(p=>`<div class="pending-roll" role="alert">
+    <span class="pr-text">⚄ 待擲骰：${esc(p.label||"檢定")}${p.characterName?"（"+esc(p.characterName)+"）":""}${p.ability?" · "+esc(p.ability):""}${p.dc!=null?" · DC "+esc(p.dc):""} · 修正 ${p.modifier>0?"+"+esc(p.modifier):esc(p.modifier??0)}</span>
+    <button type="button" data-pending-roll="${esc(p.id)}" ${closed||state.busy.pendingRoll?"disabled":""}>⚄ 一鍵擲骰</button></div>`).join("");
+  $("pendingRolls").querySelectorAll("[data-pending-roll]").forEach(b=>b.onclick=async()=>{
+    if(state.busy.pendingRoll)return;state.busy.pendingRoll=true;render();
+    try{await post("roll",{pendingRollId:b.dataset.pendingRoll})}catch(_){}
+    finally{state.busy.pendingRoll=false;if(state.room)render()}});
+}
+const ACTION_CARDS=[
+  {id:"weapon",icon:"⚔",name:"武器攻擊",cost:"action",desc:"對選定 NPC 擲命中與傷害，公開結算。"},
+  {id:"cantrip",icon:"✦",name:"戲法",cost:"action",desc:"施放戲法（不消耗法術位），目標沿用武器卡的選擇。"},
+  {id:"potion",icon:"✚",name:"治療藥水",cost:"bonus",desc:"喝下治療藥水回復生命（附贈動作）。"},
+  {id:"dodge",icon:"◈",name:"閃避",cost:"action",desc:"專注防禦：攻擊你的檢定有劣勢，敏捷豁免有優勢。"},
+  {id:"dash",icon:"»",name:"疾走",cost:"action",desc:"本回合額外獲得等同速度的移動距離。"},
+  {id:"disengage",icon:"◎",name:"脫離",cost:"action",desc:"本回合移動不引發藉機攻擊。"},
+  {id:"help",icon:"❧",name:"援助",cost:"action",desc:"協助一位盟友，其下一次相關檢定有優勢。"},
+  {id:"end-turn",icon:"■",name:"結束回合",cost:null,desc:"結束你的回合，換下一位先攻。"}];
+const COST_TEXT={action:"動作",bonus:"附贈動作",reaction:"反應"};
+function actionCardsHTML(r,closed,scope){
+  const tf=r.turnFlow||{},myTurn=!!(r.combat?.active&&tf.currentPlayerId===state.playerId);
+  const canAct=myTurn||r.isHost;
+  const econ=(r.actionEconomy&&r.actionEconomy[state.playerId])||{};
+  const npcs=arrOf(r.combat?.entries).filter(e=>e.isNpc);
+  if(state.cardTarget&&!npcs.some(e=>e.id===state.cardTarget))state.cardTarget="";
+  if(!state.cardTarget&&npcs.length)state.cardTarget=npcs.find(e=>e.hp>0)?.id||npcs[0].id;
+  const pips=[["action","動作"],["bonus","附贈"],["reaction","反應"]].map(([k,t])=>
+    `<span class="econ-pip ${econ[k]?"used":""}">${econ[k]?"●":"○"} ${t}${econ[k]?"已用":"可用"}</span>`).join("");
+  const reasons=[];
+  if(closed)reasons.push("房間已關閉（唯讀封存）");
+  else if(!canAct)reasons.push("等待 "+(tf.currentTurnName||"其他玩家")+" 的回合，輪到你才能出牌");
+  else{["action","bonus","reaction"].forEach(k=>{if(econ[k])reasons.push(COST_TEXT[k]+"已用")});
+    if(!npcs.length)reasons.push("目前沒有 NPC 目標，武器攻擊不可用");}
+  const field=(name,label,attrs)=>`<label>${label}<input data-card-field="${name}" id="card-${name}-${scope}" ${attrs} ${closed?"disabled":""}></label>`;
+  const cards=ACTION_CARDS.map(c=>{
+    const noTarget=c.id==="weapon"&&!state.cardTarget;
+    const dis=closed||state.cardBusy||!canAct||(c.cost&&econ[c.cost])||noTarget;
+    const extra=c.id==="weapon"?`
+      <label>目標 NPC<select data-card-field="target" id="card-target-${scope}" ${closed||!npcs.length?"disabled":""}>
+        ${npcs.length?npcs.map(e=>`<option value="${esc(e.id)}" ${e.id===state.cardTarget?"selected":""}>${esc(e.name)}（HP ${e.hp}/${e.maxHp} · AC ${e.ac}）</option>`).join(""):'<option value="">無 NPC 目標</option>'}</select></label>
+      ${field("weapon","武器名稱",`maxlength="40" placeholder="例如：長劍" value="${esc(state.cardWeapon)}"`)}
+      <div class="row"><div>${field("attackBonus","命中加值",`type="number" min="-10" max="20" value="${esc(state.cardAttackBonus)}"`)}</div>
+      <div>${field("damage","傷害骰",`maxlength="20" placeholder="1d8+3" value="${esc(state.cardDamage)}"`)}</div></div>`
+      :c.id==="cantrip"?field("spell","戲法名稱",`maxlength="40" placeholder="例如：火焰箭" value="${esc(state.cardSpell)}"`):"";
+    return `<div class="action-card ${dis?"disabled":""}"><span class="ac-icon" aria-hidden="true">${c.icon}</span>
+      <span class="ac-name">${c.name}</span><span class="ac-cost">${c.cost?COST_TEXT[c.cost]:"回合結束"}</span>
+      <span class="ac-desc">${c.desc}</span>${extra}
+      <button type="button" data-action-card="${c.id}" ${dis?"disabled":""}>${state.cardBusy?"結算中…":c.name}</button></div>`;}).join("");
+  return `<div class="action-hand-wrap"><div class="action-hand-head"><b>⚔ 行動卡</b>${pips}
+    ${r.isHost&&!myTurn?'<span class="muted">房主代操作目前回合</span>':""}</div>
+    <div class="action-hand" data-hand-scope="${scope}" aria-label="戰鬥行動卡">${cards}</div>
+    ${reasons.length?`<div class="hand-reason">${esc(reasons.join("；"))}</div>`:""}</div>`;
+}
+function renderActionCards(r,closed){
+  const tf=r.turnFlow||{},active=!!r.combat?.active;
+  const myTurn=active&&tf.currentPlayerId===state.playerId;
+  const targets=[["tableActionCards","table",active&&(myTurn||r.isHost)],["combatActionCards","combat",active]];
+  targets.forEach(([id,scope,show])=>{
+    const el=$(id);if(!el)return;
+    el.innerHTML=show?actionCardsHTML(r,closed,scope):"";
+    const hand=el.querySelector(".action-hand");if(!hand)return;
+    hand.scrollLeft=state.cardScroll[scope]||0;
+    hand.onscroll=()=>{state.cardScroll[scope]=hand.scrollLeft};
+    el.querySelectorAll("[data-card-field]").forEach(inp=>{
+      const key={target:"cardTarget",weapon:"cardWeapon",attackBonus:"cardAttackBonus",damage:"cardDamage",spell:"cardSpell"}[inp.dataset.cardField];
+      const sync=e=>{state[key]=e.target.value;
+        document.querySelectorAll(`[data-card-field="${inp.dataset.cardField}"]`).forEach(o=>{if(o!==e.target)o.value=e.target.value});};
+      inp.oninput=sync;inp.onchange=sync;});
+    el.querySelectorAll("[data-action-card]").forEach(b=>b.onclick=async()=>{
+      if(state.cardBusy)return;state.cardBusy=true;render();
+      const card=b.dataset.actionCard;
+      const body={card};
+      if(card==="weapon"||card==="cantrip")body.targetEntryId=state.cardTarget||undefined;
+      if(card==="weapon"){body.weaponName=state.cardWeapon.trim()||undefined;
+        body.attackBonus=state.cardAttackBonus===""?undefined:+state.cardAttackBonus;
+        body.damageDice=state.cardDamage.trim()||"1d8+3";}
+      if(card==="cantrip")body.spellName=state.cardSpell.trim()||undefined;
+      try{await post("action-cards",body)}catch(_){}
+      finally{state.cardBusy=false;if(state.room)render()}});
+  });
+}
+function renderAdventureProgress(r,closed){
+  const beats=beatsOf(r),quests=arrOf(r.quests);
+  $("advProgress").innerHTML=`
+    <h3>✦ 劇情節拍</h3>
+    ${beats.length?`<ol class="beat-list">${beats.map(b=>{const n=beatNorm(b);return `<li class="beat-row ${n}">
+      <span class="beat-dots"><span class="bd-${n}">${n==="done"?"●":n==="current"?"◉":n==="skipped"?"✕":"○"}</span></span>
+      <span class="beat-name">${esc(b.name)}</span><span class="quest-status ${n==="done"?"done":n==="skipped"?"failed":""}">${esc(BEAT_STATUS_TEXT[b.status]||b.status||"待進行")}</span>
+      ${r.isHost?[["current","設為目前"],["done","完成"],["skipped","跳過"]].map(([v,t])=>`<button type="button" class="small ghost" data-beat="${esc(b.actIndex)}" data-status="${v}" ${closed||n===v||state.busy.beat?"disabled":""}>${t}</button>`).join(""):""}
+      </li>`}).join("")}</ol>`:'<p class="muted">尚無劇情節拍。</p>'}
+    <h3>✦ 任務日誌</h3>
+    ${quests.length?quests.map(q=>questItemHTML(q,r,closed,true)).join(""):'<p class="muted">尚無任務。'+(r.isHost?"在下方新增第一個任務。":"等房主新增任務。")+"</p>"}
+    ${r.isHost?`<h3>新增任務（房主）</h3>
+      <label>任務標題</label><input id="questTitle" maxlength="80" placeholder="例如：找出沉鐘的下落" value="${esc(state.questTitleDraft)}" ${closed?"disabled":""}>
+      <label>任務細節（可留空）</label><textarea id="questDetail" maxlength="500" placeholder="線索、獎勵、期限…" ${closed?"disabled":""}>${esc(state.questDetailDraft)}</textarea>
+      <button type="button" class="small" id="questAdd" ${closed||state.busy.quest?"disabled":""}>✦ 新增任務</button>`:""}`;
+  $("advProgress").querySelectorAll("[data-beat]").forEach(b=>b.onclick=()=>
+    directorPost({action:"beatUpdate",actIndex:+b.dataset.beat,status:b.dataset.status},"beat"));
+  $("advProgress").querySelectorAll("[data-quest-status]").forEach(b=>b.onclick=()=>
+    directorPost({action:"questUpdate",questId:b.dataset.questStatus,status:b.dataset.status},"quest"));
+  if(r.isHost){
+    $("questTitle").oninput=e=>{state.questTitleDraft=e.target.value};
+    $("questDetail").oninput=e=>{state.questDetailDraft=e.target.value};
+    $("questAdd").onclick=async()=>{const title=state.questTitleDraft.trim();
+      if(!title){err("請先填任務標題。");$("questTitle").focus();return}
+      const detail=state.questDetailDraft.trim();
+      state.questTitleDraft="";state.questDetailDraft="";
+      if(!await directorPost({action:"questAdd",title,detail:detail||undefined},"quest")){
+        state.questTitleDraft=title;state.questDetailDraft=detail;render();}};
+  }
+}
+function renderDirectorTools(r,closed){
+  const pending=!!(r.directorPending||r.director?.pending);
+  if(!r.isHost){
+    $("directorTools").innerHTML=pending?'<span class="director-pending">❦ 導演已安排</span>'
+      :'<p class="muted">快照、導演指令與復原工具由房主操作；房主安排好下一幕時，這裡會顯示「導演已安排」。</p>';
+    return;
+  }
+  const snaps=arrOf(r.snapshots),audit=arrOf(r.actionAudit);
+  const directorText=state.directorDraft!==null?state.directorDraft:(r.director?.text||"");
+  const dis=closed?"disabled":"";
+  $("directorTools").innerHTML=`
+    <h3>快照與回溯</h3>
+    <div class="row"><div><label>快照標籤（可留空）</label><input id="snapshotLabel" maxlength="60" placeholder="例如：進燈塔前" value="${esc(state.snapshotLabelDraft)}" ${dis}></div></div>
+    <button type="button" class="small" id="snapshotCreate" ${closed||state.busy.snapshot?"disabled":""}>✦ 建立快照</button>
+    ${snaps.length?snaps.slice().reverse().map(sn=>`<div class="director-row">
+      <span class="dr-main"><b>${esc(sn.label||"未命名快照")}</b> <span class="muted">${esc(fmtAt(sn.at))}${sn.auto?" · 自動":" · 手動"}</span></span>
+      <button type="button" class="small ghost" data-rewind="${esc(sn.id)}" data-label="${esc(sn.label||"未命名快照")}" ${closed||state.busy.snapshot?"disabled":""}>↩ 回溯到此</button>
+      <button type="button" class="small ghost" data-snapshot-del="${esc(sn.id)}" data-label="${esc(sn.label||"未命名快照")}" ${closed||state.busy.snapshot?"disabled":""}>刪除</button></div>`).join("")
+      :'<p class="muted">尚無快照。重要抉擇前先建一個，之後可回溯重來。</p>'}
+    <h3>導演指令（給 AI DM）</h3>
+    ${pending?'<p><span class="director-pending">❦ 導演已安排：下一次 AI 推進時套用（玩家看不到內容）</span></p>':""}
+    <label>指令內容</label><textarea id="directorText" maxlength="1000" placeholder="例如：下一幕讓守燈人現身，但先別揭露他的身分。" ${dis}>${esc(directorText)}</textarea>
+    <div class="msg-tools">
+      <button type="button" class="small" id="directorSet" ${closed||state.busy.director||!directorText.trim()?"disabled":""}>❦ 設定導演指令</button>
+      <button type="button" class="small ghost" id="directorClear" ${closed||state.busy.director||(!r.director&&!directorText)?"disabled":""}>清除指令</button>
+    </div>
+    <h3>復原 AI 動作</h3>
+    <button type="button" class="small ghost" id="undoAction" ${closed||state.busy.undo||!audit.some(a=>!a.undone)?"disabled":""}>↩ 復原上一個 AI 動作</button>
+    ${audit.length?audit.slice().reverse().slice(0,12).map(a=>`<div class="director-row ${a.undone?"audit-undone":""}">
+      <span class="dr-main">${esc(a.summary||"AI 動作")}${a.undone?' <span class="quest-status failed">已復原</span>':""}</span>
+      <span class="muted">${esc(fmtAt(a.at))}</span></div>`).join("")
+      :'<p class="muted">尚無 AI 動作紀錄。</p>'}
+    <h3>敘事重擲</h3>
+    <p class="muted">在桌面 AI 訊息下方選風格並按「重擲敘事」，AI 會重寫該段；預設風格：</p>
+    <label>重擲風格</label><select id="rerollStyleSetting" ${dis}>
+      ${["更黑暗","更輕快","更簡短"].map(v=>`<option ${v===state.rerollStyle?"selected":""}>${v}</option>`).join("")}</select>`;
+  $("snapshotLabel").oninput=e=>{state.snapshotLabelDraft=e.target.value};
+  $("snapshotCreate").onclick=async()=>{const label=state.snapshotLabelDraft.trim();state.snapshotLabelDraft="";
+    if(!await directorPost({action:"snapshot",label:label||undefined},"snapshot")){state.snapshotLabelDraft=label;render();}};
+  $("directorTools").querySelectorAll("[data-rewind]").forEach(b=>b.onclick=()=>{
+    if(confirm("回溯到快照「"+b.dataset.label+"」？目前進度會被該時間點取代，建議先建立一個新快照保留現況。"))
+      directorPost({action:"rewind",snapshotId:b.dataset.rewind},"snapshot");});
+  $("directorTools").querySelectorAll("[data-snapshot-del]").forEach(b=>b.onclick=()=>{
+    if(confirm("刪除快照「"+b.dataset.label+"」？刪除後無法回溯到該時間點。"))
+      directorPost({action:"deleteSnapshot",snapshotId:b.dataset.snapshotDel},"snapshot");});
+  $("directorText").oninput=e=>{state.directorDraft=e.target.value;
+    const set=$("directorSet");if(set)set.disabled=closed||state.busy.director||!e.target.value.trim();};
+  $("directorSet").onclick=async()=>{const text=(state.directorDraft??directorText).trim();if(!text)return;
+    if(await directorPost({action:"director",text},"director"))state.directorDraft=null;if(state.room)render();};
+  $("directorClear").onclick=async()=>{const prev=state.directorDraft;state.directorDraft="";
+    if(await directorPost({action:"directorClear"},"director"))state.directorDraft=null;else state.directorDraft=prev;
+    if(state.room)render();};
+  $("undoAction").onclick=()=>directorPost({action:"undoAction"},"undo");
+  $("rerollStyleSetting").onchange=e=>{state.rerollStyle=e.target.value;
+    document.querySelectorAll(".reroll-style").forEach(o=>o.value=state.rerollStyle);};
+}
+function bindMsgTools(r,closed){
+  // render() 的唯讀 sweep 會把按鈕全啟用，這裡重新套用忙碌/關閉停用
+  document.querySelectorAll("[data-pin-msg]").forEach(b=>{b.disabled=closed||!!state.busy.pin});
+  document.querySelectorAll("[data-reroll-msg],.reroll-style").forEach(b=>{b.disabled=closed||!!state.busy.reroll});
+  document.querySelectorAll("[data-pin-msg]").forEach(b=>b.onclick=async()=>{
+    const m=r.messages.find(x=>x.id===b.dataset.pinMsg);if(!m||state.busy.pin)return;
+    await directorPost({action:"pin",text:String(m.text||"").slice(0,500)},"pin");});
+  document.querySelectorAll(".reroll-style").forEach(sel=>sel.onchange=e=>{
+    state.rerollStyle=e.target.value;
+    document.querySelectorAll(".reroll-style").forEach(o=>o.value=state.rerollStyle);});
+  document.querySelectorAll("[data-reroll-msg]").forEach(b=>b.onclick=async()=>{
+    if(state.busy.reroll)return;
+    const style=b.closest(".msg-tools")?.querySelector(".reroll-style")?.value||state.rerollStyle;
+    if(!confirm("以「"+style+"」風格重擲這段敘事？AI 會重寫並取代原訊息。"))return;
+    state.busy.reroll=true;setAiThinking(true,"敘事重擲中");render();
+    try{await post("director-tools",{action:"rerollNarration",messageId:b.dataset.rerollMsg,style})}catch(_){}
+    finally{state.busy.reroll=false;setAiThinking(false);if(state.room)render()}});
+}
+function renderWhisperOptions(r,closed){
+  const others=arrOf(r.players).filter(p=>p.id!==state.playerId);
+  const nameOf=p=>p.displayName||p.name||p.characterName||p.id;
+  const sig=others.map(p=>p.id+":"+nameOf(p)).join("|");
+  if(sig!==state.whisperSig){state.whisperSig=sig;
+    $("whisperTo").innerHTML='<option value="">公開</option>'+others.map(p=>`<option value="${esc(p.id)}">密談給 ${esc(nameOf(p))}</option>`).join("");}
+  if(state.whisperTo&&!others.some(p=>p.id===state.whisperTo))state.whisperTo="";
+  $("whisperTo").value=state.whisperTo;
+  $("whisperTo").disabled=closed||!others.length;
+  syncOocUI();
+}
+function renderNewFeatures(r,closed){
+  renderWhisperOptions(r,closed);
+  renderTableExtras(r,closed);
+  renderPendingRolls(r,closed);
+  renderActionCards(r,closed);
+  renderAdventureProgress(r,closed);
+  renderDirectorTools(r,closed);
+  bindMsgTools(r,closed);
+}
 // ---- 回合狀態列 + 行動 dock + 戰鬥 dock（自動推進 UI）----
 function turnPhaseText(tf,r){
   if(tf.combatActive)return tf.isNpcTurn?`⚔ 第 ${tf.round} 輪 · NPC 回合（自動結算）`:`⚔ 第 ${tf.round} 輪 · 輪到 ${tf.currentTurnName||"—"}`;
@@ -2901,7 +3223,7 @@ function render(){
   const closed=r.closed||r.status==="closed";
   // 輪詢重繪保留正在輸入的欄位（值+焦點+游標），避免打字被 3 秒輪詢吃掉
   const focusEl=document.activeElement;
-  const focusSnap=focusEl&&focusEl.id&&/^(discordUrl|combatEntries|hpValue|encName|cm\w+|ho\w+|recap\w+|mem\w+|scenarioSwitch|tokenLabel|npcText|scenePrompt|loot\w+|grant\w+)$/.test(focusEl.id)
+  const focusSnap=focusEl&&focusEl.id&&/^(discordUrl|combatEntries|hpValue|encName|cm\w+|ho\w+|recap\w+|mem\w+|scenarioSwitch|tokenLabel|npcText|scenePrompt|loot\w+|grant\w+|directorText|snapshotLabel|questTitle|questDetail|card-\w+-(table|combat))$/.test(focusEl.id)
     ?{id:focusEl.id,value:focusEl.value,sel:[focusEl.selectionStart,focusEl.selectionEnd]}:null;
   const tf0=r.turnFlow||{};
   $("roomBar").innerHTML=`
@@ -2922,7 +3244,14 @@ function render(){
   const hasNewMessages=!!(prevLastMsgId&&newLastMsgId&&newLastMsgId!==prevLastMsgId);
   const prevMsgIdx=prevLastMsgId?r.messages.findIndex(m=>m.id===prevLastMsgId):-1;
   const natClass=m=>{if(m.kind!=="roll")return"";const mm=/d20(?:（(優勢|劣勢)）)? 擲出 \[([0-9, ]+)\]/.exec(m.text||"");if(!mm)return"";const dice=mm[2].split(",").map(x=>+x.trim());const kept=mm[1]==="優勢"?Math.max(...dice):mm[1]==="劣勢"?Math.min(...dice):dice[0];return kept===20?" nat20":kept===1?" nat1":""};
-  logEl.innerHTML=(r.messages.length?r.messages:[{id:"__empty",kind:"system",author:"系統",text:"冒險尚未開始。建好角色後，在下方 dock 宣告你的第一個行動，AI DM／DM 會接著推進。"}]).map((m,mi)=>`<div class="msg ${esc(m.kind)}${natClass(m)} ${state.logRenderedOnce&&prevMsgIdx>=0&&mi>prevMsgIdx?"msg-new":""} ${state.speakingId===m.id?"speaking":""}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span>${(m.kind==="ai"||m.kind==="npc")?`<button type="button" class="small ghost speak-btn" data-speak="${esc(m.id)}" aria-label="朗讀這則訊息">${state.speakingId===m.id?"■ 停止":"♪ 朗讀"}</button>`:""} ${mdBold(m.text)}${m.imageUrl?`<br><img class="scene-img" src="${esc(imgSrc(m.imageUrl))}" alt="場景圖" loading="lazy" referrerpolicy="no-referrer">`:""}</div></div>`).join("");
+  logEl.innerHTML=(r.messages.length?r.messages:[{id:"__empty",kind:"system",author:"系統",text:"冒險尚未開始。建好角色後，在下方 dock 宣告你的第一個行動，AI DM／DM 會接著推進。"}]).map((m,mi)=>{
+    const whisper=m.kind==="whisper";
+    const tools=[];
+    if(m.kind==="ai"||m.kind==="npc")tools.push(`<button type="button" class="small ghost speak-btn" data-speak="${esc(m.id)}" aria-label="朗讀這則訊息">${state.speakingId===m.id?"■ 停止":"♪ 朗讀"}</button>`);
+    if((m.kind==="ai"||m.kind==="system")&&m.id!=="__empty")tools.push(`<button type="button" class="small ghost" data-pin-msg="${esc(m.id)}" ${closed||state.busy.pin?"disabled":""}>❦ 釘選</button>`);
+    if(r.isHost&&m.kind==="ai")tools.push(`<select class="reroll-style" aria-label="重擲敘事風格" ${closed||state.busy.reroll?"disabled":""}>${["更黑暗","更輕快","更簡短"].map(v=>`<option ${v===state.rerollStyle?"selected":""}>${v}</option>`).join("")}</select><button type="button" class="small ghost" data-reroll-msg="${esc(m.id)}" ${closed||state.busy.reroll?"disabled":""}>↻ 重擲敘事</button>`);
+    const toName=m.toName||m.whisperToName||m.toPlayerName||"";
+    return `<div class="msg ${esc(m.kind)}${natClass(m)} ${state.logRenderedOnce&&prevMsgIdx>=0&&mi>prevMsgIdx?"msg-new":""} ${state.speakingId===m.id?"speaking":""}">${portraitHTML(m.portraitId||(m.kind==="ai"?"ai-dm":"human-fighter"),m.portraitUrl,"sm")}<div class="msg-body"><span class="who">${esc(m.author)}</span>${whisper?`<span class="whisper-tag">密談${toName?" → "+esc(toName):""}</span>`:""} ${mdBold(m.text)}${m.imageUrl?`<br><img class="scene-img" src="${esc(imgSrc(m.imageUrl))}" alt="場景圖" loading="lazy" referrerpolicy="no-referrer">`:""}${tools.length?`<div class="msg-tools">${tools.join("")}</div>`:""}</div></div>`;}).join("");
   logEl.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>{
     const m=r.messages.find(x=>x.id===b.dataset.speak);
     if(m)speakMessage(m);
@@ -3096,6 +3425,7 @@ ${(c.spellsPrepared||[]).length?`<p class="sb-line"><b>已準備</b> ${c.spellsP
   }
   renderSettings(r,closed,link);
   renderTurnDock(r,closed);
+  renderNewFeatures(r,closed);
   if(focusSnap){const el=$(focusSnap.id);if(el){el.value=focusSnap.value;el.focus();try{el.setSelectionRange(focusSnap.sel[0],focusSnap.sel[1])}catch(_){}}}
 }
 
