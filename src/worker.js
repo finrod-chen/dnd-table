@@ -1606,6 +1606,20 @@ function ensureRoomShape(room) {
   if (!Number.isFinite(room.lastRecapFailureAt)) room.lastRecapFailureAt = null;
   room.recapFailures = clampInt(room.recapFailures, 0, 99, 0);
   if (!Number.isInteger(room.lastRecapFailureMsgSeq) || room.lastRecapFailureMsgSeq < 0) room.lastRecapFailureMsgSeq = 0;
+  // lastActivityAt：只由真正遊玩的 op 更新（見 PLAY_OPS）；舊房間以 updatedAt 為初值
+  if (!Number.isFinite(room.lastActivityAt)) {
+    const t = Date.parse(room.updatedAt || "");
+    room.lastActivityAt = Number.isFinite(t) ? t : Date.now();
+  }
+  room.autoIntro = room.autoIntro !== false; // 預設 true，DM 可在 settings 關閉
+  if (room._introInFlight && room._introStartedAt && Date.now() - room._introStartedAt > 120_000) { room._introInFlight = false; room._introClaimId = null; }
+  if (!Number.isInteger(room.lastIntroMsgSeq) || room.lastIntroMsgSeq < 0) room.lastIntroMsgSeq = 0;
+  if (room.lastIntroMsgSeq > (room.messages || []).length) room.lastIntroMsgSeq = (room.messages || []).length;
+  if (typeof room.lastIntroRecapId !== "string") room.lastIntroRecapId = null;
+  if (!Number.isFinite(room.lastIntroAttemptAt)) room.lastIntroAttemptAt = null;
+  if (!Number.isFinite(room.lastIntroFailureAt)) room.lastIntroFailureAt = null;
+  room.introFailures = clampInt(room.introFailures, 0, 99, 0);
+  if (!Number.isInteger(room.lastIntroFailureMsgSeq) || room.lastIntroFailureMsgSeq < 0) room.lastIntroFailureMsgSeq = 0;
   if (!Array.isArray(room.customMonsters)) room.customMonsters = [];
   if (!Array.isArray(room.encounters)) room.encounters = [];
   if (room.discordUrl === undefined) room.discordUrl = null;
@@ -1701,6 +1715,7 @@ function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, discordUrl, _
     snapshots: [], director: { text: "", at: null, pending: false },
     pinnedMemory: [], quests: [], beats: [], pendingRolls: [], actionAudit: [], actionEconomy: {},
     worldState: defaultWorldState(),
+    lastActivityAt: Date.now(), autoIntro: true,
   };
   seedBeatsAndQuests(room, true);
   return room;
@@ -1749,6 +1764,7 @@ function publicView(room, viewerId) {
     npcDialogues: room.npcDialogues,
     lootPool: room.lootPool,
     shopOpen: !!room.shopOpen,
+    autoIntro: room.autoIntro !== false,
     shopItems: SHOP_ITEMS,
     snapshots: isHost ? room.snapshots.map(({ state, ...rest }) => rest) : [],
     director: isHost ? room.director : null,
@@ -2326,6 +2342,149 @@ async function scheduleAutoRecap(room, env, hooks, trigger) {
     }
     try {
       return await generateRecap(target, env, { trigger, hooks, claimId: target._recapClaimId === claimId ? claimId : null });
+    } catch { return { ok: false, skipped: true }; }
+  };
+  if (hooks?.background) { hooks.background(task); return { ok: true, scheduled: true }; }
+  return task();
+}
+
+// ---- Session intro（開場提要）：reopen 或閒置 >6 小時後第一個遊玩 op/join 背景產生 ----
+// 比照自動 recap：claim 先隨 op 最終 put 落盤，背景 load 最新房間、callAI 前 persist、
+// 回來 adoptLatestRoom 再寫入；claim 逾 2 分鐘回收，claim-lost 不寫；load 失敗放棄不用舊房間。
+export const INTRO_IDLE_MS = 6 * 3600_000;
+const PLAY_OPS = new Set(["message", "roll", "ai", "combat", "actionCard", "characterAction", "npcDialogue"]);
+function introBackoffActive(room) {
+  if (!room.introFailures || !room.lastIntroFailureAt) return false;
+  if (Date.now() - room.lastIntroFailureAt >= recapBackoffWaitMs(room.introFailures)) return false;
+  const newCount = room.messages.slice(room.lastIntroFailureMsgSeq || 0).filter((m) => m.kind !== "whisper").length;
+  return newCount < recapBackoffMessageThreshold(room.introFailures);
+}
+// 去重：自上次 intro 以來沒有新劇情訊息（排除 intro 本身與悄悄話）也沒有新 recap 就不重產
+function introHasNewPlot(room) {
+  const fresh = room.messages.slice(room.lastIntroMsgSeq || 0)
+    .some((m) => !["whisper", "recap-intro", "system"].includes(m.kind));
+  const latestRecapId = room.recaps.at(-1)?.id || null;
+  return fresh || (!!latestRecapId && latestRecapId !== room.lastIntroRecapId);
+}
+function autoIntroSkipReason(room, env) {
+  ensureRoomShape(room);
+  if (room.autoIntro === false) return "auto-intro-off";
+  if (room._introInFlight) return "in-flight";
+  if (!aiConfigured(env)) return "ai-not-configured";
+  if (!introHasNewPlot(room)) return "no-new-plot";
+  if (aiCallsRemaining(room) <= RECAP_AUTO_QUOTA_RESERVE) return "quota-reserve";
+  if (introBackoffActive(room)) return "backoff";
+  return null;
+}
+function partyHpText(room) {
+  if (!room.characters.length) return "尚無角色";
+  return room.characters.map((c) => `${c.name} HP ${c.hp}/${c.maxHp}`).join("、");
+}
+function currentLocationName(room) {
+  const ws = room.worldState;
+  return ws.locations.find((l) => l.id === ws.currentLocationId)?.name || "未定地點";
+}
+export async function generateIntro(room, env, { hooks = null, claimId = null, manual = false } = {}) {
+  ensureRoomShape(room);
+  const ownClaim = !!(claimId && room._introInFlight && room._introClaimId === claimId);
+  const releaseOwnClaim = async () => {
+    if (!ownClaim) return;
+    if (room._introClaimId === claimId) { room._introInFlight = false; room._introStartedAt = null; room._introClaimId = null; }
+    await persistRoom(room, hooks);
+  };
+  if (room._introInFlight && !ownClaim) return { ok: false, skipped: true, reason: "in-flight" };
+  if (!aiConfigured(env)) { await releaseOwnClaim(); return { ok: false, status: 501, aiConfigured: false, reason: "ai-not-configured", error: "AI 尚未設定，無法產生開場提要。" }; }
+  if (!manual) {
+    const skip = autoIntroSkipReason(room, env);
+    // ownClaim 時 autoIntroSkipReason 會因 in-flight 回報，改逐項檢查（不含 in-flight）
+    const realSkip = skip === "in-flight" && ownClaim
+      ? (room.autoIntro === false ? "auto-intro-off" : !introHasNewPlot(room) ? "no-new-plot"
+        : aiCallsRemaining(room) <= RECAP_AUTO_QUOTA_RESERVE ? "quota-reserve"
+        : introBackoffActive(room) ? "backoff" : null)
+      : skip;
+    if (realSkip) { await releaseOwnClaim(); return { ok: false, skipped: true, reason: realSkip }; }
+  } else if (aiCallsRemaining(room) <= 0) {
+    return { ok: false, status: 429, reason: "hourly-limit", error: "本房間 AI 呼叫已達每小時上限" };
+  }
+  // 同 op 也觸發自動 recap 時，intro 等 recap 完成再產（用最新 recap）；等不到（逾時）就用現有資料
+  if (room._recapInFlight && hooks?.load) {
+    for (let i = 0; i < 100 && room._recapInFlight; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      await adoptLatestRoom(room, hooks);
+      ensureRoomShape(room);
+      if (room._introClaimId && claimId && room._introClaimId !== claimId) return { ok: false, skipped: true, reason: "claim-lost" };
+    }
+  }
+  const myClaimId = ownClaim ? claimId : uid();
+  room._introInFlight = true;
+  room._introStartedAt = Date.now();
+  room._introClaimId = myClaimId;
+  room.lastIntroAttemptAt = Date.now();
+  const attemptAt = room.lastIntroAttemptAt;
+  await persistRoom(room, hooks); // callAI 前先落盤 claim
+  const failIntro = async ({ status, reason, error, countAiCall = false }) => {
+    await adoptLatestRoom(room, hooks);
+    ensureRoomShape(room);
+    if (countAiCall) room.aiCalls.push(Date.now());
+    room.lastIntroAttemptAt = attemptAt;
+    room.lastIntroFailureAt = Date.now();
+    room.introFailures = (room.introFailures || 0) + 1;
+    room.lastIntroFailureMsgSeq = room.messages.length;
+    if (room._introClaimId === myClaimId) { room._introInFlight = false; room._introStartedAt = null; room._introClaimId = null; }
+    await persistRoom(room, hooks);
+    return { ok: false, status, reason, error };
+  };
+  const lastRecap = room.recaps.at(-1);
+  const context = `你是桌上角色扮演的紀錄員，用繁體中文寫 session 開場提要，幫玩家回想上次進度。劇本《${room.adventure.title}》。只根據資料整理，不要編造未發生的事，不要替玩家決定行動。\n劇情記憶 summary：${room.storyMemory.summary || "（無）"}\n未解線索：${room.storyMemory.threads || "（無）"}\n最近一則提要：${lastRecap ? `《${lastRecap.title}》${lastRecap.text}` : "（無）"}\n${worldStateContext(room) || "世界狀態：（無）"}\n隊伍 HP：${partyHpText(room)}`;
+  let raw;
+  try {
+    raw = await callAI(env, { mode: "recap", prompt: "請寫 150-300 字的開場提要：上次發生了什麼、目前局面與未解線索。結尾不要列地點/隊伍狀態/下一步，server 會固定補上。", context });
+  } catch (e) { return failIntro({ status: 502, reason: "ai-failed", error: `AI 呼叫失敗：${e.message}` }); }
+  if (!raw || !String(raw).trim()) return failIntro({ status: 502, reason: "ai-failed", error: "AI 呼叫失敗：沒有回傳內容", countAiCall: true });
+  await adoptLatestRoom(room, hooks); // 回來套到最新房間，期間插入的訊息不遺失
+  ensureRoomShape(room);
+  if (room._introClaimId && room._introClaimId !== myClaimId) {
+    room.aiCalls.push(Date.now());
+    await persistRoom(room, hooks);
+    return { ok: false, skipped: true, reason: "claim-lost" };
+  }
+  room.aiCalls.push(Date.now());
+  const threads = String(room.storyMemory.threads || "").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 3);
+  const nextSteps = threads.length ? threads : ["與隊伍確認接下來要往哪裡探索"];
+  const body = clampStr(String(raw).trim(), 3000);
+  const text = `❧ 開場提要\n${body}\n目前地點：${currentLocationName(room)}\n隊伍狀態：${partyHpText(room)}\n可行的下一步：\n${nextSteps.map((t, i) => `${i + 1}. ${t}`).join("\n")}`;
+  const msg = { id: uid(), at: now(), author: "系統", kind: "recap-intro", text };
+  room.messages.push(msg);
+  room.lastIntroMsgSeq = room.messages.length;
+  room.lastIntroRecapId = room.recaps.at(-1)?.id || null;
+  room.lastIntroAttemptAt = attemptAt;
+  room.introFailures = 0;
+  room.lastIntroFailureAt = null;
+  room.lastIntroFailureMsgSeq = 0;
+  if (room._introClaimId === myClaimId) { room._introInFlight = false; room._introStartedAt = null; room._introClaimId = null; }
+  await persistRoom(room, hooks);
+  return { ok: true, message: msg };
+}
+// 背景排程：同步 claim（隨 op 最終 put 落盤）後交 hooks.background；背景 load 失敗直接放棄。
+function scheduleIntro(room, env, hooks) {
+  const skip = autoIntroSkipReason(room, env);
+  if (skip) return { ok: false, skipped: true, reason: skip };
+  const claimId = uid();
+  room._introInFlight = true;
+  room._introStartedAt = Date.now();
+  room._introClaimId = claimId;
+  // 排程成功即刷新 lastActivityAt：reopen/join 觸發後，第一個遊玩 op 不會因仍閒置 >6 小時再觸發一次
+  room.lastActivityAt = Date.now();
+  const task = async () => {
+    if (!hooks?.load) {
+      try { return await generateIntro(room, env, { hooks, claimId }); } catch { return { ok: false, skipped: true }; }
+    }
+    let latest = null;
+    try { latest = await hooks.load(); } catch { return { ok: false, skipped: true, reason: "load-failed" }; }
+    if (!latest || latest.code !== room.code) return { ok: false, skipped: true, reason: "load-failed" };
+    const target = ensureRoomShape(latest);
+    try {
+      return await generateIntro(target, env, { hooks, claimId: target._introClaimId === claimId ? claimId : null });
     } catch { return { ok: false, skipped: true }; }
   };
   if (hooks?.background) { hooks.background(task); return { ok: true, scheduled: true }; }
@@ -3416,6 +3575,22 @@ async function handleAuth(request, env, path) {
 
 // ---- 房間操作（純邏輯，DO 與本地 in-memory 共用）----
 export async function handleRoomOp(room, op, body, env, hooks) {
+  // 開場提要觸發判斷要在更新 lastActivityAt 之前做；claim 在 op 成功後、最終 put 前寫入，
+  // 隨 op 一起落盤，背景任務不擋回應。lastActivityAt 只由真正遊玩的 op 成功時更新。
+  const wasClosed = room?.status === "closed";
+  const idleDue = !!room && (op === "join" || PLAY_OPS.has(op))
+    && Number.isFinite(room.lastActivityAt ?? Date.parse(room.updatedAt || ""))
+    && Date.now() - (Number.isFinite(room.lastActivityAt) ? room.lastActivityAt : Date.parse(room.updatedAt || "")) > INTRO_IDLE_MS;
+  const result = await handleRoomOpInner(room, op, body, env, hooks);
+  if (result.room && !result.deleted && result.status < 400) {
+    ensureRoomShape(result.room);
+    const reopened = op === "lifecycle" && body?.action === "reopen" && wasClosed && result.room.status === "open";
+    if (reopened || idleDue) scheduleIntro(result.room, env, hooks);
+    if (PLAY_OPS.has(op)) result.room.lastActivityAt = Date.now();
+  }
+  return result;
+}
+async function handleRoomOpInner(room, op, body, env, hooks) {
   // room 為 null 表示房間不存在（create 除外）；hooks: persist（claim/AI 前先落盤）、load（AI 後 reload-merge）、background（落盤後以 waitUntil 跑自動 recap）
   if (op === "create") {
     if (body.discordUrl !== undefined) {
@@ -3853,6 +4028,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       if (body.autoCompanion !== undefined) room.turnFlow.settings.autoCompanion = !!body.autoCompanion;
       if (body.autoSceneImage !== undefined) room.featureSettings.autoSceneImage = !!body.autoSceneImage;
       if (body.shopOpen !== undefined) room.shopOpen = !!body.shopOpen;
+      if (body.autoIntro !== undefined) room.autoIntro = !!body.autoIntro;
       // 開啟 AI DM / 自動推進且全員已行動時，立即嘗試推進（房主明確操作，略過失敗標記）
       let outcome = null;
       if (!room.combat?.active && (body.aiDm === true || body.autoAdvance === true) && turnAllActed(room)) {
@@ -3994,6 +4170,15 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         });
         touch();
         return { room, status: 200, data: { recap: res.recap, room: publicView(room, player.id) } };
+      } else if (body.action === "intro") {
+        // 手動重產開場提要：host only（上方已擋），不受 autoIntro/去重/退避限制，仍受每小時上限
+        const res = await generateIntro(room, env, { hooks, manual: true });
+        if (!res.ok) {
+          if (res.skipped) return { room, status: 409, data: { error: "開場提要產生中，請稍候再試" } };
+          return { room, status: res.status || 502, data: { error: res.error, ...(res.aiConfigured === false ? { aiConfigured: false } : {}) } };
+        }
+        touch();
+        return { room, status: 200, data: { intro: res.message, room: publicView(room, player.id) } };
       } else if (body.action === "delete") {
         room.recaps = room.recaps.filter((x) => x.id !== body.recapId);
       } else return { room, status: 400, data: { error: "未知的 recap 操作" } };
@@ -4246,6 +4431,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         if ((ch.currency.gp || 0) < goods.price) return { room, status: 400, data: { error: `金幣不足：需要 ${goods.price} gp，你有 ${ch.currency.gp || 0} gp` } };
         ch.currency.gp -= goods.price;
         addItemToCharacter(ch, { ...goods, qty: 1 });
+        registerWorldItem(room, { id: uid(), name: goods.name, kind: goods.kind }, "character", ch.id);
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "loot", text: `⚖ ${ch.name} 在商店買了 ${goods.name}（${goods.price} gp）。` });
       } else if (body.action === "sell") {
         if (!room.shopOpen && !isHost) return { room, status: 400, data: { error: "商店尚未開啟，請 DM 在設定開啟（城鎮場景）" } };
@@ -4260,6 +4446,10 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         found.qty -= 1;
         if (found.qty <= 0) {
           ch.equipmentItems = ch.equipmentItems.filter((x) => x !== found);
+          // 整疊賣光：清掉該角色所有同名 worldState 記錄（買多次會有多筆）
+          room.worldState.items = room.worldState.items.filter((it) => !(it.name === name && it.ownerType === "character" && it.ownerId === ch.id));
+        } else {
+          // 部分賣出：刪一筆該角色同名 worldState 記錄，與背包數量同步
           removeWorldItem(room, (it) => it.name === name && it.ownerType === "character" && it.ownerId === ch.id);
         }
         ch.currency.gp = Math.min(999999, (ch.currency.gp || 0) + price);

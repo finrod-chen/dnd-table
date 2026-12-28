@@ -2472,6 +2472,167 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
       await runOp(store, "combat", { token, action: "update", entryId: "e-inn", hp: 0 });
       check("戰鬥擊殺庫內 NPC 標記死亡（library id）", store.get().worldState.npcs["library-npc-innkeeper"]?.alive === false);
     }
+
+    // ---- Session intro：reopen / 閒置 6 小時 / 去重 / quota / autoIntro / 並發 / 商店同步 ----
+    {
+      // 前段圖片測試換過 fetch mock，這裡恢復 handlers 版
+      globalThis.fetch = async (url, opts) => {
+        const body = JSON.parse(opts.body);
+        bgCaptured.push(body);
+        bgOpts.push(opts);
+        const h = handlers.shift();
+        if (h) return h(body);
+        return jsonRes(recapJson("預設 summary。"));
+      };
+      const setupIntroRoom = async (name) => {
+        const { store, token } = await makeStore(name);
+        await runOp(store, "character", { token, character: { name: "阿嵐", ancestry: "精靈", className: "遊俠", level: 2, abilities: { str: 10, dex: 15, con: 12, int: 13, wis: 14, cha: 8 }, hp: 9, maxHp: 14, ac: 14 } });
+        const room = clone(store.get());
+        room.storyMemory = { summary: "隊伍抵達霧汐港，沉鐘在午夜響起。", threads: "找出沉鐘下落\n查燈塔守衛", npcNotes: "" };
+        room.worldState.locations = [{ id: "loc-dock", name: "霧汐港碼頭", discovered: true, notes: "潮濕的石階" }];
+        room.worldState.currentLocationId = "loc-dock";
+        room.messages.push({ id: "plot-1", at: new Date().toISOString(), author: "阿嵐", kind: "action", text: "我檢查碼頭的濕腳印。" });
+        store.set(room);
+        return { store, token };
+      };
+      // reopen 排程 intro 不擋回應；結尾含地點/隊伍狀態/下一步
+      {
+        const { store, token } = await setupIntroRoom("IntroReopen房");
+        const room = clone(store.get()); room.status = "closed"; room.closedAt = new Date().toISOString(); store.set(room);
+        handlers = [() => jsonRes("上次隊伍在碼頭發現濕腳印，沉鐘聲仍未解。")];
+        const res = await runOp(store, "lifecycle", { token, action: "reopen" });
+        check("reopen 排程 intro 且不擋回應", res.status === 200 && store.bg.length === 1
+          && !store.get().messages.some((m) => m.kind === "recap-intro") && store.get()._introInFlight === true);
+        await store.flush();
+        const intro = store.get().messages.find((m) => m.kind === "recap-intro");
+        check("intro 結尾含地點/隊伍狀態/下一步", !!intro && intro.text.includes("目前地點：霧汐港碼頭")
+          && intro.text.includes("隊伍狀態：阿嵐 HP 9/14") && intro.text.includes("可行的下一步")
+          && intro.text.includes("找出沉鐘下落") && store.get()._introInFlight === false, JSON.stringify(store.get().messages.slice(-3)) + " failures=" + store.get().introFailures);
+      }
+      // 回歸：reopen 觸發 intro 後，第一個遊玩 op 不得因仍閒置 >6 小時再觸發一次
+      {
+        const { store, token } = await setupIntroRoom("IntroReopen不重複房");
+        const room = clone(store.get());
+        room.status = "closed"; room.closedAt = new Date().toISOString();
+        room.lastActivityAt = Date.now() - 7 * 3600_000;
+        store.set(room);
+        handlers = [() => jsonRes("reopen 後的開場提要。")];
+        await runOp(store, "lifecycle", { token, action: "reopen" });
+        await store.flush();
+        await runOp(store, "message", { token, kind: "chat", text: "reopen 後第一句" });
+        await store.flush();
+        check("reopen 後 message 只有 1 則 recap-intro",
+          store.get().messages.filter((m) => m.kind === "recap-intro").length === 1,
+          JSON.stringify(store.get().messages.filter((m) => m.kind === "recap-intro").map((m) => m.text)));
+      }
+      // 回歸：閒置 6 小時後 join 觸發 intro，第一個遊玩 op 不得再觸發一次
+      {
+        const { store, token } = await setupIntroRoom("IntroJoin不重複房");
+        const room = clone(store.get());
+        room.lastActivityAt = Date.now() - 7 * 3600_000;
+        store.set(room);
+        handlers = [() => jsonRes("join 後的開場提要。")];
+        await runOp(store, "join", { displayName: "閒置後朋友" });
+        await store.flush();
+        await runOp(store, "message", { token, kind: "chat", text: "join 後第一句" });
+        await store.flush();
+        check("閒置 join 後 message 只有 1 則 recap-intro",
+          store.get().messages.filter((m) => m.kind === "recap-intro").length === 1,
+          JSON.stringify(store.get().messages.filter((m) => m.kind === "recap-intro").map((m) => m.text)));
+      }
+      // 閒置未滿 6 小時不觸發、超過觸發；join/ttsReserve 不更新 lastActivityAt
+      {
+        const { store, token } = await setupIntroRoom("IntroIdle房");
+        let room = clone(store.get()); room.lastActivityAt = Date.now() - 5 * 3600_000; store.set(room);
+        await runOp(store, "message", { token, kind: "chat", text: "五小時後回來" });
+        check("閒置未滿 6 小時不觸發 intro", store.bg.length === 0);
+        check("遊玩 op 更新 lastActivityAt", Date.now() - store.get().lastActivityAt < 60_000);
+        room = clone(store.get()); room.lastActivityAt = Date.now() - 7 * 3600_000; store.set(room);
+        handlers = [() => jsonRes("七小時後的開場提要。")];
+        const res = await runOp(store, "message", { token, kind: "chat", text: "七小時後回來" });
+        check("閒置超過 6 小時第一個遊玩 op 觸發 intro", res.status === 200 && store.bg.length === 1);
+        await store.flush();
+        check("閒置 intro 背景完成", store.get().messages.some((m) => m.kind === "recap-intro"));
+        room = clone(store.get());
+        const stamp = Date.now() - 8 * 3600_000;
+        room.lastActivityAt = stamp; room.autoIntro = false; store.set(room);
+        await runOp(store, "join", { displayName: "晚到朋友" });
+        check("join 不更新 lastActivityAt", store.get().lastActivityAt === stamp);
+        await runOp(store, "ttsReserve", { token }, { ...envBg, TTS_PROVIDER: "edge-tts" });
+        check("ttsReserve 不更新 lastActivityAt", store.get().lastActivityAt === stamp);
+      }
+      // 沒有新劇情不重產（join 觸發判斷但去重擋下）
+      {
+        const { store } = await setupIntroRoom("Intro去重房");
+        const room = clone(store.get());
+        room.lastIntroMsgSeq = room.messages.length;
+        room.lastIntroRecapId = room.recaps.at(-1)?.id || null;
+        room.lastActivityAt = Date.now() - 7 * 3600_000;
+        store.set(room);
+        const callsBefore = bgCaptured.length;
+        await runOp(store, "join", { displayName: "去重朋友" });
+        check("沒有新劇情不重產 intro", store.bg.length === 0 && bgCaptured.length === callsBefore);
+      }
+      // 額度 <=5 跳過自動 intro
+      {
+        const { store, token } = await setupIntroRoom("IntroQuota房");
+        const room = clone(store.get());
+        room.aiCalls = Array.from({ length: 25 }, () => Date.now()); // 剩 5
+        room.lastActivityAt = Date.now() - 7 * 3600_000;
+        store.set(room);
+        const callsBefore = bgCaptured.length;
+        await runOp(store, "message", { token, kind: "chat", text: "額度低時回來" });
+        check("額度剩 5 跳過自動 intro", store.bg.length === 0 && bgCaptured.length === callsBefore);
+      }
+      // autoIntro 關掉不自動、手動仍可用
+      {
+        const { store, token } = await setupIntroRoom("Intro開關房");
+        await runOp(store, "settings", { token, autoIntro: false });
+        check("settings autoIntro 關閉落盤", store.get().autoIntro === false);
+        const room = clone(store.get()); room.lastActivityAt = Date.now() - 7 * 3600_000; store.set(room);
+        await runOp(store, "message", { token, kind: "chat", text: "關閉後回來" });
+        check("autoIntro 關掉不自動產生", store.bg.length === 0 && !store.get().messages.some((m) => m.kind === "recap-intro"));
+        handlers = [() => jsonRes("手動開場提要。")];
+        const manual = await runOp(store, "recap", { token, action: "intro" });
+        check("autoIntro 關掉時手動 intro 仍可用", manual.status === 200
+          && store.get().messages.some((m) => m.kind === "recap-intro" && m.text.includes("手動開場提要")));
+      }
+      // intro 進行中插入的訊息不遺失
+      {
+        const { store, token } = await setupIntroRoom("Intro並發房");
+        const room = clone(store.get()); room.lastActivityAt = Date.now() - 7 * 3600_000; store.set(room);
+        let resolveIntro;
+        handlers = [() => new Promise((res) => { resolveIntro = () => res(jsonRes("並發開場提要。")); })];
+        await runOp(store, "message", { token, kind: "chat", text: "觸發 intro" });
+        const bgPromise = store.startBg();
+        for (let i = 0; i < 50 && !resolveIntro; i++) await new Promise((r) => setImmediate(r));
+        const concurrent = clone(store.get());
+        concurrent.messages.push({ id: "intro-conc", at: new Date().toISOString(), author: "阿友", kind: "chat", text: "intro 期間的並發訊息" });
+        store.set(concurrent);
+        resolveIntro();
+        await bgPromise;
+        check("intro 期間並發訊息不遺失", store.get().messages.some((m) => m.id === "intro-conc")
+          && store.get().messages.some((m) => m.kind === "recap-intro"));
+      }
+      // 商店買登記、賣光清所有同名記錄
+      {
+        const { store, token } = await setupIntroRoom("商店同步房");
+        await runOp(store, "settings", { token, shopOpen: true });
+        const room = clone(store.get());
+        room.characters[0].currency = { pp: 0, gp: 500, ep: 0, sp: 0, cp: 0 };
+        room.characters[0].equipmentItems = [];
+        store.set(room);
+        const charId2 = store.get().characters[0].id;
+        await runOp(store, "loot", { token, characterId: charId2, action: "buy", shopItemId: "potion-healing" });
+        await runOp(store, "loot", { token, characterId: charId2, action: "buy", shopItemId: "potion-healing" });
+        const owned = store.get().worldState.items.filter((it) => it.name === "治療藥水" && it.ownerType === "character" && it.ownerId === charId2);
+        check("商店買的物品登記 worldState", owned.length === 2);
+        await runOp(store, "loot", { token, characterId: charId2, action: "sell", name: "治療藥水" });
+        check("賣一瓶未賣光刪一筆記錄", store.get().worldState.items.filter((it) => it.name === "治療藥水").length === 1);
+        await runOp(store, "loot", { token, characterId: charId2, action: "sell", name: "治療藥水" });
+        check("賣光清掉所有同名 worldState 記錄", !store.get().worldState.items.some((it) => it.name === "治療藥水" && it.ownerId === charId2));
+      }
+    }
     globalThis.fetch = realFetch;
   }
 
