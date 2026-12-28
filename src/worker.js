@@ -1552,6 +1552,7 @@ async function callAI(env, { mode, prompt, context }) {
       method: "POST",
       headers,
       body: JSON.stringify({ mode, prompt, context }),
+      signal: AbortSignal.timeout(60_000), // 逾時視為 AI 失敗（呼叫端 catch 處理），不無限等
     });
     if (!res.ok) throw new Error(`AI webhook 回應 ${res.status}`);
     const data = await res.json();
@@ -1572,6 +1573,7 @@ async function callAI(env, { mode, prompt, context }) {
         temperature: Math.min(2, Math.max(0, Number.isFinite(parseFloat(env.AI_TEMPERATURE)) ? parseFloat(env.AI_TEMPERATURE) : 0.8)),
         max_tokens: clampInt(env.AI_MAX_TOKENS, 64, 8000, 800),
       }),
+      signal: AbortSignal.timeout(60_000), // 逾時視為 AI 失敗（呼叫端 catch 處理），不無限等
     });
     if (!res.ok) throw new Error(`AI API 回應 ${res.status}`);
     const data = await res.json();
@@ -1657,18 +1659,51 @@ async function aiTurn(room, env, mode, promptText, hooks) {
   if (!claimId) {
     return { ok: false, status: 409, reason: "ai-in-flight", error: "AI 正在回應中，請稍候" };
   }
+  const roundAtStart = room.turnFlow.round;
   await persistRoom(room, hooks); // claim 先落盤，並發請求看得到互斥狀態
   try {
-    return await aiTurnInner(room, env, mode, promptText, hooks);
+    return await aiTurnInner(room, env, mode, promptText, hooks, claimId);
   } finally {
     // adopt 後 room 可能是最新狀態；只釋放自己的 claim，呼叫端最終 put 落盤
     releaseAiTurnClaim(room, claimId);
+    scheduleAdvanceAfterAiTurn(room, env, hooks, roundAtStart);
   }
+}
+// AI 結束釋放 claim 後：若最後一位玩家在 AI 回應期間行動完、當時推進撞到 ai-in-flight
+// 而回合還沒推進（全員已行動、非戰鬥、同一回合、無推進進行中），背景排一次 runTurnAdvance，
+// 避免回合卡住等下一個觸發。背景任務 reload 最新房間再推進並落盤（比照自動 recap）。
+function scheduleAdvanceAfterAiTurn(room, env, hooks, roundAtStart) {
+  if (!hooks?.background) return;
+  const tf = room.turnFlow;
+  if (room.combat?.active || tf.inFlight || tf.phase === "advancing") return;
+  if (tf.round !== roundAtStart || tf.attemptedRound === tf.round) return;
+  if (!turnAllActed(room)) return;
+  const task = async () => {
+    let target = room;
+    if (hooks?.load) {
+      try {
+        const latest = await hooks.load();
+        if (latest && latest.code === room.code) target = ensureRoomShape(latest);
+      } catch { /* load 失敗用呼叫端房間物件 */ }
+    }
+    try { await runTurnAdvance(target, env, hooks); } catch { /* 推進失敗由 runTurnAdvance 內部標記，不擋主流程 */ }
+    await persistRoom(target, hooks);
+  };
+  hooks.background(task);
 }
 // 成功才計入每小時上限並寫入紀錄；失敗回 {ok:false,status,error} 不寫訊息。
 // 並發：每次 callAI/generateScene 前 persist、回來後 adopt 最新房間再套用產出
 // （actions 結算、AI 訊息、aiCalls 都落在最新狀態上），期間插入的訊息/擲骰/狀態不被舊快照覆寫。
-async function aiTurnInner(room, env, mode, promptText, hooks) {
+async function aiTurnInner(room, env, mode, promptText, hooks, claimId = null) {
+  // 長時間 aiTurn（多次 callAI）期間每次落盤前刷新自己的 claim 時間戳，
+  // 避免逾 2 分鐘被當成卡死回收、讓第二個 AI 回合同時結算。只刷新自己的 claimId。
+  const persistRefreshing = async () => {
+    // adopt 時 ensureRoomShape 可能已把逾時的自己 claim 清成 null；只要不是別人的 claim 就恢復/刷新自己的
+    if (claimId && (!room._aiTurnInFlight || room._aiTurnInFlight.claimId === claimId)) {
+      room._aiTurnInFlight = { claimId, startedAt: Date.now() };
+    }
+    await persistRoom(room, hooks);
+  };
   ensureRoomShape(room);
   if (!aiConfigured(env)) {
     return { ok: false, status: 501, reason: "ai-not-configured", error: "AI 尚未設定：站長需在 Worker 設定 AI_PROVIDER 與 AI_API_KEY（或 N8N_AI_WEBHOOK_URL）後才能使用。", aiConfigured: false };
@@ -1683,7 +1718,7 @@ async function aiTurnInner(room, env, mode, promptText, hooks) {
   const context = buildAiContext(room, mode);
   const directorAt = room.director.pending ? room.director.at : null; // 導演指示注入本次 context，成功後只消耗這一則
   const companion = room.aiCompanion ? { name: room.aiCompanion.name, portraitId: room.aiCompanion.portraitId, portraitUrl: room.aiCompanion.portraitUrl } : null;
-  await persistRoom(room, hooks); // 快照與呼叫端前置變更先落盤，await 期間的並發 op 以此為底
+  await persistRefreshing(); // 快照與呼叫端前置變更先落盤，await 期間的並發 op 以此為底
   let rawText;
   try {
     rawText = await callAI(env, { mode, prompt, context });
@@ -1709,7 +1744,7 @@ async function aiTurnInner(room, env, mode, promptText, hooks) {
       const reasons = result.rejected.map((r) => `- ${JSON.stringify(r.action)}：${r.reason}${r.partial ? "（已用 server 數值套用，不要重送這個 action，只需視需要改寫敘事）" : ""}`).join("\n");
       const appliedText = result.summaries.length ? result.summaries.join("；") : "（無）";
       const retryContext = `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事。數字一律由 server 決定，你只表達意圖：攻擊用 attack{attacker,target,attackName}，庫內怪物只需名稱與數量，damage/heal 用 dice 字串。正確單位名稱（target/attacker 只能用這些）：${validUnitNames(room).join("、") || "（尚無單位）"}。\n【系統驗證失敗】以下 action 被 server 拒絕或修正，原因如下：\n${reasons}`;
-      await persistRoom(room, hooks); // 已結算 actions 先落盤，重試 await 期間的並發變更 adopt 後不遺失
+      await persistRefreshing(); // 已結算 actions 先落盤，重試 await 期間的並發變更 adopt 後不遺失
       try {
         const retried = await callAI(env, {
           mode,
@@ -1732,7 +1767,7 @@ async function aiTurnInner(room, env, mode, promptText, hooks) {
     // 敘事守衛：與最近已結算檢定矛盾時，請 AI 改寫一次（計入 aiCalls；失敗保留原文）
     const contra = narrationContradiction(room, text, { sinceMsg: turnStartMsg });
     if (contra && aiCallsRemaining(room) > 0) {
-      await persistRoom(room, hooks);
+      await persistRefreshing();
       try {
         const rewritten = await callAI(env, {
           mode,
@@ -1753,7 +1788,7 @@ async function aiTurnInner(room, env, mode, promptText, hooks) {
   room.messages.push({ id: uid(), at: now(), author, kind: "ai", text, portraitId: mode === "dm" ? "ai-dm" : (companion?.portraitId || "ai-companion"), portraitUrl: mode === "dm" ? null : (companion?.portraitUrl || null) });
   if (mode === "dm" && room.featureSettings?.autoSceneImage) {
     // 場景圖 await 視窗同樣 reload-merge：先落盤（含 AI 訊息），回來後只把新場景產出 append 回最新房間
-    await persistRoom(room, hooks);
+    await persistRefreshing();
     const sceneIds = new Set(room.sceneImages.map((x) => x.id));
     const handoutIds = new Set(room.handouts.map((x) => x.id));
     const msgIds = new Set(room.messages.map((x) => x.id));
@@ -3827,7 +3862,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
     case "npcDialogue": {
       const npc = npcCatalog(room).find((x) => x.id === body.npcId);
       if (!npc) return { room, status: 404, data: { error: "找不到這位 NPC" } };
-      const thread = room.npcDialogues[npc.id] || { npcId: npc.id, name: npc.name, disposition: 0, messages: [] };
+      let thread = room.npcDialogues[npc.id] || { npcId: npc.id, name: npc.name, disposition: 0, messages: [] };
       room.npcDialogues[npc.id] = thread;
       if (body.action === "dmReply") {
         if (!isHost) return { room, status: 403, data: { error: "只有 DM 能以 NPC 身分回覆" } };
@@ -3869,11 +3904,17 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       const history = thread.messages.slice(-12).map((m) => `${m.author}：${m.text}`).join("\n");
       const context = `你是桌上角色扮演遊戲中的 NPC「${npc.name}」，用繁體中文以第一人稱回覆玩家，不要跳出角色，不要替玩家或 DM 做決定。劇本《${room.adventure.title}》。你的背景：${npc.personality}${npc.dm ? `。DM 筆記（不要直接洩漏）：${npc.dm}` : ""}。目前對隊伍的好感度 ${thread.disposition}（-5 敵視到 +5 親近）。回覆第一行必須是 DISPOSITION:+1 或 DISPOSITION:0 或 DISPOSITION:-1（依玩家言行判斷好感變化），第二行起才是你的台詞（100 字內）。`;
       let reply;
+      await persistRoom(room, hooks); // 玩家發言先落盤，AI await 期間的並發變更 adopt 後不遺失
       try { reply = await callAI(env, { mode: "npc", prompt: `對話紀錄：\n${history}\n\n${speaker} 對你說：${text}`, context }); }
       catch (e) {
+        await adoptLatestRoom(room, hooks);
+        thread = room.npcDialogues[npc.id] || thread;
         touch();
         return { room, status: 502, data: { error: `AI 呼叫失敗：${e.message}；DM 可手動以 NPC 回覆。`, dialogue: thread, room: publicView(room, player.id) } };
       }
+      await adoptLatestRoom(room, hooks); // 回來後套到最新房間，不整份覆寫並發訊息
+      thread = room.npcDialogues[npc.id] || { npcId: npc.id, name: npc.name, disposition: 0, messages: [] };
+      room.npcDialogues[npc.id] = thread;
       room.aiCalls.push(Date.now());
       const m = String(reply).match(/DISPOSITION:\s*([+-]?\d)/);
       if (m) thread.disposition = Math.max(-5, Math.min(5, thread.disposition + clampInt(m[1], -1, 1, 0)));
@@ -4117,24 +4158,31 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         ensureRoomShape(room);
         systemMsg(room, `↩ 房主復原了上一次 AI 結算：${entry.summary}`);
       } else if (action === "rerollNarration") {
-        const msg = room.messages.find((m) => m.id === body.messageId);
+        let msg = room.messages.find((m) => m.id === body.messageId);
         if (!msg) return { room, status: 404, data: { error: "找不到這則訊息" } };
         if (msg.kind !== "ai" || !String(msg.author).includes("AI DM")) return { room, status: 400, data: { error: "只能重擲 AI DM 的敘事" } };
         if (!aiConfigured(env)) return { room, status: 501, data: { error: "AI 尚未設定，無法重擲敘事", aiConfigured: false } };
         if (aiCallsRemaining(room) <= 0) return { room, status: 429, data: { error: "本房間 AI 呼叫已達每小時上限，請稍後再試" } };
         const style = clampStr(body.style, 100).trim();
+        const originalText = msg.text;
         let rewritten;
+        await persistRoom(room, hooks); // AI await 前先落盤，期間並發變更 adopt 後不遺失
         try {
           rewritten = await callAI(env, {
             mode: "dm",
-            prompt: `請改寫以下 DM 敘事：保留所有事實、結果與數字，只換敘事寫法${style ? `，風格：${style}` : ""}。不要附任何 actions 區塊，不要改變擲骰或狀態結果，只輸出改寫後的敘事。\n\n原文：\n${msg.text}`,
+            prompt: `請改寫以下 DM 敘事：保留所有事實、結果與數字，只換敘事寫法${style ? `，風格：${style}` : ""}。不要附任何 actions 區塊，不要改變擲骰或狀態結果，只輸出改寫後的敘事。\n\n原文：\n${originalText}`,
             context: "你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事。",
           });
         } catch (e) {
+          await adoptLatestRoom(room, hooks);
           return { room, status: 502, data: { error: `AI 呼叫失敗：${e.message}` } };
         }
+        await adoptLatestRoom(room, hooks); // 回來後套到最新房間，不整份覆寫並發訊息
         if (!rewritten) return { room, status: 502, data: { error: "AI 呼叫失敗：沒有回傳內容" } };
         room.aiCalls.push(Date.now());
+        const latestMsg = room.messages.find((m) => m.id === body.messageId);
+        if (!latestMsg) return { room, status: 404, data: { error: "找不到這則訊息" } };
+        msg = latestMsg;
         msg.text = parseAiActions(rewritten).text || msg.text;
         msg.rerolledAt = now();
         touch();
