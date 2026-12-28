@@ -1237,7 +1237,7 @@ button:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 0 0 1px rg
 
 <script>
 const $=id=>document.getElementById(id);
-const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,ttsVoices:[],presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set(),npcSelected:null,imageConfigured:false,sceneBusy:false,aiThinking:false,prevHp:{},prevLevel:{},prevLootIds:null,prevRevealed:null,prevTurnKey:null,prevInitKey:null,busy:{},advSwitchKey:null,switchScenarioId:null,scModalMode:null,scModalId:null,scModalOpener:null,whisperTo:"",whisperSig:"",questOpen:false,cardBusy:false,cardTarget:"",cardWeapon:"",cardAttackBonus:"5",cardDamage:"1d8+3",cardSpell:"",cardScroll:{},pinScroll:0,directorDraft:null,snapshotLabelDraft:"",questTitleDraft:"",questDetailDraft:"",rerollStyle:"更黑暗"};
+const state={code:null,token:null,playerId:null,room:null,aiDmChoice:false,aiConfigured:false,selectedToken:null,myCharacterId:null,scenarioId:"mistbell-harbor",portraitId:null,formLoadedFor:null,scenarios:[],monsters:[],spells:[],builtinMaps:[],fogBrush:false,encounterDraft:[],ttsProvider:"browser",ttsConfigured:false,ttsVoices:[],presets:[],selectedPresetClass:"戰士",presetNameIdx:0,presetInitializedFor:null,ooc:false,diceOpen:false,turnBusy:false,currentTab:"table",lastCombatActive:null,discordDraft:null,speakingId:null,seenAiIds:new Set(),aiSeenInitialized:false,logRenderedOnce:false,lastLogMsgId:null,forceLogBottom:false,accountsEnabled:null,configFailed:false,achievementsCatalog:[],account:null,authMode:"login",authBusy:false,authError:"",authDraft:{username:"",displayName:"",password:""},profileStandalone:false,profileAvatarDraft:null,profileNameDraft:null,profileMsg:"",profileSaving:false,lastPrefilledName:null,lastMeCheck:0,meInFlight:null,meTimer:null,ackInFlight:false,shownUnlockIds:new Set(),npcSelected:null,imageConfigured:false,sceneBusy:false,aiThinking:false,prevHp:{},prevLevel:{},prevLootIds:null,prevRevealed:null,prevTurnKey:null,prevInitKey:null,busy:{},advSwitchKey:null,switchScenarioId:null,scModalMode:null,scModalId:null,scModalOpener:null,whisperTo:"",whisperSig:"",questOpen:false,cardBusy:false,cardTarget:"",cardWeapon:"",cardAttackBonus:"5",cardDamage:"1d8+3",cardSpell:"",cardScroll:{},pinScroll:0,directorDraft:null,snapshotLabelDraft:"",questTitleDraft:"",questDetailDraft:"",rerollStyle:"更黑暗",worldDrafts:{},worldOpen:{npc:true,location:false,faction:false,item:false}};
 const ABIL=[["str","力量"],["dex","敏捷"],["con","體質"],["int","智力"],["wis","感知"],["cha","魅力"]];
 $("abilityRow").innerHTML=ABIL.map(([k,n])=>`<div><label>${n}</label><input id="ab-${k}" type="number" value="10" min="1" max="30"></div>`).join("");
 $("spellSlotRow").innerHTML=[1,2,3,4,5].map(lv=>`<div><label>${lv} 環法術位上限</label><input id="slot-${lv}" type="number" value="0" min="0" max="20"></div>`).join("");
@@ -2964,6 +2964,136 @@ function renderAdventureProgress(r,closed){
         state.questTitleDraft=title;state.questDetailDraft=detail;render();}};
   }
 }
+// ---- 世界狀態面板（DM 專屬）：NPC/地點/陣營/物品 inline 編輯，草稿保留防輪詢吃字 ----
+const wDraft=(key,fallback)=>key in state.worldDrafts?state.worldDrafts[key]:fallback;
+function worldOwnerOptions(r,sel){
+  const opts=[["party:party","隊伍"],
+    ...arrOf(r.characters).map(c=>[`character:${c.id}`,`角色：${c.name}`]),
+    ...arrOf(r.npcs).map(n=>[`npc:${n.id}`,`NPC：${n.name}`]),
+    ...arrOf(r.worldState?.locations).map(l=>[`location:${l.id}`,`地點：${l.name}`])];
+  if(sel&&!opts.some(([v])=>v===sel))opts.push([sel,sel]);
+  return opts.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(t)}</option>`).join("");
+}
+function worldPanelHTML(r,closed){
+  const ws=r.worldState||{npcs:{},locations:[],currentLocationId:null,factions:[],items:[]};
+  const dis=closed||state.busy.world?"disabled":"";
+  const locNames=arrOf(ws.locations).map(l=>l.name);
+  const npcRows=arrOf(r.npcs).map(n=>{
+    const rec=ws.npcs?.[n.id],alive=rec?rec.alive!==false:true;
+    const k=`npc:${n.id}`;
+    return `<div class="loot-row" style="flex-wrap:wrap" data-world-row="${esc(k)}">
+      <span style="flex:1;min-width:min(100%,160px)"><b>${esc(n.name)}</b> ${alive?'<span class="badge">存活</span>':'<span class="badge closed">已死亡</span>'}${rec?"":' <span class="muted">未登記</span>'}</span>
+      <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" style="width:22px;height:22px;flex:0 0 auto" id="world-${esc(k)}-alive" data-world-field="alive" ${wDraft(k+":alive",alive)?"checked":""} ${dis}>存活</label>
+      <input id="world-${esc(k)}-location" data-world-field="location" list="worldLocNames" maxlength="80" placeholder="所在位置" value="${esc(wDraft(k+":location",rec?.location||""))}" ${dis} style="flex:1;min-width:110px">
+      <input id="world-${esc(k)}-notes" data-world-field="notes" maxlength="500" placeholder="DM 筆記（玩家看不到）" value="${esc(wDraft(k+":notes",rec?.notes||""))}" ${dis} style="flex:2;min-width:140px">
+      ${!alive?`<button type="button" class="small" data-world-revive="${esc(n.id)}" ${dis}>復活</button>`:""}
+      <button type="button" class="small ghost" data-world-save="${esc(k)}" ${dis}>儲存</button>
+      ${rec?`<button type="button" class="small ghost" data-world-del="${esc(k)}" data-label="${esc(n.name)}" ${dis}>刪除</button>`:""}
+    </div>`;}).join("");
+  const locRows=arrOf(ws.locations).map(l=>{
+    const k=`location:${l.id}`,cur=ws.currentLocationId===l.id;
+    return `<div class="loot-row" style="flex-wrap:wrap" data-world-row="${esc(k)}">
+      <input id="world-${esc(k)}-name" data-world-field="name" maxlength="80" value="${esc(wDraft(k+":name",l.name))}" ${dis} style="flex:1;min-width:120px" aria-label="地點名稱">
+      ${cur?'<span class="badge">目前地點</span>':""}
+      <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" style="width:22px;height:22px;flex:0 0 auto" id="world-${esc(k)}-discovered" data-world-field="discovered" ${wDraft(k+":discovered",!!l.discovered)?"checked":""} ${dis}>已發現</label>
+      <input id="world-${esc(k)}-notes" data-world-field="notes" maxlength="500" placeholder="DM 筆記" value="${esc(wDraft(k+":notes",l.notes||""))}" ${dis} style="flex:2;min-width:140px">
+      <button type="button" class="small ghost" data-world-current="${esc(l.id)}" ${dis||cur?"disabled":""}>設為目前地點</button>
+      <button type="button" class="small ghost" data-world-save="${esc(k)}" ${dis}>儲存</button>
+      <button type="button" class="small ghost" data-world-del="${esc(k)}" data-label="${esc(l.name)}" ${dis}>刪除</button>
+    </div>`;}).join("");
+  const facRows=arrOf(ws.factions).map(f=>{
+    const k=`faction:${f.id}`;
+    return `<div class="loot-row" style="flex-wrap:wrap" data-world-row="${esc(k)}">
+      <input id="world-${esc(k)}-name" data-world-field="name" maxlength="80" value="${esc(wDraft(k+":name",f.name))}" ${dis} style="flex:1;min-width:120px" aria-label="陣營名稱">
+      <label>聲望 <input type="number" id="world-${esc(k)}-reputation" data-world-field="reputation" min="-5" max="5" step="1" value="${esc(wDraft(k+":reputation",f.reputation??0))}" ${dis} style="width:64px"></label>
+      <input id="world-${esc(k)}-notes" data-world-field="notes" maxlength="500" placeholder="DM 筆記" value="${esc(wDraft(k+":notes",f.notes||""))}" ${dis} style="flex:2;min-width:140px">
+      <button type="button" class="small ghost" data-world-save="${esc(k)}" ${dis}>儲存</button>
+      <button type="button" class="small ghost" data-world-del="${esc(k)}" data-label="${esc(f.name)}" ${dis}>刪除</button>
+    </div>`;}).join("");
+  const itemRows=arrOf(ws.items).map(it=>{
+    const k=`item:${it.id}`,sel=`${it.ownerType||"party"}:${it.ownerId||"party"}`;
+    return `<div class="loot-row" style="flex-wrap:wrap" data-world-row="${esc(k)}">
+      <input id="world-${esc(k)}-name" data-world-field="name" maxlength="80" value="${esc(wDraft(k+":name",it.name))}" ${dis} style="flex:1;min-width:120px" aria-label="物品名稱">
+      <select id="world-${esc(k)}-owner" data-world-field="owner" ${dis} aria-label="持有者">${worldOwnerOptions(r,wDraft(k+":owner",sel))}</select>
+      <button type="button" class="small ghost" data-world-save="${esc(k)}" ${dis}>儲存</button>
+      <button type="button" class="small ghost" data-world-del="${esc(k)}" data-label="${esc(it.name)}" ${dis}>刪除</button>
+    </div>`;}).join("");
+  const addRow=(kind,inner)=>`<div class="handout-card" style="margin:8px 0" data-world-row="${kind}:new">
+      <b>新增${{npc:"NPC 登記",location:"地點",faction:"陣營",item:"物品"}[kind]}</b>
+      <div class="loot-row" style="flex-wrap:wrap;border-bottom:none">${inner}
+      <button type="button" class="small" data-world-save="${kind}:new" ${dis}>新增</button></div></div>`;
+  const section=(kind,title,rows,add)=>`<details class="quest-details" data-world-section="${kind}" ${state.worldOpen[kind]?"open":""}>
+    <summary><span>${title}</span></summary>${rows||'<p class="muted">尚無登記。</p>'}${add}</details>`;
+  return `<h3>世界狀態（DM）</h3>
+    <p class="muted">NPC 生死、地點、陣營、物品歸屬的權威登記；每次編輯前自動快照，可用上方回溯還原。筆記與未發現地點玩家看不到。</p>
+    <datalist id="worldLocNames">${locNames.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
+    ${section("npc",`NPC（${arrOf(r.npcs).length}）`,npcRows,addRow("npc",`
+      <select id="world-npc-new-npcId" data-world-field="npcId" ${dis} aria-label="選擇 NPC">${arrOf(r.npcs).map(n=>`<option value="${esc(n.id)}" ${wDraft("npc:new:npcId","")===n.id?"selected":""}>${esc(n.name)}</option>`).join("")}</select>
+      <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" style="width:22px;height:22px;flex:0 0 auto" id="world-npc-new-alive" data-world-field="alive" ${wDraft("npc:new:alive",true)?"checked":""} ${dis}>存活</label>
+      <input id="world-npc-new-location" data-world-field="location" list="worldLocNames" maxlength="80" placeholder="所在位置" value="${esc(wDraft("npc:new:location",""))}" ${dis} style="flex:1;min-width:110px">
+      <input id="world-npc-new-notes" data-world-field="notes" maxlength="500" placeholder="DM 筆記" value="${esc(wDraft("npc:new:notes",""))}" ${dis} style="flex:2;min-width:140px">`))}
+    ${section("location",`地點（${arrOf(ws.locations).length}）`,locRows,addRow("location",`
+      <input id="world-location-new-name" data-world-field="name" maxlength="80" placeholder="地點名稱" value="${esc(wDraft("location:new:name",""))}" ${dis} style="flex:1;min-width:120px">
+      <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" style="width:22px;height:22px;flex:0 0 auto" id="world-location-new-discovered" data-world-field="discovered" ${wDraft("location:new:discovered",false)?"checked":""} ${dis}>已發現</label>
+      <input id="world-location-new-notes" data-world-field="notes" maxlength="500" placeholder="DM 筆記" value="${esc(wDraft("location:new:notes",""))}" ${dis} style="flex:2;min-width:140px">`))}
+    ${section("faction",`陣營（${arrOf(ws.factions).length}）`,facRows,addRow("faction",`
+      <input id="world-faction-new-name" data-world-field="name" maxlength="80" placeholder="陣營名稱" value="${esc(wDraft("faction:new:name",""))}" ${dis} style="flex:1;min-width:120px">
+      <label>聲望 <input type="number" id="world-faction-new-reputation" data-world-field="reputation" min="-5" max="5" step="1" value="${esc(wDraft("faction:new:reputation",0))}" ${dis} style="width:64px"></label>
+      <input id="world-faction-new-notes" data-world-field="notes" maxlength="500" placeholder="DM 筆記" value="${esc(wDraft("faction:new:notes",""))}" ${dis} style="flex:2;min-width:140px">`))}
+    ${section("item",`物品（${arrOf(ws.items).length}）`,itemRows,addRow("item",`
+      <input id="world-item-new-name" data-world-field="name" maxlength="80" placeholder="物品名稱" value="${esc(wDraft("item:new:name",""))}" ${dis} style="flex:1;min-width:120px">
+      <select id="world-item-new-owner" data-world-field="owner" ${dis} aria-label="持有者">${worldOwnerOptions(r,wDraft("item:new:owner","party:party"))}</select>`))}`;
+}
+async function worldPost(body,rowKey){
+  if(state.busy.world)return false;
+  state.busy.world=true;render();
+  try{
+    const d=await post("director-tools",{action:"worldEdit",...body});
+    if(rowKey)for(const k of Object.keys(state.worldDrafts))if(k.startsWith(rowKey+":"))delete state.worldDrafts[k];
+    if(d.hint)err(d.hint,true);
+    return true;
+  }catch(_){return false} // post() 已顯示 server 錯誤
+  finally{state.busy.world=false;if(state.room)render()}
+}
+function bindWorldPanel(r,closed){
+  const root=$("directorTools");if(!root)return;
+  root.querySelectorAll("[data-world-section]").forEach(d=>d.ontoggle=()=>{state.worldOpen[d.dataset.worldSection]=d.open});
+  root.querySelectorAll("[data-world-row]").forEach(row=>{
+    const key=row.dataset.worldRow;
+    row.querySelectorAll("[data-world-field]").forEach(inp=>{
+      const save=()=>{state.worldDrafts[key+":"+inp.dataset.worldField]=inp.type==="checkbox"?inp.checked:inp.value};
+      inp.oninput=save;inp.onchange=save;
+    });
+  });
+  const readRow=key=>{
+    const row=root.querySelector(`[data-world-row="${CSS.escape(key)}"]`);const out={};
+    row?.querySelectorAll("[data-world-field]").forEach(inp=>{
+      out[inp.dataset.worldField]=inp.type==="checkbox"?inp.checked:inp.value;});
+    return out;
+  };
+  root.querySelectorAll("[data-world-save]").forEach(b=>b.onclick=()=>{
+    const key=b.dataset.worldSave,[kind,id]=[key.slice(0,key.indexOf(":")),key.slice(key.indexOf(":")+1)];
+    const f=readRow(key);const body={kind,op:"upsert"};
+    if(kind==="npc"){body.npcId=id==="new"?f.npcId:id;body.alive=!!f.alive;body.location=f.location||"";body.notes=f.notes||"";}
+    else if(kind==="location"){if(id!=="new")body.id=id;body.name=(f.name||"").trim();body.discovered=!!f.discovered;body.notes=f.notes||"";}
+    else if(kind==="faction"){if(id!=="new")body.id=id;body.name=(f.name||"").trim();body.reputation=parseInt(f.reputation,10)||0;body.notes=f.notes||"";}
+    else if(kind==="item"){if(id!=="new")body.id=id;body.name=(f.name||"").trim();
+      const [ownerType,...rest]=String(f.owner||"party:party").split(":");body.ownerType=ownerType;body.ownerId=rest.join(":")||"party";}
+    if(kind!=="npc"&&!body.name){err("請先填名稱。");return}
+    worldPost(body,key);
+  });
+  root.querySelectorAll("[data-world-del]").forEach(b=>b.onclick=()=>{
+    const key=b.dataset.worldDel,[kind,id]=[key.slice(0,key.indexOf(":")),key.slice(key.indexOf(":")+1)];
+    if(!confirm(`刪除「${b.dataset.label}」的世界狀態登記？編輯前會自動快照，可回溯還原。`))return;
+    worldPost(kind==="npc"?{kind,op:"delete",npcId:id}:{kind,op:"delete",id},key);
+  });
+  root.querySelectorAll("[data-world-revive]").forEach(b=>b.onclick=()=>{
+    const key=`npc:${b.dataset.worldRevive}`,f=readRow(key);
+    worldPost({kind:"npc",op:"upsert",npcId:b.dataset.worldRevive,alive:true,location:f.location||"",notes:f.notes||""},key);
+  });
+  root.querySelectorAll("[data-world-current]").forEach(b=>b.onclick=()=>
+    worldPost({kind:"currentLocation",op:"upsert",currentLocationId:b.dataset.worldCurrent},null));
+}
 function renderDirectorTools(r,closed){
   const pending=!!(r.directorPending||r.director?.pending);
   if(!r.isHost){
@@ -2996,6 +3126,7 @@ function renderDirectorTools(r,closed){
       <span class="dr-main">${esc(a.summary||"AI 動作")}${a.undone?' <span class="quest-status failed">已復原</span>':""}</span>
       <span class="muted">${esc(fmtAt(a.at))}</span></div>`).join("")
       :'<p class="muted">尚無 AI 動作紀錄。</p>'}
+    ${worldPanelHTML(r,closed)}
     <h3>敘事重擲</h3>
     <p class="muted">在桌面 AI 訊息下方選風格並按「重擲敘事」，AI 會重寫該段；預設風格：</p>
     <label>重擲風格</label><select id="rerollStyleSetting" ${dis}>
@@ -3019,6 +3150,7 @@ function renderDirectorTools(r,closed){
   $("undoAction").onclick=()=>directorPost({action:"undoAction"},"undo");
   $("rerollStyleSetting").onchange=e=>{state.rerollStyle=e.target.value;
     document.querySelectorAll(".reroll-style").forEach(o=>o.value=state.rerollStyle);};
+  bindWorldPanel(r,closed);
 }
 function bindMsgTools(r,closed){
   // render() 的唯讀 sweep 會把按鈕全啟用，這裡重新套用忙碌/關閉停用
@@ -3223,7 +3355,7 @@ function render(){
   const closed=r.closed||r.status==="closed";
   // 輪詢重繪保留正在輸入的欄位（值+焦點+游標），避免打字被 3 秒輪詢吃掉
   const focusEl=document.activeElement;
-  const focusSnap=focusEl&&focusEl.id&&/^(discordUrl|combatEntries|hpValue|encName|cm\w+|ho\w+|recap\w+|mem\w+|scenarioSwitch|tokenLabel|npcText|scenePrompt|loot\w+|grant\w+|directorText|snapshotLabel|questTitle|questDetail|card-\w+-(table|combat))$/.test(focusEl.id)
+  const focusSnap=focusEl&&focusEl.id&&/^(discordUrl|combatEntries|hpValue|encName|cm\w+|ho\w+|recap\w+|mem\w+|scenarioSwitch|tokenLabel|npcText|scenePrompt|loot\w+|grant\w+|directorText|snapshotLabel|questTitle|questDetail|card-\w+-(table|combat)|world[\w-]+)$/.test(focusEl.id)
     ?{id:focusEl.id,value:focusEl.value,sel:[focusEl.selectionStart,focusEl.selectionEnd]}:null;
   const tf0=r.turnFlow||{};
   $("roomBar").innerHTML=`

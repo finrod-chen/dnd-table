@@ -1111,6 +1111,137 @@ export function worldStateContext(room) {
   const text = `世界狀態：${parts.join("；")}`;
   return text.length > 800 ? text.slice(0, 799) + "…" : text;
 }
+// DM 世界狀態編輯（directorTools worldEdit）：驗證先行，通過才 snapshot + audit + 套用。
+// 回傳 {error,status} 或 {summary,hint}；所有數值/字串走 normalizeWorldState 的 clamp 與上限。
+function applyWorldEdit(room, body) {
+  normalizeWorldState(room);
+  const ws = room.worldState;
+  const kind = clampStr(body.kind, 20);
+  const op = clampStr(body.op, 20);
+  const src = (body.data && typeof body.data === "object") ? { ...body, ...body.data } : body;
+  if (!["npc", "location", "faction", "item", "currentLocation"].includes(kind)) {
+    return { status: 400, error: "世界狀態編輯 kind 必須是 npc/location/faction/item/currentLocation" };
+  }
+  if (!["upsert", "delete"].includes(op)) return { status: 400, error: "世界狀態編輯 op 必須是 upsert/delete" };
+  const fail = (error) => ({ status: 400, error });
+  // 先解析目標與驗證（不動狀態），通過後才 snapshot/audit/套用
+  let apply = null, summary = "", hint = "";
+  if (kind === "npc") {
+    const catalog = npcCatalog(room);
+    const q = clampStr(src.npcId ?? src.id ?? src.name, 80).trim();
+    const npc = catalog.find((n) => n.id === q || n.name === q);
+    if (!npc) return fail(`找不到 NPC「${q}」；正確名稱：${validNpcNames(room).join("、")}`);
+    const existing = ws.npcs[npc.id];
+    if (op === "delete") {
+      if (!existing) return fail(`NPC「${npc.name}」尚未登記世界狀態，無可刪除`);
+      summary = `DM 刪除 NPC「${npc.name}」的世界狀態登記`;
+      apply = () => { delete ws.npcs[npc.id]; };
+    } else {
+      if (!existing && Object.keys(ws.npcs).length >= 100) return fail("NPC 世界狀態已達上限 100 筆，請先刪除不需要的登記");
+      const wasDead = existing && existing.alive === false;
+      const alive = src.alive === undefined ? (existing ? existing.alive : true) : !!src.alive;
+      summary = wasDead && alive ? `DM 復活 NPC「${npc.name}」` : `DM 更新 NPC「${npc.name}」世界狀態`;
+      if (wasDead && alive && room.combat?.active
+        && (room.combat.entries || []).some((e) => e.hp <= 0 && catalogNpcForEntry(room, e)?.id === npc.id)) {
+        hint = "戰鬥中的單位需另外處理";
+      }
+      apply = () => {
+        const rec = worldNpc(room, npc);
+        rec.alive = alive;
+        if (src.location !== undefined) rec.location = clampStr(src.location, 80);
+        if (src.notes !== undefined) rec.notes = clampStr(src.notes, 500);
+      };
+    }
+  } else if (kind === "currentLocation") {
+    const targetId = op === "delete" ? null : (src.currentLocationId ?? src.locationId ?? src.id ?? null);
+    if (targetId !== null && !ws.locations.some((l) => l.id === targetId)) {
+      return fail("目前地點必須是已登記的地點，或設為 null");
+    }
+    const loc = ws.locations.find((l) => l.id === targetId);
+    summary = loc ? `DM 設定目前地點為「${loc.name}」` : "DM 清除目前地點";
+    apply = () => { ws.currentLocationId = targetId; };
+  } else {
+    const conf = {
+      location: { list: ws.locations, cap: 50, label: "地點" },
+      faction: { list: ws.factions, cap: 20, label: "陣營" },
+      item: { list: ws.items, cap: 100, label: "物品" },
+    }[kind];
+    const id = clampStr(src.id, 80).trim();
+    const name = clampStr(src.name, 80).trim();
+    let existing = id ? conf.list.find((x) => x.id === id) : null;
+    // 地點/陣營名稱唯一（normalize 會去重）：同名視為更新同一筆；物品同名可多筆，只認 id
+    if (!existing && kind !== "item" && name) existing = conf.list.find((x) => x.name === name) || null;
+    if (op === "delete") {
+      if (!existing) return fail(`找不到要刪除的${conf.label}「${name || id}」`);
+      summary = `DM 刪除${conf.label}「${existing.name}」`;
+      apply = () => {
+        conf.list.splice(conf.list.indexOf(existing), 1);
+        if (kind === "location" && ws.currentLocationId === existing.id) ws.currentLocationId = null;
+      };
+    } else {
+      if (!existing && conf.list.length >= conf.cap) return fail(`${conf.label}已達上限 ${conf.cap} 筆，請先刪除不需要的項目`);
+      const finalName = name || existing?.name || "";
+      if (!finalName) return fail(`${conf.label}需要名稱`);
+      if (kind !== "item" && conf.list.some((x) => x !== existing && x.name === finalName)) {
+        return fail(`已有同名${conf.label}「${finalName}」，請改名或直接編輯該筆`);
+      }
+      if (kind === "item" && src.ownerType !== undefined
+        && !["character", "npc", "location", "party"].includes(src.ownerType)) {
+        return fail("物品 ownerType 必須是 character/npc/location/party");
+      }
+      summary = existing ? `DM 更新${conf.label}「${finalName}」` : `DM 新增${conf.label}「${finalName}」`;
+      apply = () => {
+        const rec = existing || { id: id || uid() };
+        rec.name = finalName;
+        if (kind === "location") {
+          if (src.discovered !== undefined) rec.discovered = !!src.discovered;
+          else if (!existing) rec.discovered = false;
+          if (src.notes !== undefined) rec.notes = clampStr(src.notes, 500);
+          else if (!existing) rec.notes = "";
+        } else if (kind === "faction") {
+          if (src.reputation !== undefined) rec.reputation = clampInt(src.reputation, -5, 5, 0);
+          else if (!existing) rec.reputation = 0;
+          if (src.notes !== undefined) rec.notes = clampStr(src.notes, 500);
+          else if (!existing) rec.notes = "";
+        } else {
+          if (src.ownerType !== undefined) rec.ownerType = src.ownerType;
+          else if (!existing) rec.ownerType = "party";
+          if (src.ownerId !== undefined) rec.ownerId = clampStr(src.ownerId, 80) || "party";
+          else if (!existing) rec.ownerId = "party";
+          if (rec.ownerType === "party") rec.ownerId = "party";
+        }
+        if (!existing) conf.list.push(rec);
+      };
+    }
+  }
+  takeSnapshot(room, "DM 編輯世界狀態", true);
+  const preState = stripLargeData(deepClone({
+    characters: room.characters, combat: room.combat, lootPool: room.lootPool,
+    quests: room.quests, pendingRolls: room.pendingRolls, rolls: room.rolls,
+    worldState: room.worldState, npcDispositions: npcDispositionsSnapshot(room),
+    lastEncounterMaxCr: room.lastEncounterMaxCr || 0,
+  }));
+  apply();
+  normalizeWorldState(room);
+  if (!Array.isArray(room.actionAudit)) room.actionAudit = [];
+  room.actionAudit.push({
+    id: uid(), at: now(), source: "dm", summary, rejected: [], undone: false, preState,
+  });
+  room.actionAudit = room.actionAudit.slice(-30);
+  return { summary, hint };
+}
+// publicView 世界狀態過濾：非房主看不到 notes 與未發現地點；AI 的 worldStateContext 不受影響
+function worldStateView(room, isHost) {
+  const ws = room.worldState;
+  if (isHost) return ws;
+  return {
+    npcs: Object.fromEntries(Object.entries(ws.npcs).map(([id, v]) => [id, { alive: v.alive, location: v.location }])),
+    locations: ws.locations.filter((l) => l.discovered).map((l) => ({ id: l.id, name: l.name, discovered: true })),
+    currentLocationId: ws.currentLocationId,
+    factions: ws.factions.map((f) => ({ id: f.id, name: f.name, reputation: f.reputation })),
+    items: ws.items,
+  };
+}
 export function parseMonsterAttacks(attacks) {
   const out = [];
   for (const seg of String(attacks || "").split(/[；;]/)) {
@@ -1775,7 +1906,7 @@ function publicView(room, viewerId) {
     pendingRolls: room.pendingRolls,
     actionAudit: isHost ? room.actionAudit.map(({ preState, ...rest }) => rest) : [],
     actionEconomy: refreshActionEconomy(room),
-    worldState: room.worldState,
+    worldState: worldStateView(room, isHost),
     adventure: (() => {
       const adv = room.adventure || seedAdventure();
       const strip = (arr) => (arr || []).map((x) => ({ name: x.name, player: x.player, dm: isHost ? x.dm : undefined }));
@@ -4555,7 +4686,7 @@ async function handleRoomOpInner(room, op, body, env, hooks) {
     }
     case "directorTools": {
       const action = body.action;
-      const hostOnly = ["snapshot", "rewind", "deleteSnapshot", "director", "directorClear", "questAdd", "questUpdate", "beatUpdate", "undoAction", "rerollNarration"];
+      const hostOnly = ["snapshot", "rewind", "deleteSnapshot", "director", "directorClear", "questAdd", "questUpdate", "beatUpdate", "undoAction", "rerollNarration", "worldEdit"];
       if (hostOnly.includes(action) && !isHost) return { room, status: 403, data: { error: "只有房主（DM）能使用這個導演工具" } };
       if (action === "snapshot") {
         const snap = takeSnapshot(room, clampStr(body.label || "手動快照", 80), false);
@@ -4633,6 +4764,11 @@ async function handleRoomOpInner(room, op, body, env, hooks) {
         entry.undone = true;
         ensureRoomShape(room);
         systemMsg(room, `↩ 房主復原了上一次 AI 結算：${entry.summary}`);
+      } else if (action === "worldEdit") {
+        const res = applyWorldEdit(room, body);
+        if (res.error) return { room, status: res.status || 400, data: { error: res.error } };
+        touch();
+        return { room, status: 200, data: { worldEdit: { kind: body.kind, op: body.op, summary: res.summary }, ...(res.hint ? { hint: res.hint } : {}), room: publicView(room, player.id) } };
       } else if (action === "rerollNarration") {
         let msg = room.messages.find((m) => m.id === body.messageId);
         if (!msg) return { room, status: 404, data: { error: "找不到這則訊息" } };
