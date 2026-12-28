@@ -240,7 +240,7 @@ check("手動 recap + 劇情記憶儲存", r.status === 200 && r.data.room.recap
 globalThis.fetch = async (url, opts) => {
   const body = JSON.parse(opts.body);
   check("recap AI mode/context 含既有記憶", body.mode === "recap" && body.context.includes("老陶失蹤"));
-  return new Response(JSON.stringify({ text: "提要：隊伍進入燈塔。未解線索：沉鐘。NPC 筆記：老陶。" }), { headers: { "content-type": "application/json" } });
+  return new Response(JSON.stringify({ text: JSON.stringify({ recap: "隊伍進入燈塔。", summary: "老陶失蹤，霧偷名字；隊伍進入燈塔查沉鐘。", threads: ["沉鐘何時響？"], npcNotes: [{ name: "老陶", note: "躲在燈塔" }] }) }), { headers: { "content-type": "application/json" } });
 };
 r = await call(envAi, "POST", `/api/rooms/${code}/recap`, { token: hostToken, action: "generate" });
 check("AI 產生 recap 並更新記憶", r.status === 200 && r.data.recap.source === "ai" && r.data.room.storyMemory.summary.includes("燈塔"));
@@ -1774,6 +1774,86 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
     && !ar.data.room.messages.some((m) => m.kind === "ai" && m.text.includes("砍中阿嵐")), JSON.stringify(ar.data.text));
   globalThis.fetch = realFetch;
 }
+
+
+  // ---- 自動 recap / 累積合併 / 結構化 JSON / 友善 NPC 勝利判定 ----
+  {
+    const recapQueue = [];
+    const recapCaptured = [];
+    globalThis.fetch = async (url, opts) => {
+      const body = JSON.parse(opts.body);
+      recapCaptured.push(body);
+      return new Response(JSON.stringify({ text: recapQueue.shift() || "{}" }), { headers: { "content-type": "application/json" } });
+    };
+    const envRecap = { ...env, AI_PROVIDER: "n8n-webhook", N8N_AI_WEBHOOK_URL: "https://example.invalid/webhook" };
+    let rr = await call(env, "POST", "/api/rooms", { name: "Recap房", hostName: "DMR", aiDm: false });
+    const rcode = rr.data.code, rhost = rr.data.token;
+    rr = await call(env, "POST", `/api/rooms/${rcode}/recap`, { token: rhost, action: "save", title: "前情", text: "前情提要。", summary: "舊劇情：沉鐘鑰匙在老陶手上。", threads: "三份晚餐給誰？", npcNotes: "阿葵：忘記亡夫的臉" });
+    await call(env, "POST", `/api/rooms/${rcode}/messages`, { token: rhost, kind: "chat", text: "新段一：隊伍抵達燈塔頂層。" });
+    recapQueue.push(JSON.stringify({ recap: "隊伍抵達燈塔頂層。", summary: "舊劇情：沉鐘鑰匙在老陶手上；隊伍抵達燈塔頂層。", threads: ["沉鐘何時響？"], npcNotes: [{ name: "老陶", note: "躲在燈塔頂層" }] }));
+    rr = await call(envRecap, "POST", `/api/rooms/${rcode}/recap`, { token: rhost, action: "generate" });
+    check("recap 累積合併保留舊劇情", rr.status === 200 && rr.data.room.storyMemory.summary.includes("沉鐘鑰匙") && rr.data.room.storyMemory.summary.includes("燈塔頂層")
+      && recapCaptured.at(-1).context.includes("沉鐘鑰匙"), JSON.stringify(rr.data).slice(0, 200));
+    check("recap threads 以新清單為準、npcNotes 依名稱合併", rr.data.room.storyMemory.threads.includes("沉鐘何時響") && !rr.data.room.storyMemory.threads.includes("晚餐")
+      && rr.data.room.storyMemory.npcNotes.includes("阿葵") && rr.data.room.storyMemory.npcNotes.includes("老陶：躲在燈塔頂層"));
+    // 不重複摘要：沒有新訊息再 generate 被拒，且不呼叫模型
+    const callsBeforeDup = recapCaptured.length;
+    rr = await call(envRecap, "POST", `/api/rooms/${rcode}/recap`, { token: rhost, action: "generate" });
+    check("recap 不重複摘要（無新訊息不呼叫模型）", rr.status === 400 && recapCaptured.length === callsBeforeDup);
+    // 第二段：prompt 只含新訊息，context 含累積 summary，舊劇情仍保留
+    await call(env, "POST", `/api/rooms/${rcode}/messages`, { token: rhost, kind: "chat", text: "新段二：沉鐘自己響了一聲。" });
+    recapQueue.push(JSON.stringify({ recap: "沉鐘自鳴。", summary: "舊劇情：沉鐘鑰匙在老陶手上；隊伍抵達燈塔頂層；沉鐘自鳴。", threads: ["誰敲了沉鐘？"], npcNotes: [] }));
+    rr = await call(envRecap, "POST", `/api/rooms/${rcode}/recap`, { token: rhost, action: "generate" });
+    check("recap 只摘要 lastRecapMsgSeq 後訊息且舊劇情保留", rr.status === 200
+      && recapCaptured.at(-1).prompt.includes("新段二") && !recapCaptured.at(-1).prompt.includes("新段一")
+      && rr.data.room.storyMemory.summary.includes("沉鐘鑰匙") && rr.data.room.storyMemory.summary.includes("沉鐘自鳴"));
+    // JSON 壞掉：保留舊記憶、記 audit、seq 不推進（修好後可重試同一段）
+    const summaryBeforeBad = rr.data.room.storyMemory.summary;
+    await call(env, "POST", `/api/rooms/${rcode}/messages`, { token: rhost, kind: "chat", text: "新段三：霧裡有人喊名字。" });
+    recapQueue.push("這不是 JSON，只是一段提要。");
+    rr = await call(envRecap, "POST", `/api/rooms/${rcode}/recap`, { token: rhost, action: "generate" });
+    check("recap JSON 壞掉不洗掉舊記憶並記 audit", rr.status === 502 && rr.data.room === undefined
+      && (await call(env, "GET", `/api/rooms/${rcode}`, null, { "x-player-token": rhost })).data.room.storyMemory.summary === summaryBeforeBad);
+    const auditView = (await call(env, "GET", `/api/rooms/${rcode}`, null, { "x-player-token": rhost })).data.room;
+    check("recap 解析失敗寫入 actionAudit", auditView.actionAudit.some((a) => a.summary.includes("recap") && a.summary.includes("解析失敗")));
+    recapQueue.push(JSON.stringify({ recap: "霧裡有人喊名字。", summary: summaryBeforeBad + "霧裡有人喊名字。", threads: ["誰在霧裡喊名字？"], npcNotes: [] }));
+    rr = await call(envRecap, "POST", `/api/rooms/${rcode}/recap`, { token: rhost, action: "generate" });
+    check("recap 解析失敗後同一段可重試", rr.status === 200 && recapCaptured.at(-1).prompt.includes("新段三")
+      && rr.data.room.storyMemory.summary.includes("沉鐘鑰匙"));
+    check("recaps 只保留最近 5 則", rr.data.room.recaps.length <= 5);
+
+    // 累積 40 則自動 recap（開房系統訊息算第 1 則）
+    rr = await call(env, "POST", "/api/rooms", { name: "自動Recap房", hostName: "DMA", aiDm: false });
+    const acode2 = rr.data.code, ahost2 = rr.data.token;
+    recapQueue.push(JSON.stringify({ recap: "四十則自動提要。", summary: "自動提要 summary。", threads: [], npcNotes: [] }));
+    const callsBefore40 = recapCaptured.length;
+    for (let i = 1; i <= 38; i++) rr = await call(envRecap, "POST", `/api/rooms/${acode2}/messages`, { token: ahost2, kind: "chat", text: `累積訊息 ${i}` });
+    check("未滿 40 則不自動 recap", recapCaptured.length === callsBefore40 && rr.data.room.recaps.length === 0);
+    rr = await call(envRecap, "POST", `/api/rooms/${acode2}/messages`, { token: ahost2, kind: "chat", text: "累積訊息 39" });
+    check("累積 40 則自動產生 recap", recapCaptured.length === callsBefore40 + 1
+      && rr.data.room.recaps.at(-1)?.source === "auto" && rr.data.room.recaps.at(-1)?.trigger === "messages", JSON.stringify(rr.data.room.recaps));
+    rr = await call(envRecap, "POST", `/api/rooms/${acode2}/messages`, { token: ahost2, kind: "chat", text: "提要後第一則" });
+    check("自動 recap 後不重複觸發", recapCaptured.length === callsBefore40 + 1);
+
+    // 友善 NPC 存活：手動 end 仍判定勝利 + 戰利品；戰鬥結束自動 recap；關房 session 結束自動 recap
+    rr = await call(env, "POST", `/api/rooms/${acode2}/join`, { displayName: "阿友2" });
+    const afriend2 = rr.data.token;
+    await call(env, "POST", `/api/rooms/${acode2}/characters`, { token: afriend2, character: { name: "阿嵐2", ancestry: "人類", className: "戰士", level: 1, abilities: { str: 16, dex: 14, con: 12, int: 10, wis: 10, cha: 10 }, hp: 20, maxHp: 20, ac: 12 } });
+    rr = await call(env, "POST", `/api/rooms/${acode2}/combat`, { token: ahost2, action: "start", entries: [
+      { name: "阿嵐2", initiative: 18, hp: 20, maxHp: 20, ac: 12 },
+      { name: "哥布林", initiative: 12, hp: 0, maxHp: 7, ac: 15, isNpc: true, cr: 0.25, monsterId: "goblin" },
+      { name: "NPC・衛兵隊長", initiative: 10, hp: 52, maxHp: 52, ac: 18, isNpc: true, cr: 3, monsterId: "npc-captain" },
+    ] });
+    recapQueue.push(JSON.stringify({ recap: "戰鬥結束提要。", summary: "自動提要 summary；哥布林被擊敗，衛兵隊長在旁。", threads: [], npcNotes: [{ name: "衛兵隊長", note: "目擊戰鬥" }] }));
+    rr = await call(envRecap, "POST", `/api/rooms/${acode2}/combat`, { token: ahost2, action: "end" });
+    check("友善 NPC 存活手動 end 仍判定勝利", rr.data.room.messages.some((m) => m.text.includes("戰鬥結束，隊伍獲勝"))
+      && rr.data.room.lootPool.length > 0, JSON.stringify(rr.data.room.messages.slice(-4)));
+    check("戰鬥結束自動 recap", rr.data.room.recaps.at(-1)?.trigger === "combat-end" && rr.data.room.recaps.at(-1)?.source === "auto");
+    recapQueue.push(JSON.stringify({ recap: "結團提要。", summary: "自動提要 summary；哥布林被擊敗；冒險封存。", threads: [], npcNotes: [] }));
+    rr = await call(envRecap, "POST", `/api/rooms/${acode2}/lifecycle`, { token: ahost2, action: "close" });
+    check("session 結束自動 recap", rr.data.room.recaps.at(-1)?.trigger === "session-end");
+    globalThis.fetch = realFetch;
+  }
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
