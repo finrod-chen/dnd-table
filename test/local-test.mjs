@@ -1677,6 +1677,31 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
     applyAiActions(room, [{ type: "damage", target: "哥布林", dice: "2d6" }]); // 8 傷害 > 7 HP
     check("PR4 全滅自動結算 XP", room.characters[0].xp === 50 && room.combat.active
       && room.messages.some((m) => m.text.includes("自動結算")), `xp=${room.characters[0].xp}`);
+    // 增援 XP：第一波結算後加入增援，xpAwarded 重置；增援被擊敗再得 XP 且不重複第一波
+    applyAiActions(room, [{ type: "start_encounter", monsters: [{ name: "骷髏", count: 1 }] }]);
+    check("增援加入重置 xpAwarded", room.combat.xpAwarded === false && room.combat.xpAwardedIds.length === 1);
+    applyAiActions(room, [{ type: "damage", target: "骷髏", amount: 99 }]);
+    check("增援被擊敗得 XP 且不重複", room.characters[0].xp === 100 && room.combat.xpAwardedIds.length === 2
+      && new Set(room.combat.xpAwardedIds).size === 2, `xp=${room.characters[0].xp} ids=${JSON.stringify(room.combat.xpAwardedIds)}`);
+    // 友善 NPC 存活不擋自動結算；友善被打倒不給 XP
+    room = mkRoom();
+    applyAiActions(room, [{ type: "start_encounter", monsters: [{ name: "哥布林", count: 1 }, { name: "NPC・旅店老闆", count: 1 }] }]);
+    applyAiActions(room, [{ type: "damage", target: "哥布林", dice: "2d6" }]);
+    const innkeeper = room.combat.entries.find((e) => e.name.includes("旅店老闆"));
+    check("友善 NPC 存活仍自動結算", room.characters[0].xp === 50 && innkeeper.hp > 0, `xp=${room.characters[0].xp}`);
+    room = mkRoom();
+    applyAiActions(room, [{ type: "start_encounter", monsters: [{ name: "NPC・旅店老闆", count: 1 }] }]);
+    applyAiActions(room, [{ type: "damage", target: "NPC・旅店老闆", amount: 99 }]);
+    check("友善 NPC 被打倒不給 XP", room.characters[0].xp === 0, `xp=${room.characters[0].xp}`);
+    // loot value=0 以 1gp 計入預算（CR0 上限 100：99 件石頭 + 金幣 50 只剩 1）
+    room = mkRoom();
+    res = applyAiActions(room, [{ type: "loot", items: [{ name: "石頭", qty: 99, value: 0 }, { gp: 50 }] }]);
+    check("loot value=0 計 1gp 受預算限制", room.lootPool.find((x) => x.name === "石頭").qty === 99
+      && room.lootPool.find((x) => x.name === "金幣").qty === 1, JSON.stringify(room.lootPool));
+    room = mkRoom();
+    res = applyAiActions(room, [{ type: "loot", items: [{ name: "石頭", qty: 99, value: 0 }, { name: "木棍", qty: 99, value: 0 }] }]);
+    check("loot value=0 總量不超過預算", room.lootPool.find((x) => x.name === "木棍").qty === 1
+      && res.rejected.some((r) => r.reason.includes("clamp")), JSON.stringify(room.lootPool));
   } finally {
     Math.random = realRandom;
   }
