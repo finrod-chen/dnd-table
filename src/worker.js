@@ -1336,6 +1336,10 @@ function ensureRoomShape(room) {
   if (!Array.isArray(room.handouts)) room.handouts = [];
   if (!Array.isArray(room.recaps)) room.recaps = [];
   if (!room.storyMemory) room.storyMemory = { summary: "", threads: "", npcNotes: "" };
+  if (!Number.isInteger(room.lastRecapMsgSeq) || room.lastRecapMsgSeq < 0) room.lastRecapMsgSeq = 0;
+  if (room.lastRecapMsgSeq > (room.messages || []).length) room.lastRecapMsgSeq = (room.messages || []).length;
+  // recap 進行中旗標逾 2 分鐘回收（Worker 中斷），避免永久擋住自動 recap
+  if (room._recapInFlight && room._recapStartedAt && Date.now() - room._recapStartedAt > 120_000) room._recapInFlight = false;
   if (!Array.isArray(room.customMonsters)) room.customMonsters = [];
   if (!Array.isArray(room.encounters)) room.encounters = [];
   if (room.discordUrl === undefined) room.discordUrl = null;
@@ -1420,7 +1424,7 @@ function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, discordUrl, _
     discordUrl: discordUrl || null,
     map: defaultMap(),
     handouts: [],
-    recaps: [],
+    recaps: [], lastRecapMsgSeq: 0,
     storyMemory: { summary: "", threads: "", npcNotes: "" },
     customMonsters: [],
     encounters: [],
@@ -1681,6 +1685,98 @@ async function aiTurn(room, env, mode, promptText) {
     try { await generateScene(room, env, { kind: "scene", prompt: text.slice(0, 500) }); } catch { /* 場景圖失敗不影響 AI 推進 */ }
   }
   return { ok: true, text };
+}
+
+
+// ---- Session recap：手動與自動共用同一函式 ----
+// 累積合併：舊 summary + 本段新訊息交給模型壓縮成 <=1500 字的新 summary，不覆寫遺失舊劇情。
+// 結構化 JSON {recap, summary, threads[], npcNotes[]}；解析失敗保留舊記憶並記 actionAudit。
+export const RECAP_AUTO_MESSAGE_THRESHOLD = 40;
+function parseRecapJson(raw) {
+  const t = String(raw || "").trim();
+  const fenced = t.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const body = fenced ? fenced[1] : t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1);
+  let obj;
+  try { obj = JSON.parse(body); } catch { return null; }
+  if (!obj || typeof obj !== "object" || typeof obj.summary !== "string" || !obj.summary.trim()) return null;
+  if (!Array.isArray(obj.threads) || !Array.isArray(obj.npcNotes)) return null;
+  return obj;
+}
+function mergeNpcNotes(oldText, notes) {
+  const map = new Map();
+  for (const line of String(oldText || "").split("\n")) {
+    const m = line.trim().match(/^([^：:]{1,40})[：:]\s*(.+)$/);
+    if (m) map.set(m[1].trim(), m[2].trim());
+    else if (line.trim()) map.set(line.trim(), "");
+  }
+  for (const n of notes.slice(0, 30)) {
+    let name = "", note = "";
+    if (typeof n === "string") {
+      const m = n.trim().match(/^([^：:]{1,40})[：:]\s*(.+)$/);
+      if (m) { name = m[1].trim(); note = m[2].trim(); } else { name = n.trim(); }
+    } else if (n && typeof n === "object") {
+      name = clampStr(n.name, 40).trim(); note = clampStr(n.note ?? n.notes ?? n.detail, 300).trim();
+    }
+    if (name) map.set(name, note || map.get(name) || "");
+  }
+  return [...map.entries()].map(([k, v]) => (v ? `${k}：${v}` : k)).join("\n").slice(0, 2000);
+}
+export async function generateRecap(room, env, { trigger = "manual", title = "" } = {}) {
+  ensureRoomShape(room);
+  if (room._recapInFlight) return { ok: false, skipped: true, reason: "in-flight" };
+  if (!aiConfigured(env)) return { ok: false, status: 501, aiConfigured: false, reason: "ai-not-configured", error: "AI 尚未設定，無法自動產生提要；仍可手動撰寫 recap。" };
+  if (aiCallsRemaining(room) <= 0) return { ok: false, status: 429, reason: "hourly-limit", error: "本房間 AI 呼叫已達每小時上限" };
+  const fromSeq = room.lastRecapMsgSeq;
+  const uptoSeq = room.messages.length;
+  const fresh = room.messages.slice(fromSeq, uptoSeq).filter((m) => m.kind !== "whisper");
+  if (!fresh.length) return { ok: false, skipped: true, reason: "no-new-messages" };
+  const recent = fresh.map((m) => `${m.author}：${clampStr(m.text, 500)}`).join("\n").slice(-12000);
+  const old = room.storyMemory;
+  const context = `你是桌上角色扮演的紀錄員，用繁體中文整理 session recap。劇本《${room.adventure.title}》。只根據紀錄整理，不要編造未發生的事；擲骰結果照實引用。\n既有劇情記憶（舊 summary）：${old.summary || "（無）"}\n既有未解線索：${old.threads || "（無）"}\n既有 NPC 筆記：${old.npcNotes || "（無）"}\n任務：把舊 summary 與本段新紀錄合併壓縮成不超過 1,500 字的新 summary，保留舊劇情的重要事實，不要遺失。只輸出 JSON，不要其他文字，格式：{"recap":"本段提要 150-300 字","summary":"合併後累積 summary（<=1500 字）","threads":["未解線索一","未解線索二"],"npcNotes":[{"name":"NPC 名稱","note":"筆記"}]}。threads 以新清單為準（已解的移除）；npcNotes 只列本段有新資訊的 NPC，server 會依名稱合併。`;
+  room._recapInFlight = true;
+  room._recapStartedAt = Date.now();
+  try {
+    let raw;
+    try { raw = await callAI(env, { mode: "recap", prompt: `本段冒險紀錄（自上次提要之後）：\n${recent}\n\n請產生本段提要並合併劇情記憶，只輸出 JSON。`, context }); }
+    catch (e) { return { ok: false, status: 502, reason: "ai-failed", error: `AI 呼叫失敗：${e.message}` }; }
+    if (!raw) return { ok: false, status: 502, reason: "ai-failed", error: "AI 呼叫失敗：沒有回傳內容" };
+    room.aiCalls.push(Date.now());
+    const parsed = parseRecapJson(raw);
+    if (!parsed) {
+      // 解析失敗：保留舊記憶、不推進 lastRecapMsgSeq（下次可重試），並記一筆 audit
+      if (!Array.isArray(room.actionAudit)) room.actionAudit = [];
+      room.actionAudit.push({ id: uid(), at: now(), summary: `recap 結構化輸出解析失敗（trigger=${trigger}），保留舊劇情記憶，未推進 lastRecapMsgSeq`, rejected: [{ action: { type: "recap", trigger }, reason: "模型輸出不是合法 JSON {summary,threads[],npcNotes[]}" }], undone: false, preState: null });
+      room.actionAudit = room.actionAudit.slice(-30);
+      return { ok: false, status: 502, reason: "parse-failed", error: "AI 提要輸出格式無法解析，已保留舊劇情記憶" };
+    }
+    const text = clampStr(parsed.recap || parsed.summary, 4000).trim();
+    const recap = { id: uid(), at: now(), title: clampStr(title || `第 ${room.recaps.length + 1} 場提要`, 80), text, source: trigger === "manual" ? "ai" : "auto", trigger, fromSeq, toSeq: uptoSeq };
+    room.recaps.push(recap);
+    room.recaps = room.recaps.slice(-5); // 只保留最近 5 則原文
+    room.storyMemory = {
+      summary: clampStr(parsed.summary, 1500),
+      threads: parsed.threads.slice(0, 20).map((x) => clampStr(x, 200).trim()).filter(Boolean).join("\n").slice(0, 2000),
+      npcNotes: mergeNpcNotes(old.npcNotes, parsed.npcNotes),
+    };
+    room.lastRecapMsgSeq = uptoSeq;
+    room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `❧ ${trigger === "manual" ? "AI" : "自動"}產生了 session 提要：《${recap.title}》（DM 可編輯）。` });
+    // 公告訊息本身不算新劇情：期間沒有其他新訊息時，序號一併推進避免重複摘要
+    if (room.messages.length === uptoSeq + 1) room.lastRecapMsgSeq = room.messages.length;
+    return { ok: true, recap };
+  } finally {
+    room._recapInFlight = false;
+    room._recapStartedAt = null;
+  }
+}
+// 自動觸發：戰鬥結束 / session 結束（房間關閉）/ 累積 40 則新訊息。失敗不擋主流程。
+export async function maybeAutoRecap(room, env, trigger) {
+  ensureRoomShape(room);
+  if (room._recapInFlight || !aiConfigured(env)) return { ok: false, skipped: true };
+  const freshCount = room.messages.slice(room.lastRecapMsgSeq).filter((m) => m.kind !== "whisper").length;
+  if (trigger === "messages" && freshCount < RECAP_AUTO_MESSAGE_THRESHOLD) return { ok: false, skipped: true, freshCount };
+  if (!freshCount) return { ok: false, skipped: true, freshCount };
+  try { return await generateRecap(room, env, { trigger }); }
+  catch { return { ok: false, skipped: true }; }
 }
 
 // ---- 自動回合流程（turnFlow 狀態機）----
@@ -2873,6 +2969,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         room.status = "closed";
         room.closedAt = now();
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "⚿ 房主已關閉房間。本房間成為唯讀封存：可查看紀錄、角色與提要，但不能發言、擲骰、移動棋子或使用 AI。房主可重新開啟。" });
+        await maybeAutoRecap(room, env, "session-end");
         room.updatedAt = now();
         // 結團：全員計封存 + 劇本完成（只在 open→closed 轉換時計一次）
         await recordForLinkedPlayers(env, room, (acct, username) => {
@@ -3004,6 +3101,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
           touchAccountRoom(acct, room);
         });
       }
+      await maybeAutoRecap(room, env, "messages");
       touch();
       const view = publicView(room, player.id);
       return { room, status: 200, data: { room: view, turnFlow: view.turnFlow, acted, allActed: view.turnFlow.allActed, advanced: !!outcome?.advanced, autoAdvance: outcome } };
@@ -3088,10 +3186,12 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         // 結束前判定勝負：NPC 全倒（且至少一位 NPC）= 勝；PC 全站著 = 無傷勝
         const entriesBefore = room.combat.entries || [];
         const npcs = entriesBefore.filter((e) => e.isNpc);
+        const hostiles = npcs.filter((e) => !isFriendlyNpcEntry(room, e));
         const pcs = entriesBefore.filter((e) => !e.isNpc);
-        const combatWon = npcs.length >= 1 && npcs.every((e) => e.hp <= 0);
+        // 勝利判定與戰利品只看敵對怪物：友善 NPC 存活不影響勝利，友善 CR 不灌水 maxCr
+        const combatWon = hostiles.length >= 1 && hostiles.every((e) => e.hp <= 0);
         const noDeath = combatWon && pcs.length >= 1 && pcs.every((e) => e.hp > 0);
-        const maxCr = combatWon ? Math.max(0, ...npcs.map((e) => parseFloat(e.cr) || 0)) : 0;
+        const maxCr = combatWon ? Math.max(0, ...hostiles.map((e) => parseFloat(e.cr) || 0)) : 0;
         const awardedIds = Array.isArray(room.combat.xpAwardedIds) ? room.combat.xpAwardedIds : [];
         const defeated = npcs.filter((e) => e.hp <= 0 && !isFriendlyNpcEntry(room, e) && !awardedIds.includes(e.id));
         const encounterXp = defeated.reduce((sum, e) => sum + crToXp(e.cr), 0);
@@ -3102,7 +3202,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         room.turnFlow.attemptedRound = 0;
         room.turnFlow.notifiedRound = 0;
         syncCombatTurn(room);
-        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: combatWon ? "戰鬥結束，隊伍獲勝！" : (npcs.length && npcs.some((e) => e.hp > 0) ? "戰鬥結束（敵人尚未全數倒下，未判定勝利，不掉戰利品；若是劇情勝利，DM 可手動擲戰利品）。" : "戰鬥結束。") });
+        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: combatWon ? "戰鬥結束，隊伍獲勝！" : (hostiles.length && hostiles.some((e) => e.hp > 0) ? "戰鬥結束（敵人尚未全數倒下，未判定勝利，不掉戰利品；若是劇情勝利，DM 可手動擲戰利品）。" : "戰鬥結束。") });
         if (encounterXp > 0) {
           const living = room.characters.filter((c) => c.hp > 0);
           if (living.length) {
@@ -3126,6 +3226,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
             acct.history.unshift(historyEntry("combat-win", "贏得一場戰鬥", `${noDeath ? "全員站著獲勝" : "險勝"}${maxCr ? `，最高 CR ${maxCr}` : ""}`, room));
           });
         }
+        await maybeAutoRecap(room, env, "combat-end");
       } else {
         return { room, status: 400, data: { error: "未知的戰鬥操作" } };
       }
@@ -3308,27 +3409,19 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         };
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: "❧ DM 更新了 session 提要與劇情記憶。" });
       } else if (body.action === "generate") {
-        if (!aiConfigured(env)) return { room, status: 501, data: { error: "AI 尚未設定，無法自動產生提要；仍可手動撰寫 recap。", aiConfigured: false } };
-        const hourAgo = Date.now() - 3600_000;
-        room.aiCalls = room.aiCalls.filter((t) => t > hourAgo);
-        if (room.aiCalls.length >= MAX_AI_PER_HOUR) return { room, status: 429, data: { error: "本房間 AI 呼叫已達每小時上限" } };
-        const recent = room.messages.filter((m) => m.kind !== "whisper").slice(-60).map((m) => `${m.author}：${m.text}`).join("\n");
-        const context = `你是桌上角色扮演的紀錄員，用繁體中文整理 session recap。劇本《${room.adventure.title}》。既有劇情記憶：${room.storyMemory.summary || "（無）"}；未解線索：${room.storyMemory.threads || "（無）"}。只根據紀錄整理，不要編造未發生的事；擲骰結果照實引用。輸出格式：第一段提要（150-300字），接著「未解線索：」條列，最後「NPC 筆記：」條列。`;
-        let text;
-        try { text = await callAI(env, { mode: "recap", prompt: `冒險紀錄：\n${recent}\n\n請產生本場提要。`, context }); }
-        catch (e) { return { room, status: 502, data: { error: `AI 呼叫失敗：${e.message}` } }; }
-        room.aiCalls.push(Date.now());
-        const recap = { id: uid(), at: now(), title: clampStr(body.title || `第 ${room.recaps.length + 1} 場提要`, 80), text, source: "ai" };
-        room.recaps.push(recap);
-        room.storyMemory.summary = text.slice(0, 2000);
-        room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `❧ AI 產生了 session 提要：《${recap.title}》（DM 可編輯）。` });
+        const res = await generateRecap(room, env, { trigger: "manual", title: body.title || "" });
+        if (!res.ok) {
+          if (res.skipped && res.reason === "no-new-messages") return { room, status: 400, data: { error: "自上次提要之後沒有新訊息可摘要" } };
+          if (res.skipped) return { room, status: 409, data: { error: "提要產生中，請稍候再試" } };
+          return { room, status: res.status || 502, data: { error: res.error, ...(res.aiConfigured === false ? { aiConfigured: false } : {}) } };
+        }
         await recordAccountEvent(env, player.accountUsername, (acct) => {
           acct.stats.recapsCreated += 1;
           touchAccountRoom(acct, room, "host");
-          acct.history.unshift(historyEntry("recap-created", `AI 產生提要《${recap.title}》`, `房間《${room.name}》`, room));
+          acct.history.unshift(historyEntry("recap-created", `AI 產生提要《${res.recap.title}》`, `房間《${room.name}》`, room));
         });
         touch();
-        return { room, status: 200, data: { recap, room: publicView(room, player.id) } };
+        return { room, status: 200, data: { recap: res.recap, room: publicView(room, player.id) } };
       } else if (body.action === "delete") {
         room.recaps = room.recaps.filter((x) => x.id !== body.recapId);
       } else return { room, status: 400, data: { error: "未知的 recap 操作" } };
