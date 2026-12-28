@@ -1863,9 +1863,11 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
     const jsonRes = (text) => new Response(JSON.stringify({ text }), { headers: { "content-type": "application/json" } });
     let handlers = [];
     const bgCaptured = [];
+    const bgOpts = [];
     globalThis.fetch = async (url, opts) => {
       const body = JSON.parse(opts.body);
       bgCaptured.push(body);
+      bgOpts.push(opts);
       const h = handlers.shift();
       if (h) return h(body);
       return jsonRes(recapJson("預設 summary。"));
@@ -2207,6 +2209,76 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
       res = await runOp(store, "recap", { token, action: "generate" });
       check("recap 非空 threads 替換舊線索", res.status === 200
         && store.get().storyMemory.threads === "失蹤的漁夫");
+    }
+
+    // 14) 最後一位玩家撞上 ai-in-flight：AI 結束釋放 claim 後背景自動推進，不卡回合
+    {
+      const { store, token } = await makeStore("卡回合房", true);
+      let resolveAi;
+      handlers = [
+        () => new Promise((res) => { resolveAi = () => res(jsonRes("手動 DM 敘事。")); }),
+        () => jsonRes("背景推進敘事。"),
+      ];
+      const first = runOp(store, "ai", { token, mode: "dm", prompt: "推進劇情" });
+      for (let i = 0; i < 50 && !resolveAi; i++) await new Promise((r) => setImmediate(r));
+      const endRes = await runOp(store, "turnEnd", { token, action: "end" });
+      check("最後玩家撞 ai-in-flight 推進被擋", endRes.status === 200 && endRes.data.autoAdvance.reason === "ai-in-flight"
+        && store.get().turnFlow.round === 1 && store.get().turnFlow.actedPlayerIds.length === 1);
+      resolveAi();
+      const firstRes = await first;
+      check("AI 結束後排背景推進", firstRes.status === 200 && store.bg.length === 1 && store.get().turnFlow.round === 1);
+      await store.flush();
+      check("背景推進自動換回合", store.get().turnFlow.round === 2 && store.get().turnFlow.actedPlayerIds.length === 0
+        && store.get().messages.some((m) => m.text.includes("背景推進敘事")) && !store.get()._aiTurnInFlight);
+    }
+    // 15) 長時間 aiTurn claim 刷新不過期 + callAI 60 秒 timeout signal
+    {
+      const { store, token } = await makeStore("長回合房", true);
+      let claimSeenAtRetry = null;
+      handlers = [
+        () => {
+          // 模擬第一次 callAI 跑了很久：claim 時間戳已逾 2 分鐘
+          store.get()._aiTurnInFlight.startedAt = Date.now() - 121_000;
+          return jsonRes("敘事。\n```actions\n" + JSON.stringify([{ type: "bogus" }]) + "\n```");
+        },
+        () => { claimSeenAtRetry = store.get()._aiTurnInFlight?.startedAt; return jsonRes("修正後敘事。"); },
+      ];
+      const res = await runOp(store, "ai", { token, mode: "dm", prompt: "推進" });
+      check("長時間 aiTurn persist 前刷新 claim 不過期", res.status === 200 && claimSeenAtRetry > Date.now() - 10_000,
+        `claimSeenAtRetry=${claimSeenAtRetry}`);
+      check("callAI fetch 帶 AbortSignal timeout", bgOpts.at(-1)?.signal instanceof AbortSignal);
+      handlers = [() => { const e = new Error("The operation was aborted due to timeout"); e.name = "TimeoutError"; throw e; }];
+      const timedOut = await runOp(store, "ai", { token, mode: "dm", prompt: "推進" });
+      check("callAI 逾時視為失敗並釋放 claim", timedOut.status === 502 && !store.get()._aiTurnInFlight);
+    }
+    // 16) npcDialogue / directorTools reroll 期間插入訊息不遺失（reload-merge）
+    {
+      const { store, token } = await makeStore("Npc並發房", true);
+      const view = await runOp(store, "view", { token });
+      const npcId = view.data.room.npcs[0].id;
+      let resolveNpc;
+      handlers = [() => new Promise((res) => { resolveNpc = () => res(jsonRes("DISPOSITION:0\n慢慢說，我聽著。")); })];
+      const talk = runOp(store, "npcDialogue", { token, action: "talk", npcId, text: "你好" });
+      for (let i = 0; i < 50 && !resolveNpc; i++) await new Promise((r) => setImmediate(r));
+      await runOp(store, "message", { token, kind: "chat", text: "NPC 對話期間的並發訊息" });
+      resolveNpc();
+      const talkRes = await talk;
+      check("npcDialogue 期間插入訊息不遺失", talkRes.status === 200
+        && store.get().messages.some((m) => m.text.includes("NPC 對話期間的並發訊息"))
+        && Object.values(store.get().npcDialogues)[0].messages.some((m) => m.text.includes("慢慢說")));
+      const seeded = clone(store.get());
+      seeded.messages.push({ id: "ai-msg-reroll", at: new Date().toISOString(), author: "❦ AI DM", kind: "ai", text: "舊敘事。" });
+      store.set(seeded);
+      let resolveReroll;
+      handlers = [() => new Promise((res) => { resolveReroll = () => res(jsonRes("新敘事。")); })];
+      const reroll = runOp(store, "directorTools", { token, action: "rerollNarration", messageId: "ai-msg-reroll" });
+      for (let i = 0; i < 50 && !resolveReroll; i++) await new Promise((r) => setImmediate(r));
+      await runOp(store, "message", { token, kind: "chat", text: "重擲期間的並發訊息" });
+      resolveReroll();
+      const rerollRes = await reroll;
+      check("directorTools 重擲期間插入訊息不遺失", rerollRes.status === 200
+        && store.get().messages.some((m) => m.text.includes("重擲期間的並發訊息"))
+        && store.get().messages.find((m) => m.id === "ai-msg-reroll").text === "新敘事。");
     }
     globalThis.fetch = realFetch;
   }
