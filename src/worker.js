@@ -321,7 +321,7 @@ export const MANIFEST = {
   ],
 };
 export const SERVICE_WORKER = `
-const CACHE = "dicetower-shell-v20";
+const CACHE = "dicetower-shell-v21";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/icon-maskable.svg", "/offline.html"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -455,6 +455,44 @@ export function validateDiscordUrl(v) {
 }
 export const XP_THRESHOLDS = [0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000,120000,140000,165000,195000,225000,265000,305000,355000];
 export function levelForXp(xp) { let lv = 1; XP_THRESHOLDS.forEach((t, i) => { if (xp >= t) lv = i + 1; }); return Math.min(20, lv); }
+// SRD 5.1 CR -> XP（數字一律由 server 決定，模型只表達意圖）
+export const CR_XP = [[0,10],[0.125,25],[0.25,50],[0.5,100],[1,200],[2,450],[3,700],[4,1100],[5,1800],[6,2300],[7,2900],[8,3900],[9,5000],[10,5900],[11,7200],[12,8400],[13,10000],[14,11500],[15,13000],[16,15000],[17,18000],[18,20000],[19,22000],[20,25000],[21,33000],[22,41000],[23,50000],[24,62000],[25,75000],[26,90000],[27,105000],[28,120000],[29,135000],[30,155000]];
+export function crToXp(cr) {
+  const v = Math.min(30, Math.max(0, parseFloat(cr) || 0));
+  let xp = CR_XP[0][1];
+  for (const [c, x] of CR_XP) if (v >= c) xp = x;
+  return xp;
+}
+export function lootGpCapForCr(cr) {
+  const v = Math.max(0, parseFloat(cr) || 0);
+  if (v <= 0.25) return 100;
+  if (v <= 1) return 250;
+  if (v <= 2) return 500;
+  if (v <= 3) return 750;
+  if (v <= 5) return 1500;
+  if (v <= 8) return 3000;
+  if (v <= 11) return 6000;
+  if (v <= 16) return 12000;
+  return 25000;
+}
+export function encounterMaxCr(room) {
+  const inCombat = (room?.combat?.entries || []).filter((e) => e.isNpc).map((e) => parseFloat(e.cr) || 0);
+  return Math.max(0, parseFloat(room?.lastEncounterMaxCr) || 0, ...inCombat);
+}
+// AI xp action（非戰鬥獎勵）上限：隊伍平均等級升下一級所需 XP 的 25%
+export function aiXpCap(room) {
+  const levels = (room?.characters || []).map((c) => clampInt(c.level, 1, 20, 1));
+  const avg = levels.length ? Math.round(levels.reduce((a, b) => a + b, 0) / levels.length) : 1;
+  const lv = Math.min(19, Math.max(1, avg));
+  return Math.floor((XP_THRESHOLDS[lv] - XP_THRESHOLDS[lv - 1]) * 0.25);
+}
+export function grantXp(room, ch, amount) {
+  Object.assign(ch, sanitizeCharacterDepth({}, ch));
+  ch.xp = Math.max(0, (ch.xp || 0) + amount);
+  const lv = levelForXp(ch.xp);
+  if (lv > ch.level) { ch.level = lv; ch.hitDice.total = Math.max(ch.hitDice.total, lv); return `${ch.name} 獲得 ${amount} XP，升級到 ${lv} 級！`; }
+  return `${ch.name} 獲得 ${amount} XP（共 ${ch.xp}）`;
+}
 // SRD 5.1 法術（僅名稱/環階/學派/職業，摘要為原創簡述；CC-BY 4.0）
 export const SPELLS = [
   ["光亮術",0,"塑能","吟遊詩人/牧師/術士/法師","觸碰物件發光一小時"],
@@ -516,16 +554,16 @@ export function presetForClass(className) { return CLASS_PRESETS.find((p) => p.c
 export const MONSTERS = [
   ["goblin","哥布林",0.25,"類人生物",15,7,30,"彎刀 +4，1d6+2 揮砍；短弓 +4，1d6+2 穿刺","靈活逃脫：附贈動作撤離或躲藏"],
   ["orc","獸人",0.5,"類人生物",13,15,30,"巨斧 +5，1d12+3 揮砍","侵略：附贈動作朝敵人移動"],
-  ["skeleton","骷髏",0.25,"不死生物",13,13,30,"短劍 +4，1d6+2 穿刺；短弓 +4","免疫毒素"],
+  ["skeleton","骷髏",0.25,"不死生物",13,13,30,"短劍 +4，1d6+2 穿刺；短弓 +4，1d6+2 穿刺","免疫毒素"],
   ["zombie","殭屍",0.25,"不死生物",8,22,20,"重擊 +3，1d6+1 鈍擊","不死堅韌：致命傷可能剩 1 HP"],
   ["wolf","狼",0.25,"野獸",13,11,40,"咬擊 +4，2d4+2 穿刺，可能擊倒","成群戰術：盟友在旁攻擊優勢"],
   ["giant-rat","巨鼠",0.125,"野獸",12,7,30,"咬擊 +4，1d4+2 穿刺","成群戰術"],
-  ["bandit","強盜",0.125,"類人生物",12,11,30,"彎刀 +3，1d6+1；輕弩 +3","—"],
+  ["bandit","強盜",0.125,"類人生物",12,11,30,"彎刀 +3，1d6+1 揮砍；輕弩 +3，1d8+1 穿刺","—"],
   ["cultist","邪教徒",0.125,"類人生物",12,9,30,"彎刀 +3，1d6+1","黑暗虔誠：對魅惑/恐懼豁免優勢"],
   ["guard","守衛",0.125,"類人生物",16,11,30,"長矛 +3，1d6+1 穿刺","—"],
-  ["acolyte","侍僧",0.25,"類人生物",10,9,30,"棍棒 +2；施法：聖火術、治療傷勢、祝福術","一環法術位 3"],
-  ["bugbear","熊地精",1,"類人生物",16,27,30,"晨星 +4，2d8+2；標槍 +4","奇襲：突襲回合額外傷害"],
-  ["hobgoblin","大地精",0.5,"類人生物",18,11,30,"長劍 +3，1d8+1；長弓 +3","武術優勢：盟友在旁額外傷害"],
+  ["acolyte","侍僧",0.25,"類人生物",10,9,30,"棍棒 +2，1d4 鈍擊；施法：聖火術、治療傷勢、祝福術","一環法術位 3"],
+  ["bugbear","熊地精",1,"類人生物",16,27,30,"晨星 +4，2d8+2 穿刺；標槍 +4，2d6+2 穿刺","奇襲：突襲回合額外傷害"],
+  ["hobgoblin","大地精",0.5,"類人生物",18,11,30,"長劍 +3，1d8+1 揮砍；長弓 +3，1d8+1 穿刺","武術優勢：盟友在旁額外傷害"],
   ["ogre","食人魔",2,"巨人",11,59,40,"巨棒 +6，2d8+4 鈍擊","—"],
   ["troll","巨魔",5,"巨人",15,84,30,"撕咬 +7，1d6+4；爪擊 +7，2d6+4","再生：每回合回復 10（酸/火抑制）"],
   ["owlbear","梟熊",3,"怪獸",13,59,40,"喙擊 +7，1d10+5；爪擊 +7，2d8+5","敏銳嗅覺與視覺"],
@@ -534,10 +572,10 @@ export const MONSTERS = [
   ["green-dragon-wyrmling","綠龍雛龍",2,"龍",17,38,30,"咬擊 +4，1d10+2+1d6 毒；毒息","免疫毒素；兩棲"],
   ["vampire-spawn","吸血鬼衍體",5,"不死生物",15,82,30,"爪擊 +6，2d4+3；咬擊吸血","再生、蛛行、弱點陽光"],
   ["dire-wolf","恐狼",1,"野獸",14,37,50,"咬擊 +5，2d6+3，可能擊倒","成群戰術"],
-  ["ghoul","食屍鬼",1,"不死生物",12,22,30,"咬擊 +2，2d6+2；爪擊 +4 可能麻痺","免疫毒素與魅惑"],
+  ["ghoul","食屍鬼",1,"不死生物",12,22,30,"咬擊 +2，2d6+2 穿刺；爪擊 +4，2d4+2 揮砍，可能麻痺","免疫毒素與魅惑"],
   ["gargoyle","石像鬼",2,"元素生物",15,52,30,"撕咬/爪擊 +4，1d6+2","偽裝成石像；抗非魔法武器"],
-  ["npc-innkeeper","NPC・旅店老闆",0,"NPC",10,8,30,"無武裝或棍棒 +2","消息靈通，熟悉鎮上八卦"],
-  ["npc-priest","NPC・神殿祭司",1,"NPC",12,27,30,"棍棒 +3；治療傷勢、祝福術","可提供治療與神聖知識"],
+  ["npc-innkeeper","NPC・旅店老闆",0,"NPC",10,8,30,"無武裝或棍棒 +2，1d4 鈍擊","消息靈通，熟悉鎮上八卦"],
+  ["npc-priest","NPC・神殿祭司",1,"NPC",12,27,30,"棍棒 +3，1d4+1 鈍擊；治療傷勢、祝福術","可提供治療與神聖知識"],
   ["npc-captain","NPC・衛兵隊長",3,"NPC",18,52,30,"長劍 +5，1d8+3 兩次攻擊","指揮守衛，維護治安"],
   ["npc-merchant","NPC・行商",0,"NPC",11,12,30,"匕首 +3，1d4+1","販售補給與奇物，消息來源"],
 ].map(([id, name, cr, type, ac, hp, speed, attacks, traits]) => ({ id, name, cr, type, ac, hp, speed, attacks, traits }));
@@ -832,11 +870,32 @@ function economyFor(room, playerId) {
   }
   return room.actionEconomy[playerId];
 }
+// 怪物全數倒下就自動結算遭遇 XP（不等 DM 正式 end 戰鬥）；xpAwarded 防重複，正式 end 時不再發第二次。
+export function maybeAutoAwardEncounterXp(room) {
+  const c = room.combat;
+  if (!c?.active || c.xpAwarded || room._xpAwarding) return false;
+  const npcs = (c.entries || []).filter((e) => e.isNpc);
+  if (!npcs.length || !npcs.every((e) => e.hp <= 0)) return false;
+  room._xpAwarding = true;
+  try {
+    c.xpAwarded = true;
+    const encounterXp = npcs.reduce((sum, e) => sum + crToXp(e.cr), 0);
+    const living = (room.characters || []).filter((ch) => ch.hp > 0);
+    if (encounterXp > 0 && living.length) {
+      const share = Math.floor(encounterXp / living.length);
+      let remainder = encounterXp - share * living.length;
+      const grantSummaries = living.map((ch) => grantXp(room, ch, share + (remainder-- > 0 ? 1 : 0)));
+      systemMsg(room, `✦ 遭遇戰 XP 結算（server 依 SRD CR 表，怪物全數倒下自動結算）：擊敗 ${npcs.map((e) => `${e.name}（CR ${e.cr || 0}，${crToXp(e.cr)} XP）`).join("、")}，共 ${encounterXp} XP，平分給存活角色。${grantSummaries.join("；")}`);
+    }
+    return true;
+  } finally { room._xpAwarding = false; }
+}
 function syncHp(room, entry, character, hp) {
   let ch = character || (entry?.characterId ? room.characters.find((c) => c.id === entry.characterId) : null);
   let en = entry || (ch ? (room.combat?.entries || []).find((e) => e.characterId === ch.id) : null);
   if (en) en.hp = clampInt(hp, 0, en.maxHp || 999, en.hp);
   if (ch) ch.hp = clampInt(hp, 0, ch.maxHp || 999, ch.hp);
+  if (en?.isNpc && en.hp <= 0) maybeAutoAwardEncounterXp(room);
   return { entry: en || null, character: ch || null, hp: en ? en.hp : (ch ? ch.hp : hp) };
 }
 function parseDiceExpr(expr, fallback) {
@@ -859,75 +918,239 @@ function resolveTarget(room, name) {
   if (!ch && !en) return null;
   return { character: ch || null, entry: en || null, name: en?.name || ch.name };
 }
-// AI DM 結構化結算：解析文末 ```actions [JSON]``` 區塊，剝除後才顯示敘事。
+// AI DM 結構化結算：數字一律由 server 決定，模型只表達意圖。
+// 解析文末 ```actions [JSON]``` 區塊；無效 action 不靜默丟掉，回傳 rejected 帶原文與原因。
+export function validUnitNames(room) {
+  const names = [...(room.characters || []).map((c) => c.name),
+    ...(room.combat?.entries || []).map((e) => e.name)];
+  return [...new Set(names.filter(Boolean))];
+}
+function targetHint(room) {
+  const names = validUnitNames(room);
+  return names.length ? `；正確單位名稱：${names.join("、")}` : "";
+}
+export function parseMonsterAttacks(attacks) {
+  const out = [];
+  for (const seg of String(attacks || "").split(/[；;]/)) {
+    const m = seg.trim().match(/^(.+?)\s*([+-]\d+)\s*(?:[，,]\s*(\d+d\d+(?:[+-]\d+)?))?/);
+    if (!m) continue;
+    const name = m[1].replace(/^無武裝或/, "").trim();
+    if (!name || /施法/.test(name)) continue;
+    const bonus = clampInt(m[2], -10, 30, 0);
+    // 沒寫傷害骰的攻擊（自訂怪物常見）：依武器類型推定骰面，修正約為加值扣熟練 +2，不退回裸 1d6。
+    let damage = m[3] || null;
+    if (!damage) {
+      const die = /長弓|輕弩|重弩|長劍|戰錘|巨棒/.test(name) ? 8
+        : /棍棒|匕首|飛鏢|徒手|拳/.test(name) ? 4
+        : /巨斧/.test(name) ? 12 : 6;
+      const mod = Math.max(0, bonus - 2);
+      damage = `1d${die}${mod ? "+" + mod : ""}`;
+    }
+    out.push({ name, bonus, damage });
+  }
+  return out;
+}
+export function pickMonsterAttack(attacks, attackName) {
+  const list = parseMonsterAttacks(attacks);
+  if (!list.length) return null;
+  const q = clampStr(attackName, 40).trim();
+  if (q) {
+    const hit = list.find((x) => x.name.includes(q) || q.includes(x.name));
+    if (hit) return hit;
+  }
+  return list.find((x) => x.damage) || list[0];
+}
+function findLibraryMonster(room, spec) {
+  const id = spec?.monsterId || spec?.id;
+  if (id) {
+    const byId = MONSTERS.find((m) => m.id === id) || (room.customMonsters || []).find((m) => m.id === id);
+    if (byId) return byId;
+  }
+  const name = clampStr(spec?.name, 40).trim();
+  if (name) return MONSTERS.find((m) => m.name === name) || (room.customMonsters || []).find((m) => m.name === name) || null;
+  return null;
+}
+function characterAttackProfile(ch, attackName) {
+  const label = clampStr(attackName, 40).trim() || "武器攻擊";
+  const str = abilityMod(ch, "str"), dex = abilityMod(ch, "dex");
+  const cast = Math.max(abilityMod(ch, "int"), abilityMod(ch, "wis"), abilityMod(ch, "cha"));
+  if (/火焰箭|冷凍射線|電爪|魔能爆|聖火術|惡毒嘲弄|荊棘鞭|戲法|法術/.test(label)) {
+    return { label, bonus: 2 + cast, expr: parseDiceExpr(/聖火術|惡毒嘲弄/.test(label) ? "1d8" : "1d10") };
+  }
+  if (/弓|弩/.test(label)) return { label, bonus: 2 + dex, expr: parseDiceExpr(`1d8${dex >= 0 ? "+" : ""}${dex}`) };
+  if (/匕首|短劍|細劍/.test(label)) { const mod = Math.max(str, dex); return { label, bonus: 2 + mod, expr: parseDiceExpr(`1d6${mod >= 0 ? "+" : ""}${mod}`) }; }
+  if (/巨斧/.test(label)) return { label, bonus: 2 + str, expr: parseDiceExpr(`1d12${str >= 0 ? "+" : ""}${str}`) };
+  if (/巨劍|雙手劍/.test(label)) return { label, bonus: 2 + str, expr: parseDiceExpr(`2d6${str >= 0 ? "+" : ""}${str}`) };
+  const mod = Math.max(str, dex); // 行動卡武器加值算法：2 + max(力量, 敏捷)
+  return { label, bonus: 2 + mod, expr: parseDiceExpr(`1d8${mod >= 0 ? "+" : ""}${mod}`) };
+}
+// Server 結算一次攻擊：擲 d20+加值 vs AC，自然 20 爆擊雙倍骰、自然 1 失手，命中才擲傷害。
+function recordAttackOutcome(room, attackerName, targetName, hit, crit, damage) {
+  if (!Array.isArray(room.attackOutcomes)) room.attackOutcomes = [];
+  room.attackOutcomes.push({ attacker: attackerName, target: targetName, hit, crit, damage, at: now(), afterMsg: (room.messages || []).length });
+  room.attackOutcomes = room.attackOutcomes.slice(-20);
+}
+export function serverAttack(room, attacker, target, attackName = "") {
+  if (!attacker?.name) return { ok: false, reason: "找不到攻擊者" };
+  if (!target?.name) return { ok: false, reason: "找不到目標" };
+  const attackerHp = attacker.entry ? attacker.entry.hp : attacker.character.hp;
+  if (attackerHp <= 0) return { ok: false, reason: `${attacker.name} 已倒下，不能攻擊` };
+  const targetHp = target.entry ? target.entry.hp : target.character.hp;
+  if (targetHp <= 0) return { ok: false, reason: `${target.name} 已倒下，不需要再攻擊` };
+  let label, bonus, expr;
+  const isMonster = !!attacker.entry?.isNpc || (!attacker.character && !!attacker.entry);
+  if (isMonster) {
+    const baseName = String(attacker.entry.name || "").replace(/\s+\d+$/, "");
+    const base = MONSTERS.find((m) => m.id === attacker.entry.monsterId)
+      || (room.customMonsters || []).find((m) => m.id === attacker.entry.monsterId)
+      || MONSTERS.find((m) => m.name === baseName)
+      || (room.customMonsters || []).find((m) => m.name === baseName);
+    const pick = pickMonsterAttack(base?.attacks || attacker.entry.attacks || "", attackName);
+    if (pick) { label = pick.name; bonus = pick.bonus; expr = parseDiceExpr(pick.damage || "1d6"); }
+    else { label = clampStr(attackName, 40).trim() || "攻擊"; bonus = 3; expr = parseDiceExpr("1d6+1"); }
+  } else {
+    ({ label, bonus, expr } = characterAttackProfile(attacker.character, attackName));
+  }
+  const ac = target.entry ? target.entry.ac : target.character.ac;
+  const nat = 1 + Math.floor(Math.random() * 20);
+  const total = nat + bonus;
+  const crit = nat === 20;
+  const hit = crit || (nat !== 1 && total >= ac);
+  if (!Array.isArray(room.rolls)) room.rolls = [];
+  room.rolls.push({ id: uid(), at: now(), author: attacker.name, label, characterId: attacker.character?.id || null, portraitId: attacker.entry?.portraitId || attacker.character?.portraitId || null, portraitUrl: attacker.entry?.portraitUrl || attacker.character?.portraitUrl || null, sides: 20, count: 1, modifier: bonus, advantage: null, dice: [nat], kept: [nat], total });
+  const bonusText = bonus ? (bonus > 0 ? ` +${bonus}` : ` ${bonus}`) : "";
+  if (!hit) {
+    const summary = `⚔ ${attacker.name} 以${label}攻擊 ${target.name}：d20 [${nat}]${bonusText} = ${total}（AC ${ac}，${nat === 1 ? "自然 1，" : ""}未命中）`;
+    systemMsg(room, summary);
+    recordAttackOutcome(room, attacker.name, target.name, false, false, 0);
+    return { ok: true, hit: false, crit: false, attackRoll: nat, attackTotal: total, damage: 0, targetName: target.name, summary };
+  }
+  const dmg = rollDiceExpr(expr, crit);
+  room.rolls.push({ id: uid(), at: now(), author: attacker.name, label: `${label}傷害`, characterId: attacker.character?.id || null, portraitId: attacker.entry?.portraitId || attacker.character?.portraitId || null, portraitUrl: attacker.entry?.portraitUrl || attacker.character?.portraitUrl || null, sides: expr.sides, count: dmg.dice.length, modifier: expr.modifier, advantage: null, dice: dmg.dice, kept: dmg.dice, total: dmg.total });
+  const synced = syncHp(room, target.entry, target.character, Math.max(0, targetHp - dmg.total));
+  const summary = `⚔ ${attacker.name} 以${label}攻擊 ${target.name}：d20 [${nat}]${bonusText} = ${total}（AC ${ac}，${crit ? "自然 20 爆擊！" : "命中"}）造成 ${dmg.total} 傷害 [${dmg.dice.join(", ")}]，${target.name} HP ${synced.hp}${synced.hp <= 0 ? "，倒下了！" : ""}`;
+  systemMsg(room, summary);
+  recordAttackOutcome(room, attacker.name, target.name, true, crit, dmg.total);
+  return { ok: true, hit: true, crit, attackRoll: nat, attackTotal: total, damage: dmg.total, targetName: target.name, targetHp: synced.hp, summary };
+}
 export function parseAiActions(text) {
   const actions = [];
+  const rejected = [];
   const stripped = String(text || "").replace(/```actions\s*([\s\S]*?)```/gi, (_m, body) => {
     try {
       const parsed = JSON.parse(body.trim());
       if (Array.isArray(parsed)) actions.push(...parsed);
       else if (parsed && typeof parsed === "object") actions.push(parsed);
-    } catch { /* 無效 JSON 靜默忽略 */ }
+      else rejected.push({ action: body.trim().slice(0, 500), reason: "actions JSON 不是陣列或物件" });
+    } catch (e) {
+      rejected.push({ action: body.trim().slice(0, 500), reason: `actions JSON 解析失敗：${e.message}` });
+    }
     return "";
   }).trim();
-  return { text: stripped, actions: actions.slice(0, 8) };
+  if (actions.length > 8) {
+    for (const extra of actions.slice(8)) rejected.push({ action: extra, reason: "actions 超過 8 個上限，未執行" });
+  }
+  return { text: stripped, actions: actions.slice(0, 8), rejected };
 }
-export function applyAiActions(room, actions) {
+// 回傳 { applied:[{action,summary}], rejected:[{action,reason,partial?}], summaries:[...] }
+// partial=true 表示 action 已用 server 數值套用、只有模型給的數字被 clamp/忽略，重試時不要重送。
+export function applyAiActions(room, actions, opts = {}) {
   ensureRoomShape(room);
   const list = (Array.isArray(actions) ? actions : []).slice(0, 8);
-  if (!list.length) return [];
+  const applied = [];
+  const rejected = [...(opts.preRejected || [])];
+  const summaries = [];
+  const msgSummaries = [];
+  const reject = (action, reason, partial = false) => rejected.push({ action, reason, ...(partial ? { partial: true } : {}) });
+  const done = (action, summary, alreadyMessaged = false) => {
+    applied.push({ action, summary });
+    if (summary) { summaries.push(summary); if (!alreadyMessaged) msgSummaries.push(summary); }
+  };
+  if (!list.length && !rejected.length) return { applied, rejected, summaries };
   const preState = stripLargeData(deepClone({
     characters: room.characters, combat: room.combat, lootPool: room.lootPool,
-    quests: room.quests, pendingRolls: room.pendingRolls,
+    quests: room.quests, pendingRolls: room.pendingRolls, rolls: room.rolls,
+    lastEncounterMaxCr: room.lastEncounterMaxCr || 0,
   }));
-  const summaries = [];
   for (const a of list) {
-    if (!a || typeof a !== "object") continue;
+    if (!a || typeof a !== "object" || Array.isArray(a)) { reject(a, "action 不是物件"); continue; }
     try {
       if (a.type === "request_roll") {
         const ch = a.characterName ? room.characters.find((c) => c.name === clampStr(a.characterName, 40)) || room.characters.find((c) => c.name.includes(clampStr(a.characterName, 40))) : null;
         const pl = ch ? room.players.find((p) => p.id === ch.ownerId)
           : room.players.find((p) => p.displayName === clampStr(a.playerName, 30));
-        if (!pl) continue;
+        if (!pl) { reject(a, `找不到要擲骰的玩家/角色「${clampStr(a.characterName || a.playerName, 40)}」`); continue; }
+        const dc = clampInt(a.dc, 5, 30, 10);
+        const modifier = clampInt(a.modifier, -10, 20, 0);
+        if (a.dc !== undefined && Number(a.dc) !== dc) reject(a, `dc ${a.dc} 超出 5–30，已 clamp 為 ${dc}`, true);
+        if (a.modifier !== undefined && Number(a.modifier) !== modifier) reject(a, `modifier ${a.modifier} 超出 -10–20，已 clamp 為 ${modifier}`, true);
         const own = ch || room.characters.find((c) => c.ownerId === pl.id) || null;
         const pr = {
           id: uid(), playerId: pl.id, characterName: own?.name || clampStr(a.characterName, 40) || pl.displayName,
           label: clampStr(a.label || "檢定", 60), ability: clampStr(a.ability, 20),
-          dc: clampInt(a.dc, 5, 30, 10), modifier: clampInt(a.modifier, -10, 20, 0),
-          status: "pending", result: null, success: null,
+          dc, modifier, status: "pending", result: null, success: null,
         };
         room.pendingRolls.push(pr);
-        summaries.push(`請 ${pr.characterName} 做「${pr.label}」檢定（DC ${pr.dc}${pr.modifier ? `，修正 ${pr.modifier > 0 ? "+" : ""}${pr.modifier}` : ""}）`);
+        done(a, `請 ${pr.characterName} 做「${pr.label}」檢定（DC ${pr.dc}${pr.modifier ? `，修正 ${pr.modifier > 0 ? "+" : ""}${pr.modifier}` : ""}）`);
+      } else if (a.type === "attack") {
+        const attacker = resolveTarget(room, a.attacker);
+        const target = resolveTarget(room, a.target);
+        if (!attacker) { reject(a, `找不到攻擊者「${clampStr(a.attacker, 40)}」${targetHint(room)}`); continue; }
+        if (!target) { reject(a, `找不到目標「${clampStr(a.target, 40)}」${targetHint(room)}`); continue; }
+        const res = serverAttack(room, attacker, target, a.attackName || "");
+        if (!res.ok) { reject(a, res.reason); continue; }
+        done(a, res.summary, true);
       } else if (a.type === "start_encounter") {
         const specs = [];
         if (Array.isArray(a.monsterIds)) for (const id of a.monsterIds) specs.push({ monsterId: id, count: 1 });
         if (Array.isArray(a.monsters)) for (const m of a.monsters) specs.push(m || {});
+        if (!specs.length && (a.name || a.monsterId)) specs.push({ name: a.name, monsterId: a.monsterId, count: a.count });
+        if (!specs.length) { reject(a, "start_encounter 需要 monsters（庫內只需 name 與 count）或 monsterIds"); continue; }
         const monsterEntries = [];
         for (const spec of specs) {
-          if (monsterEntries.length >= 10) break;
-          const base = MONSTERS.find((m) => m.id === (spec.monsterId || spec.id)) || (room.customMonsters || []).find((m) => m.id === (spec.monsterId || spec.id));
+          if (monsterEntries.length >= 10) { reject(a, "start_encounter 怪物總數超過 10，多餘的未加入", true); break; }
+          const base = findLibraryMonster(room, spec);
+          const countRaw = spec.count === undefined ? 1 : Number(spec.count);
           const count = Math.min(clampInt(spec.count, 1, 10, 1), 10 - monsterEntries.length);
+          if (countRaw !== count) reject(a, `怪物數量 ${spec.count} 已 clamp 為 ${count}`, true);
+          let hp, ac, cr, attacks, monsterId, portraitId;
+          if (base) {
+            // 庫內怪物數值鎖定：模型給的 hp/ac/cr/attacks 一律忽略並記錄
+            for (const field of ["hp", "ac", "cr", "attacks"]) {
+              if (spec[field] !== undefined && String(spec[field]) !== String(base[field])) {
+                reject(a, `庫內怪物「${base.name}」的 ${field} 由 server 鎖定為 ${base[field]}，模型給的 ${spec[field]} 已忽略`, true);
+              }
+            }
+            hp = base.hp; ac = base.ac; cr = base.cr; attacks = base.attacks; monsterId = base.id;
+            portraitId = MONSTERS.some((m) => m.id === base.id) ? "monster-" + base.id : "ai-dm";
+          } else {
+            if (!clampStr(spec.name, 40).trim()) { reject(a, "自訂怪物需要 name（庫內怪物請給正確名稱）"); continue; }
+            hp = clampInt(spec.hp, 1, 999, 10); ac = clampInt(spec.ac, 0, 30, 10);
+            cr = Math.min(30, Math.max(0, parseFloat(spec.cr) || 0));
+            attacks = clampStr(spec.attacks, 300); monsterId = null; portraitId = "ai-dm";
+            if (spec.hp !== undefined && Number(spec.hp) !== hp) reject(a, `自訂怪物 hp ${spec.hp} 已 clamp 為 ${hp}`, true);
+            if (spec.ac !== undefined && Number(spec.ac) !== ac) reject(a, `自訂怪物 ac ${spec.ac} 已 clamp 為 ${ac}`, true);
+            if (spec.cr !== undefined && Number(spec.cr) !== cr) reject(a, `自訂怪物 cr ${spec.cr} 已 clamp 為 ${cr}`, true);
+          }
           for (let i = 0; i < count; i++) {
             const name = clampStr(spec.name || base?.name || "敵人", 40) + (count > 1 ? ` ${i + 1}` : "");
-            const hp = clampInt(spec.hp ?? base?.hp, 1, 999, 10);
             monsterEntries.push({
               id: uid(), name, initiative: 1 + Math.floor(Math.random() * 20),
-              hp, maxHp: hp, ac: clampInt(spec.ac ?? base?.ac, 0, 30, 10), conditions: "",
-              isNpc: true, characterId: null,
-              portraitId: base && MONSTERS.some((m) => m.id === base.id) ? "monster-" + base.id : "ai-dm",
-              portraitUrl: null, monsterId: base?.id || null,
-              cr: Math.min(30, Math.max(0, parseFloat(spec.cr ?? base?.cr) || 0)),
+              hp, maxHp: hp, ac, conditions: "",
+              isNpc: true, characterId: null, portraitId, portraitUrl: null,
+              monsterId, cr, attacks,
             });
           }
         }
-        if (!monsterEntries.length) continue;
+        if (!monsterEntries.length) { reject(a, "start_encounter 沒有可加入的怪物"); continue; }
+        room.lastEncounterMaxCr = Math.max(encounterMaxCr(room), ...monsterEntries.map((e) => e.cr || 0));
         if (!room.combat?.active) {
           autoSnapshot(room, "戰鬥開始前（自動）");
           const party = room.characters.map((c) => ({
             id: uid(), name: c.name, initiative: 1 + Math.floor(Math.random() * 20) + abilityMod(c, "dex"),
             hp: c.hp, maxHp: c.maxHp, ac: c.ac, conditions: c.conditions || "", isNpc: false,
             characterId: c.id, portraitId: c.portraitId || defaultPortrait(c.ancestry, c.className),
-            portraitUrl: c.portraitUrl || null, cr: 0, monsterId: null,
+            portraitUrl: c.portraitUrl || null, cr: 0, monsterId: null, attacks: "",
           }));
           room.combat = { active: true, round: 1, turnIndex: 0, entries: [...party, ...monsterEntries].sort((x, y) => y.initiative - x.initiative) };
           room.turnFlow.actedPlayerIds = [];
@@ -937,79 +1160,159 @@ export function applyAiActions(room, actions) {
           room.combat.turnIndex = Math.min(room.combat.turnIndex, room.combat.entries.length - 1);
         }
         syncCombatTurn(room);
-        summaries.push(`戰鬥開始：${monsterEntries.map((e) => e.name).join("、")} 加入先攻`);
-        if (combatCurrentEntry(room)?.isNpc) resolveNpcChain(room);
-        else if (combatCurrentEntry(room)) systemMsg(room, `⚔ 第 ${room.combat.round} 輪，輪到 ${combatCurrentEntry(room).name}。`);
+        let summary = `戰鬥開始：${monsterEntries.map((e) => e.name).join("、")} 加入先攻`;
+        if (combatCurrentEntry(room)?.isNpc) {
+          const chain = resolveNpcChain(room);
+          if (chain.attacks?.length) summary += `；${chain.attacks.join("；")}`;
+        } else if (combatCurrentEntry(room)) systemMsg(room, `⚔ 第 ${room.combat.round} 輪，輪到 ${combatCurrentEntry(room).name}。`);
+        done(a, summary);
       } else if (a.type === "damage" || a.type === "heal") {
         const t = resolveTarget(room, a.target);
-        if (!t) continue;
-        const amount = clampInt(a.amount, 0, 100, 0);
+        if (!t) { reject(a, `找不到目標「${clampStr(a.target, 40)}」${targetHint(room)}`); continue; }
+        let amount, diceNote = "";
+        if (a.dice !== undefined && a.dice !== null && a.dice !== "") {
+          const diceStr = String(a.dice).trim();
+          if (!/^\d+d(4|6|8|10|12|20)([+-]\d+)?$/i.test(diceStr)) { reject(a, `dice「${diceStr.slice(0, 30)}」格式無效，請用如 "2d6" 的骰式`); continue; }
+          const expr = parseDiceExpr(diceStr);
+          const rawCount = parseInt(diceStr, 10);
+          if (rawCount !== expr.count) reject(a, `dice 顆數 ${rawCount} 已 clamp 為 ${expr.count}`, true);
+          const roll = rollDiceExpr(expr);
+          amount = roll.total;
+          diceNote = `（${diceStr} 擲出 [${roll.dice.join(", ")}]）`;
+          if (!Array.isArray(room.rolls)) room.rolls = [];
+          room.rolls.push({ id: uid(), at: now(), author: "系統", label: a.type === "damage" ? "傷害骰" : "治療骰", characterId: t.character?.id || null, portraitId: t.entry?.portraitId || t.character?.portraitId || null, portraitUrl: null, sides: expr.sides, count: roll.dice.length, modifier: expr.modifier, advantage: null, dice: roll.dice, kept: roll.dice, total: roll.total });
+        } else if (a.amount !== undefined) {
+          amount = clampInt(a.amount, 0, 100, 0);
+          if (Number(a.amount) !== amount) reject(a, `${a.type} amount ${a.amount} 已 clamp 為 ${amount}；攻擊請改用 attack action`, true);
+        } else { reject(a, `${a.type} 需要 dice（如 "2d6"）或 amount`); continue; }
         const cur = t.entry ? t.entry.hp : t.character.hp;
         const max = t.entry ? t.entry.maxHp : t.character.maxHp;
         const next = a.type === "damage" ? Math.max(0, cur - amount) : Math.min(max, cur + amount);
         syncHp(room, t.entry, t.character, next);
-        summaries.push(a.type === "damage"
-          ? `${t.name} 受到 ${amount} 傷害（HP ${next}/${max}）${next <= 0 ? "，倒下了" : ""}`
-          : `${t.name} 回復 ${amount} HP（${next}/${max}）`);
+        done(a, a.type === "damage"
+          ? `${t.name} 受到 ${amount} 傷害${diceNote}（HP ${next}/${max}）${next <= 0 ? "，倒下了" : ""}`
+          : `${t.name} 回復 ${amount} HP${diceNote}（${next}/${max}）`);
       } else if (a.type === "condition") {
         const t = resolveTarget(room, a.target);
         const cond = clampStr(a.condition, 30).trim();
-        if (!t || !cond) continue;
+        if (!t) { reject(a, `找不到目標「${clampStr(a.target, 40)}」${targetHint(room)}`); continue; }
+        if (!cond) { reject(a, "condition 需要狀態名稱"); continue; }
         const apply = (obj) => {
           const list2 = String(obj.conditions || "").split(/[、,]/).map((x) => x.trim()).filter(Boolean);
           obj.conditions = (a.remove ? list2.filter((x) => x !== cond) : [...new Set([...list2, cond])]).join("、");
         };
         if (t.entry) apply(t.entry);
         if (t.character) apply(t.character);
-        summaries.push(`${t.name} ${a.remove ? "解除" : "獲得"}狀態「${cond}」`);
+        done(a, `${t.name} ${a.remove ? "解除" : "獲得"}狀態「${cond}」`);
       } else if (a.type === "loot") {
         const items = (Array.isArray(a.items) ? a.items : []).slice(0, 10);
+        if (!items.length) { reject(a, "loot 需要 items 陣列"); continue; }
+        const maxCr = encounterMaxCr(room);
+        const cap = lootGpCapForCr(maxCr);
+        let gpBudget = cap; // 金幣與非金幣物品價值共用同一個預算上限
         const names = [];
         for (const it of items) {
-          if (!it || typeof it !== "object") continue;
-          const gp = clampInt(it.gp, 0, 999999, 0);
-          const name = clampStr(it.name || (gp ? "金幣" : ""), 60);
-          if (!name) continue;
+          if (!it || typeof it !== "object") { reject(a, "loot item 不是物件，已略過", true); continue; }
+          const name = clampStr(it.name || (it.gp ? "金幣" : ""), 60);
+          if (!name) { reject(a, "loot item 缺 name/gp，已略過", true); continue; }
           const isCoin = name === "金幣";
-          const qty = isCoin ? (gp || clampInt(it.qty, 1, 999999, 1)) : clampInt(it.qty, 1, 99, 1);
-          room.lootPool.push({ id: uid(), name, kind: isCoin ? "貨幣" : clampStr(it.kind || "奇物", 20), rarity: "普通", qty, value: gp || clampInt(it.value, 0, 999999, 0), notes: "AI DM 發放", source: "ai" });
+          const gpRaw = clampInt(it.gp ?? (isCoin ? it.qty : 0), 0, 999999, 0);
+          const gp = Math.min(gpRaw, gpBudget);
+          if (gp < gpRaw) reject(a, `loot gp ${gpRaw} 超過上限 ${cap}（遭遇最高 CR ${maxCr}），已 clamp 為 ${gp}`, true);
+          gpBudget -= gp;
+          if (isCoin && gp <= 0) continue;
+          let qty = isCoin ? gp : clampInt(it.qty, 1, 99, 1);
+          if (!isCoin && it.qty !== undefined && Number(it.qty) !== qty) reject(a, `loot qty ${it.qty} 已 clamp 為 ${qty}`, true);
+          let value = clampInt(it.value, 0, 999999, 0);
+          if (!isCoin && value > 0) {
+            // 非金幣物品以 value×qty 計入共用預算，超過就減量/降值/略過並記錄
+            const affordable = Math.floor(gpBudget / value);
+            if (affordable <= 0) {
+              if (gpBudget > 0) { value = gpBudget; qty = 1; reject(a, `loot「${name}」價值超過剩餘預算 ${gpBudget}（上限 ${cap}，遭遇最高 CR ${maxCr}），已 clamp 價值為 ${value}`, true); }
+              else { reject(a, `loot「${name}」超過共用預算上限 ${cap}（遭遇最高 CR ${maxCr}），未發放`, true); continue; }
+            } else if (qty > affordable) {
+              reject(a, `loot「${name}」x${qty} 價值 ${value * qty} 超過剩餘預算 ${gpBudget}（上限 ${cap}），已 clamp 為 x${affordable}`, true);
+              qty = affordable;
+            }
+            gpBudget -= value * qty;
+          }
+          room.lootPool.push({ id: uid(), name, kind: isCoin ? "貨幣" : clampStr(it.kind || "奇物", 20), rarity: "普通", qty, value: gp || value, notes: "AI DM 發放", source: "ai" });
           names.push(isCoin ? `${qty} gp` : `${name} x${qty}`);
         }
-        if (names.length) summaries.push(`戰利品加入戰利品池：${names.join("、")}`);
+        if (!names.length) { reject(a, `loot 金幣全數超過上限 ${cap}（遭遇最高 CR ${maxCr}），未發放`); continue; }
+        done(a, `戰利品加入戰利品池：${names.join("、")}`);
       } else if (a.type === "xp") {
-        const amount = clampInt(a.amount, 0, 5000, 0);
+        if (room.combat?.active) { reject(a, "戰鬥 XP 由 server 依 CR 在遭遇結束時結算，xp action 只用於非戰鬥獎勵"); continue; }
+        const cap = aiXpCap(room);
+        const amountRaw = clampInt(a.amount, 0, 999999, 0);
+        const amount = Math.min(amountRaw, cap);
+        if (amount < amountRaw) reject(a, `xp ${amountRaw} 超過非戰鬥獎勵上限 ${cap}（隊伍平均等級升級所需 XP 的 25%），已 clamp 為 ${amount}`, true);
+        if (amount <= 0) { reject(a, "xp amount 必須大於 0"); continue; }
         const targets = (a.all || a.target === "all") ? [...room.characters]
           : [resolveTarget(room, a.target)?.character].filter(Boolean);
-        for (const ch of targets) {
-          Object.assign(ch, sanitizeCharacterDepth({}, ch));
-          ch.xp = Math.max(0, (ch.xp || 0) + amount);
-          const lv = levelForXp(ch.xp);
-          if (lv > ch.level) { ch.level = lv; ch.hitDice.total = Math.max(ch.hitDice.total, lv); summaries.push(`${ch.name} 獲得 ${amount} XP，升級到 ${lv} 級！`); }
-          else summaries.push(`${ch.name} 獲得 ${amount} XP（共 ${ch.xp}）`);
-        }
+        if (!targets.length) { reject(a, `找不到 XP 目標「${clampStr(a.target, 40)}」${targetHint(room)}`); continue; }
+        for (const ch of targets) done(a, grantXp(room, ch, amount));
       } else if (a.type === "quest") {
         const title = clampStr(a.title, 80).trim();
-        if (!title) continue;
+        if (!title) { reject(a, "quest 需要 title"); continue; }
         const status = ["active", "done", "failed"].includes(a.status) ? a.status : "active";
+        if (a.status !== undefined && status !== a.status) reject(a, `quest status「${a.status}」無效，已改為 active`, true);
         const existing = room.quests.find((q) => q.title === title);
         if (existing) { existing.status = status; if (a.detail) existing.detail = clampStr(a.detail, 500); }
         else room.quests.push({ id: uid(), title, detail: clampStr(a.detail, 500), status, source: "ai" });
-        summaries.push(`任務「${title}」${status === "done" ? "完成" : status === "failed" ? "失敗" : "更新"}`);
+        done(a, `任務「${title}」${status === "done" ? "完成" : status === "failed" ? "失敗" : "更新"}`);
+      } else {
+        reject(a, `未知 action type「${clampStr(a.type, 40)}」`);
       }
-    } catch { /* 單一無效 action 不擋其餘結算 */ }
+    } catch (e) {
+      reject(a, `結算失敗：${e.message}`);
+    }
   }
-  if (summaries.length) {
-    room.actionAudit.push({ id: uid(), at: now(), summary: summaries.join("；"), undone: false, preState });
+  if (summaries.length || rejected.length) {
+    const rejectedNote = rejected.length ? `拒絕/修正 ${rejected.length} 個 action：${rejected.map((r) => r.reason).join("；")}` : "";
+    room.actionAudit.push({
+      id: uid(), at: now(),
+      summary: [summaries.join("；"), rejectedNote].filter(Boolean).join("；"),
+      rejected: deepClone(rejected), undone: false,
+      preState: summaries.length ? preState : null,
+    });
     room.actionAudit = room.actionAudit.slice(-30);
-    for (const s2 of summaries) systemMsg(room, `✦ AI DM 結算：${s2}`);
+    for (const s2 of msgSummaries) systemMsg(room, `✦ AI DM 結算：${s2}`);
   }
-  return summaries;
+  return { applied, rejected, summaries };
 }
-function narrationContradiction(room, text) {
+export function narrationContradiction(room, text, opts = {}) {
+  const t0 = String(text || "");
+  // 攻擊守衛：敘事在 server 擲 attack 前就寫好，可能寫「砍中」其實未命中（或反之）。
+  // 偏向漏抓不誤殺：敘事須提到攻擊者或目標、且命中/落空用詞明確、無否定詞才觸發。
+  const msgs0 = room.messages || [];
+  let lastAiIdx0 = -1;
+  for (let i = msgs0.length - 1; i >= 0; i--) { if (msgs0[i].kind === "ai") { lastAiIdx0 = i; break; } }
+  const outcomes = (room.attackOutcomes || []).filter((o) => (!Number.isInteger(o.afterMsg) || o.afterMsg > lastAiIdx0)
+    && (!Number.isInteger(opts.sinceMsg) || (Number.isInteger(o.afterMsg) && o.afterMsg > opts.sinceMsg)));
+  for (const o of outcomes.slice(-4).reverse()) {
+    const mentions = t0.includes(o.target) || t0.includes(o.attacker)
+      || t0.includes(String(o.target).replace(/\s+\d+$/, "")) || t0.includes(String(o.attacker).replace(/\s+\d+$/, ""));
+    if (!mentions) continue;
+    const claimsHit = /(砍中|刺中|擊中|打中|命中|咬中|射中|劈中|重創|造成.{0,6}傷害)/.test(t0)
+      && !/(沒有命中|未命中|沒打中|沒砍中|落空|閃開|躲開|未能|擦過|撲空)/.test(t0);
+    const claimsMiss = /(未命中|沒有命中|沒打中|落空|閃開了|躲開了|撲空|擦過)/.test(t0);
+    if (!o.hit && claimsHit) return { kind: "attack", ...o, summary: `${o.attacker} 攻擊 ${o.target} 未命中（server 已結算）` };
+    if (o.hit && claimsMiss && !claimsHit) return { kind: "attack", ...o, summary: `${o.attacker} 攻擊 ${o.target} 已命中造成 ${o.damage} 傷害（server 已結算）` };
+  }
   const done = [...(room.pendingRolls || [])].reverse().find((r) => r.status === "done");
   if (!done || !done.resolvedAt) return null;
-  const lastAiAt = [...(room.messages || [])].reverse().find((m) => m.kind === "ai")?.at;
-  if (lastAiAt && done.resolvedAt <= lastAiAt) return null; // 舊檢定不干擾新敘事，降低誤判
+  // 用訊息序號判斷檢定是否已被後續 AI 敘事消化，不靠毫秒時間戳（同毫秒會誤判為舊檢定）。
+  const msgs = room.messages || [];
+  let lastAiIdx = -1;
+  for (let i = msgs.length - 1; i >= 0; i--) { if (msgs[i].kind === "ai") { lastAiIdx = i; break; } }
+  if (Number.isInteger(done.resolvedAfterMsg)) {
+    if (lastAiIdx >= done.resolvedAfterMsg) return null; // 結算後已有 AI 敘事，舊檢定不干擾
+  } else {
+    // 舊房間無序號：嚴格小於才算舊檢定，同毫秒視為剛結算。
+    const lastAiAt = lastAiIdx >= 0 ? msgs[lastAiIdx].at : null;
+    if (lastAiAt && done.resolvedAt < lastAiAt) return null;
+  }
   const t = String(text || "");
   if (done.success === false && /(成功|命中|擊中|打中)/.test(t) && !/(沒有命中|未命中|沒打中|沒有成功|未能|失敗|落空)/.test(t)) return done;
   if (done.success === true && /(檢定失敗|攻擊落空|落空|閃開了攻擊|沒有命中|未命中)/.test(t)) return done;
@@ -1042,6 +1345,7 @@ function ensureRoomShape(room) {
   if (!Array.isArray(room.pinnedMemory)) room.pinnedMemory = [];
   if (!Array.isArray(room.pendingRolls)) room.pendingRolls = [];
   if (!Array.isArray(room.actionAudit)) room.actionAudit = [];
+  if (!Number.isFinite(parseFloat(room.lastEncounterMaxCr))) room.lastEncounterMaxCr = 0;
   if (!room.actionEconomy || typeof room.actionEconomy !== "object" || Array.isArray(room.actionEconomy)) room.actionEconomy = {};
   seedBeatsAndQuests(room);
   // 原地正規化保持物件參照：推進流程中途呼叫 ensureRoomShape 不可換掉 turnFlow，否則 tf 參照變舊、inFlight 卡死
@@ -1111,7 +1415,7 @@ function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, discordUrl, _
     encounters: [],
     turnFlow: defaultTurnFlow(),
     sceneImages: [], imageCalls: [], featureSettings: { autoSceneImage: false },
-    npcDialogues: {}, lootPool: [], shopOpen: false,
+    npcDialogues: {}, lootPool: [], shopOpen: false, lastEncounterMaxCr: 0,
     snapshots: [], director: { text: "", at: null, pending: false },
     pinnedMemory: [], quests: [], beats: [], pendingRolls: [], actionAudit: [], actionEconomy: {},
   };
@@ -1279,8 +1583,8 @@ function buildAiContext(room, mode) {
   const combatText = room.combat?.active ? `戰鬥中（第 ${room.combat.round} 輪）：${room.combat.entries.map((e) => `${e.name} HP ${e.hp}/${e.maxHp} AC ${e.ac}${e.conditions ? " " + e.conditions : ""}`).join("；")}` : "";
   const actionsHelp = [
     "結構化結算（重要）：敘事寫完後，如需結算遊戲狀態，在文末附上一個 fenced block，格式 ```actions 後接 JSON 陣列再以 ``` 結尾。可用 type：",
-    'request_roll{characterName,label,ability,dc,modifier}（需要檢定時用這個，不要自己編造擲骰結果）、start_encounter{monsters:[{name,count,hp,ac,cr}]} 或 {monsterIds:[...]}、damage{target,amount}、heal{target,amount}、condition{target,condition,remove}、loot{items:[{name,qty,gp}]}、xp{target 或 "all",amount}、quest{title,detail,status}。',
-    "target 用角色或戰鬥單位的正確名稱。沒有要結算時不要附區塊；區塊外不要提及這些指令。",
+    'attack{attacker,target,attackName}（攻擊一律用 attack，不要用 damage 自己給數字；命中與傷害由 server 擲骰結算，attackName 用怪物攻擊名如「撕咬」或角色武器名）、request_roll{characterName,label,ability,dc,modifier}（需要檢定時用這個，不要自己編造擲骰結果）、start_encounter{monsters:[{name,count}]} 或 {monsterIds:[...]}（庫內怪物只需給名稱與數量，hp/ac/cr/attacks 由 server 鎖定，不要給數字；只有庫外自訂怪物才給 hp/ac/cr/attacks）、damage{target,dice}（只用於陷阱、法術等非攻擊情境，dice 如 "2d6" 由 server 擲）、heal{target,dice}、condition{target,condition,remove}、loot{items:[{name,qty,gp,value}]}（金幣與物品價值共用同一預算上限，依遭遇最高 CR，超過會被 server clamp）、xp{target 或 "all",amount}（只用於非戰鬥獎勵，上限為隊伍平均等級升級所需 XP 的 25%；戰鬥 XP 由 server 依 CR 結算，不要自己發）、quest{title,detail,status}。',
+    "數字一律由 server 決定，你只表達意圖。target/attacker 用角色或戰鬥單位的正確名稱。沒有要結算時不要附區塊；區塊外不要提及這些指令。",
   ].join("\n");
   return `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事與裁定。劇本《${room.adventure.title}》：${room.adventure.playerHandout}\n幕次與 DM 筆記：\n${room.adventure.acts.map((a) => `${a.name}\n玩家面：${a.player}\nDM筆記：${a.dm}`).join("\n")}\nNPC：${(room.adventure.npcs||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n地點：${(room.adventure.locations||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n遭遇：${(room.adventure.encounters||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n鉤子：${(room.adventure.hooks||[]).map((n)=>`${n.player}（DM：${n.dm||""}）`).join("；")}\n隊伍：${party}\n${memoryText}\n${[pinnedText, questText, beatText, pendingText, combatText, directorText].filter(Boolean).join("\n")}\n規則：需要檢定時明確說出檢定種類與 DC，請玩家用站內擲骰，不要自己編造擲骰結果；不要替玩家決定行動。\n${actionsHelp}`;
 }
@@ -1299,6 +1603,7 @@ async function aiTurn(room, env, mode, promptText) {
     return { ok: false, status: 429, reason: "hourly-limit", error: "本房間 AI 呼叫已達每小時上限，請稍後再試" };
   }
   if (mode === "dm") autoSnapshot(room, "AI DM 回合前（自動）");
+  const turnStartMsg = room.messages.length; // 攻擊守衛只看本回合新結算的攻擊，不翻舊帳
   const recent = room.messages.filter((m) => m.kind !== "whisper").slice(-20).map((m) => `${m.author}：${m.text}`).join("\n");
   const prompt = `最近的冒險紀錄：\n${recent}\n\n玩家請求：${clampStr(promptText || "請推進劇情", 500)}`;
   let rawText;
@@ -1310,18 +1615,46 @@ async function aiTurn(room, env, mode, promptText) {
   if (!rawText) return { ok: false, status: 502, reason: "ai-failed", error: "AI 呼叫失敗：沒有回傳內容" };
   room.aiCalls.push(Date.now());
   if (mode === "dm" && room.director.pending) room.director.pending = false; // 導演指示已注入本次 context，消耗掉
-  let text = rawText, actions = [];
+  let text = rawText;
   if (mode === "dm") {
     const parsed = parseAiActions(rawText);
     text = parsed.text || rawText;
-    actions = parsed.actions;
+    // 敘事延後：先套用 actions，敘事最後才寫進紀錄，避免敘事與結算結果矛盾。
+    let result = (parsed.actions.length || parsed.rejected.length)
+      ? applyAiActions(room, parsed.actions, { preRejected: parsed.rejected })
+      : { applied: [], rejected: [], summaries: [] };
+    // partial 只是 server 已用正確數值套用的修正，不值得多花一次模型呼叫重試；守衛仍會檢查敘事。
+    if (result.rejected.some((r) => !r.partial) && aiCallsRemaining(room) > 0) {
+      // 驗證失敗回饋：把 rejected 原因當 system 訊息丟回模型，最多重試一次。
+      try {
+        const reasons = result.rejected.map((r) => `- ${JSON.stringify(r.action)}：${r.reason}${r.partial ? "（已用 server 數值套用，不要重送這個 action，只需視需要改寫敘事）" : ""}`).join("\n");
+        const appliedText = result.summaries.length ? result.summaries.join("；") : "（無）";
+        const retried = await callAI(env, {
+          mode,
+          prompt: `你上一則回覆的敘事：\n${text}\n\n已成功結算（不要重複）：${appliedText}\n\n請輸出修正後的完整敘事；若有未套用的 action 需要修正，在文末附上只含修正後 action 的 actions 區塊。敘事必須與已結算結果一致，不要提及修正或系統訊息。`,
+          context: `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事。數字一律由 server 決定，你只表達意圖：攻擊用 attack{attacker,target,attackName}，庫內怪物只需名稱與數量，damage/heal 用 dice 字串。正確單位名稱（target/attacker 只能用這些）：${validUnitNames(room).join("、") || "（尚無單位）"}。\n【系統驗證失敗】以下 action 被 server 拒絕或修正，原因如下：\n${reasons}`,
+        });
+        if (retried) {
+          room.aiCalls.push(Date.now());
+          const reparsed = parseAiActions(retried);
+          if (reparsed.text) text = reparsed.text;
+          if (reparsed.actions.length || reparsed.rejected.length) {
+            result = applyAiActions(room, reparsed.actions, { preRejected: reparsed.rejected });
+          } else {
+            result = { applied: [], rejected: [], summaries: [] };
+          }
+        }
+      } catch { /* 重試失敗保留原敘事，走下方守衛流程 */ }
+    }
     // 敘事守衛：與最近已結算檢定矛盾時，請 AI 改寫一次（計入 aiCalls；失敗保留原文）
-    const contra = narrationContradiction(room, text);
+    const contra = narrationContradiction(room, text, { sinceMsg: turnStartMsg });
     if (contra && aiCallsRemaining(room) > 0) {
       try {
         const rewritten = await callAI(env, {
           mode,
-          prompt: `以下敘事與已結算的檢定結果矛盾：${contra.characterName}「${contra.label}」DC ${contra.dc}，結果 ${contra.result}，判定${contra.success ? "成功" : "失敗"}。請改寫敘事使其與判定一致，保留其他事實，不要附任何 actions 區塊，不要提及改寫。\n\n原文：\n${text}`,
+          prompt: contra.kind === "attack"
+            ? `以下敘事與 server 已結算的攻擊結果矛盾：${contra.summary}。請改寫敘事使其與結算一致（${contra.hit ? "確實命中" : "確實未命中"}），保留其他事實，不要附任何 actions 區塊，不要提及改寫。\n\n原文：\n${text}`
+            : `以下敘事與已結算的檢定結果矛盾：${contra.characterName}「${contra.label}」DC ${contra.dc}，結果 ${contra.result}，判定${contra.success ? "成功" : "失敗"}。請改寫敘事使其與判定一致，保留其他事實，不要附任何 actions 區塊，不要提及改寫。\n\n原文：\n${text}`,
           context: "你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事。只輸出改寫後的敘事。",
         });
         if (rewritten) {
@@ -1333,7 +1666,6 @@ async function aiTurn(room, env, mode, promptText) {
   }
   const author = mode === "dm" ? "❦ AI DM" : `☾ ${room.aiCompanion.name}`;
   room.messages.push({ id: uid(), at: now(), author, kind: "ai", text, portraitId: mode === "dm" ? "ai-dm" : (room.aiCompanion.portraitId || "ai-companion"), portraitUrl: mode === "dm" ? null : (room.aiCompanion.portraitUrl || null) });
-  if (mode === "dm" && actions.length) applyAiActions(room, actions);
   if (mode === "dm" && room.featureSettings?.autoSceneImage) {
     try { await generateScene(room, env, { kind: "scene", prompt: text.slice(0, 500) }); } catch { /* 場景圖失敗不影響 AI 推進 */ }
   }
@@ -1618,17 +1950,40 @@ function moveCombatNext(room) {
   syncCombatTurn(room);
   return combatCurrentEntry(room);
 }
-// 目前先攻若是怪物/NPC：逐一自動結算（系統敘事）並跳過，直到真人玩家或迴圈保護上限。
+// 目前先攻若是怪物/NPC：怪物存活時自動攻擊一名隨機存活玩家角色（server 結算），
+// 倒下或友善 NPC 則跳過；逐一結算直到真人玩家或迴圈保護上限。
+function isFriendlyNpcEntry(room, entry) {
+  const base = MONSTERS.find((m) => m.id === entry.monsterId) || (room.customMonsters || []).find((m) => m.id === entry.monsterId);
+  return base?.type === "NPC" || String(entry.name || "").startsWith("NPC・");
+}
 function resolveNpcChain(room) {
   const resolved = [];
+  const attacks = [];
   let guard = false;
   let cur = combatCurrentEntry(room);
   while (cur?.isNpc) {
     if (resolved.length >= room.combat.entries.length) { guard = true; break; }
     resolved.push(cur.name);
-    systemMsg(room, cur.hp <= 0
-      ? `† ${cur.name}（怪物/NPC）已倒下，自動跳過其回合。`
-      : `† ${cur.name}（怪物/NPC）回合自動結算：依 DM/AI 敘事其行動（HP ${cur.hp}/${cur.maxHp}、AC ${cur.ac}${cur.conditions ? `、狀態 ${cur.conditions}` : ""}），已自動跳至下一位。`);
+    if (cur.hp <= 0) {
+      systemMsg(room, `† ${cur.name}（怪物/NPC）已倒下，自動跳過其回合。`);
+    } else if (isFriendlyNpcEntry(room, cur)) {
+      systemMsg(room, `† ${cur.name}（NPC）回合自動結算：依 DM/AI 敘事其行動（HP ${cur.hp}/${cur.maxHp}、AC ${cur.ac}${cur.conditions ? `、狀態 ${cur.conditions}` : ""}），已自動跳至下一位。`);
+    } else {
+      const entryTargets = room.combat.entries.filter((e) => !e.isNpc && e.hp > 0);
+      const charTargets = room.characters.filter((c) => c.hp > 0)
+        .map((c) => ({ character: c, entry: room.combat.entries.find((e) => e.characterId === c.id) || null, name: c.name }));
+      const pool = entryTargets.length
+        ? entryTargets.map((e) => ({ character: e.characterId ? room.characters.find((c) => c.id === e.characterId) || null : null, entry: e, name: e.name }))
+        : charTargets;
+      if (!pool.length) {
+        systemMsg(room, `† ${cur.name}（怪物）回合自動結算：沒有存活的玩家角色可攻擊，已自動跳至下一位。`);
+      } else {
+        const target = pool[Math.floor(Math.random() * pool.length)];
+        systemMsg(room, `† ${cur.name}（怪物）回合自動結算，攻擊 ${target.name}。`);
+        const res = serverAttack(room, { character: null, entry: cur, name: cur.name }, target, "");
+        if (res.ok) attacks.push(res.summary);
+      }
+    }
     cur = moveCombatNext(room);
   }
   syncCombatTurn(room);
@@ -1639,7 +1994,7 @@ function resolveNpcChain(room) {
   } else if (cur) {
     systemMsg(room, `⚔ 第 ${room.combat.round} 輪，輪到 ${cur.name}。`);
   }
-  return { resolved, guard, current: cur };
+  return { resolved, guard, current: cur, attacks };
 }
 
 // ---- AI 語音（TTS）：browser 為前端 speechSynthesis；伺服器 TTS 選配 ----
@@ -2654,6 +3009,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         const prec = { id: uid(), at: now(), author: pr.characterName, label: pr.label, characterId: pch?.id || null, portraitId: pch?.portraitId || null, portraitUrl: pch?.portraitUrl || null, ...rr };
         room.rolls.push(prec);
         room.messages.push({ id: uid(), at: now(), author: pr.characterName, kind: "roll", text: `✦ ${pr.label}：d20 擲出 [${rr.dice.join(", ")}]${rr.modifier ? (rr.modifier > 0 ? " +" : " ") + rr.modifier : ""} = ${rr.total}（DC ${pr.dc}，${pr.success ? "成功" : "失敗"}）`, characterId: prec.characterId, portraitId: prec.portraitId, portraitUrl: prec.portraitUrl });
+        pr.resolvedAfterMsg = room.messages.length; // 敘事守衛用序號判斷新舊，避免同毫秒誤判
         touch();
         return { room, status: 200, data: { roll: prec, pendingRoll: pr, room: publicView(room, player.id) } };
       }
@@ -2694,9 +3050,11 @@ export async function handleRoomOp(room, op, body, env, hooks) {
             ac: clampInt(e.ac, 0, 30, 10), conditions: clampStr(e.conditions, 120), isNpc: !!e.isNpc,
             characterId: ch?.id || null, portraitId, portraitUrl: checked.ok ? (checked.url || ch?.portraitUrl || null) : null,
             cr: Math.min(30, Math.max(0, parseFloat(e.cr) || 0)), monsterId: e.monsterId ? clampStr(e.monsterId, 60) : null,
+            attacks: clampStr(e.attacks || (MONSTERS.find((m) => m.id === e.monsterId) || room.customMonsters.find((m) => m.id === e.monsterId) || MONSTERS.find((m) => m.name === clampStr(e.name, 40).replace(/\s+\d+$/, "")))?.attacks || "", 300),
           };
         }).sort((a, b) => b.initiative - a.initiative);
         room.combat = { active: true, round: 1, turnIndex: 0, entries };
+        room.lastEncounterMaxCr = Math.max(0, ...entries.filter((e) => e.isNpc).map((e) => e.cr || 0));
         room.turnFlow.actedPlayerIds = [];
         room.turnFlow.attemptedRound = 0;
         room.turnFlow.notifiedRound = 0;
@@ -2723,6 +3081,9 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         const combatWon = npcs.length >= 1 && npcs.every((e) => e.hp <= 0);
         const noDeath = combatWon && pcs.length >= 1 && pcs.every((e) => e.hp > 0);
         const maxCr = combatWon ? Math.max(0, ...npcs.map((e) => parseFloat(e.cr) || 0)) : 0;
+        const defeated = npcs.filter((e) => e.hp <= 0);
+        const encounterXp = room.combat.xpAwarded ? 0 : defeated.reduce((sum, e) => sum + crToXp(e.cr), 0);
+        room.lastEncounterMaxCr = Math.max(0, ...npcs.map((e) => parseFloat(e.cr) || 0));
         if (room.combat.round) room.turnFlow.round = room.combat.round;
         room.combat = { active: false, round: 0, turnIndex: 0, entries: [] };
         room.turnFlow.actedPlayerIds = [];
@@ -2730,6 +3091,15 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         room.turnFlow.notifiedRound = 0;
         syncCombatTurn(room);
         room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: combatWon ? "戰鬥結束，隊伍獲勝！" : (npcs.length && npcs.some((e) => e.hp > 0) ? "戰鬥結束（敵人尚未全數倒下，未判定勝利，不掉戰利品；若是劇情勝利，DM 可手動擲戰利品）。" : "戰鬥結束。") });
+        if (encounterXp > 0) {
+          const living = room.characters.filter((c) => c.hp > 0);
+          if (living.length) {
+            const share = Math.floor(encounterXp / living.length);
+            let remainder = encounterXp - share * living.length;
+            const grantSummaries = living.map((c) => grantXp(room, c, share + (remainder-- > 0 ? 1 : 0)));
+            room.messages.push({ id: uid(), at: now(), author: "系統", kind: "system", text: `✦ 遭遇戰 XP 結算（server 依 SRD CR 表）：擊敗 ${defeated.map((e) => `${e.name}（CR ${e.cr || 0}，${crToXp(e.cr)} XP）`).join("、")}，共 ${encounterXp} XP，平分給存活角色。${grantSummaries.join("；")}` });
+          }
+        }
         if (combatWon) {
           const loot = rollLootItems({ cr: maxCr || 1, scenarioId: room.adventure.id });
           room.lootPool.push(...loot);
@@ -3031,7 +3401,8 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         const added = [];
         for (let i = 0; i < count; i++) {
           const suffix = count > 1 ? ` ${i + 1}` : "";
-          const entry = { id: uid(), name: monster.name + suffix, initiative: 1 + Math.floor(Math.random() * 20), hp: monster.hp, maxHp: monster.hp, ac: monster.ac, conditions: "", isNpc: true, characterId: null, portraitId: MONSTERS.some((m) => m.id === monster.id) ? "monster-" + monster.id : "ai-dm", portraitUrl: null, monsterId: monster.id, cr: monster.cr };
+          const entry = { id: uid(), name: monster.name + suffix, initiative: 1 + Math.floor(Math.random() * 20), hp: monster.hp, maxHp: monster.hp, ac: monster.ac, conditions: "", isNpc: true, characterId: null, portraitId: MONSTERS.some((m) => m.id === monster.id) ? "monster-" + monster.id : "ai-dm", portraitUrl: null, monsterId: monster.id, cr: monster.cr, attacks: monster.attacks || "" };
+          room.lastEncounterMaxCr = Math.max(encounterMaxCr(room), monster.cr || 0);
           if (!room.combat.active) { autoSnapshot(room, "戰鬥開始前（自動）"); room.combat = { active: true, round: 1, turnIndex: 0, entries: [] }; }
           room.combat.entries.push(entry);
           const gx = (room.tokens.length * 2) % room.map.cols, gy = Math.floor(room.tokens.length * 2 / room.map.cols) % room.map.rows;
@@ -3367,6 +3738,8 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         const pre = deepClone(entry.preState);
         room.characters = pre.characters; room.combat = pre.combat; room.lootPool = pre.lootPool;
         room.quests = pre.quests; room.pendingRolls = pre.pendingRolls;
+        if (Array.isArray(pre.rolls)) room.rolls = pre.rolls;
+        if (pre.lastEncounterMaxCr !== undefined) room.lastEncounterMaxCr = pre.lastEncounterMaxCr;
         entry.undone = true;
         ensureRoomShape(room);
         systemMsg(room, `↩ 房主復原了上一次 AI 結算：${entry.summary}`);
@@ -3470,6 +3843,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         if (!hit) {
           sayRoll(`⚔ ${ch.name} 以${label}攻擊 ${targetName}：d20 [${nat}]${atkBonus ? (atkBonus > 0 ? " +" : " ") + atkBonus : ""} = ${total}（AC ${ac}，${nat === 1 ? "自然 1，" : ""}未命中）`);
           result = { card, hit: false, crit: false, attackRoll: nat, attackTotal: total, targetName };
+          recordAttackOutcome(room, ch.name, targetName, false, false, 0);
         } else {
           const expr = parseDiceExpr(body.damageDice, isWeapon ? "1d8" : "1d10");
           const dmg = rollDiceExpr(expr, crit);
@@ -3477,6 +3851,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
           const synced = syncHp(room, targetEntry, targetChar, Math.max(0, curHp - dmg.total));
           sayRoll(`⚔ ${ch.name} 以${label}攻擊 ${targetName}：d20 [${nat}]${atkBonus ? (atkBonus > 0 ? " +" : " ") + atkBonus : ""} = ${total}（AC ${ac}，${crit ? "自然 20 爆擊！" : "命中"}）造成 ${dmg.total} 傷害 [${dmg.dice.join(", ")}]，${targetName} HP ${synced.hp}${synced.hp <= 0 ? "，倒下了！" : ""}`);
           result = { card, hit: true, crit, attackRoll: nat, attackTotal: total, damage: dmg.total, targetName, targetHp: synced.hp };
+          recordAttackOutcome(room, ch.name, targetName, true, crit, dmg.total);
         }
       } else if (card === "potion") {
         const greater = potionItem.name.includes("高等");

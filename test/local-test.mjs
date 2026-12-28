@@ -505,7 +505,7 @@ check("manifest theme 對齊預設劇本主題", manifest.theme_color === "#1f4a
 
 
 p = await rawGet("/sw.js");
-check("service worker served v20", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v20"));
+check("service worker served v21", p.status === 200 && p.type.includes("javascript") && p.text.includes("dicetower-shell-v21"));
 check("SW 不快取 API", p.text.includes('startsWith("/api/")') && p.text.includes("永不快取"));
 check("SW 離線 fallback", p.text.includes("/offline.html"));
 p = await rawGet("/offline.html");
@@ -646,7 +646,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("mdBold 未閉合 ** 原樣保留", mdBold("**未閉合") === "**未閉合");
   check("紀錄訊息使用 mdBold", html.includes("${mdBold(m.text)}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  check("SW 快取 v20", sw.includes("dicetower-shell-v20"));
+  check("SW 快取 v21", sw.includes("dicetower-shell-v21"));
 }
 
 // ---- 自動回合流程 turnFlow 狀態機 ----
@@ -982,7 +982,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("發言身分輪詢保留+頂欄不換行", html.includes("speakPrev") && html.includes(".room-slim{flex-wrap:nowrap"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v20 前後端一致", sw.includes("dicetower-shell-v20") && workerSrc.includes("dicetower-shell-v20") && !sw.includes("dicetower-shell-v8"));
+  check("SW v21 前後端一致", sw.includes("dicetower-shell-v21") && workerSrc.includes("dicetower-shell-v21") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1021,7 +1021,7 @@ check("maskable logo served", p.status === 200 && p.text.includes("<svg"));
   check("手動朗讀走 speakText", html.includes("await speakText(m.text,m.id)") && html.includes('data-speak='));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v20 前後端一致", sw.includes("dicetower-shell-v20") && workerSrc.includes("dicetower-shell-v20") && !sw.includes("dicetower-shell-v8"));
+  check("SW v21 前後端一致", sw.includes("dicetower-shell-v21") && workerSrc.includes("dicetower-shell-v21") && !sw.includes("dicetower-shell-v8"));
 }
 
 
@@ -1286,7 +1286,7 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   }
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v20 前後端一致", sw.includes("dicetower-shell-v20") && workerSrc.includes("dicetower-shell-v20"));
+  check("SW v21 前後端一致", sw.includes("dicetower-shell-v21") && workerSrc.includes("dicetower-shell-v21"));
 }
 
 // ---- QA 2026-12-26: 圖片輪詢瘦身 / preset / since ----
@@ -1331,7 +1331,7 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   check("動畫 prefers-reduced-motion", html.includes("@media(prefers-reduced-motion:reduce)") && html.includes(".embers{display:none}"));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v20 前後端一致", sw.includes("dicetower-shell-v20") && workerSrc.includes("dicetower-shell-v20"));
+  check("SW v21 前後端一致", sw.includes("dicetower-shell-v21") && workerSrc.includes("dicetower-shell-v21"));
 }
 
 // ---- 劇本左右滑動輪播 2026-12-26 ----
@@ -1351,7 +1351,7 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   check("輪播 aria listbox/option", html.includes('role="listbox"') && html.includes('role="option"') && html.includes('aria-selected="${selected}"'));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v20 前後端一致", sw.includes("dicetower-shell-v20") && workerSrc.includes("dicetower-shell-v20"));
+  check("SW v21 前後端一致", sw.includes("dicetower-shell-v21") && workerSrc.includes("dicetower-shell-v21"));
 }
 
 // ---- 劇本預覽卡 + 詳情彈窗開團 2026-12-26 ----
@@ -1375,7 +1375,7 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   check("開團壞 Discord 連結 400", dr.status === 400, JSON.stringify(dr.data).slice(0,200));
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   const workerSrc = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
-  check("SW v20 前後端一致", sw.includes("dicetower-shell-v20") && workerSrc.includes("dicetower-shell-v20"));
+  check("SW v21 前後端一致", sw.includes("dicetower-shell-v21") && workerSrc.includes("dicetower-shell-v21"));
 }
 
 
@@ -1460,7 +1460,7 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
     { type: "request_roll", characterName: "劍客", label: "察覺檢定", ability: "wis", dc: 5, modifier: 10 },
     { type: "damage", target: "劍客", amount: 3 },
     { type: "loot", items: [{ name: "星圖寶石", qty: 1 }, { gp: 50 }] },
-    { type: "xp", target: "劍客", amount: 100 },
+    { type: "xp", target: "劍客", amount: 50 },
     { type: "quest", title: "找老陶", detail: "在漲潮前找到守燈人", status: "active" },
   ]) + "\n```");
   dr = await call(envMock, "POST", `/api/rooms/${dc2}/ai`, { token: dh, mode: "dm", prompt: "推進劇情" });
@@ -1473,7 +1473,7 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   check("結構化結算 pendingRoll/damage/loot/xp/quest", dr.data.room.pendingRolls.length === 1 && dr.data.room.pendingRolls[0].status === "pending"
     && dr.data.room.characters.find((c) => c.id === dChar).hp === 2
     && dr.data.room.lootPool.some((x) => x.name === "星圖寶石") && dr.data.room.lootPool.some((x) => x.name === "金幣" && x.qty === 50)
-    && dr.data.room.characters.find((c) => c.id === dChar).xp === 100
+    && dr.data.room.characters.find((c) => c.id === dChar).xp === 50
     && dr.data.room.quests.some((q) => q.title === "找老陶"), JSON.stringify(dr.data.room.pendingRolls));
   check("actionAudit host-only 且不含 preState", dr.data.room.actionAudit.length >= 1 && !JSON.stringify(dr.data.room).includes("preState"));
   const pendingId = dr.data.room.pendingRolls[0].id;
@@ -1560,6 +1560,194 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
   check("切換劇本 reseed beats/quests", dr.status === 200 && dr.data.room.beats[0].status === "current"
     && dr.data.room.quests.find((q) => q.source === "beat:0").title === dr.data.room.beats[0].name
     && dr.data.room.quests.some((q) => q.title === "新任務"), JSON.stringify(dr.data.room.beats));
+}
+
+
+// ---- Server 擁有數字 A-D：attack 結算 / rejected 回饋 / 庫內鎖值 / loot·xp 上限 ----
+{
+  const { parseAiActions, applyAiActions, parseMonsterAttacks, crToXp, lootGpCapForCr, aiXpCap, narrationContradiction, MONSTERS, validUnitNames } = await import("../src/worker.js");
+  // flaky 修復回歸：結算與上一則 AI 敘事同毫秒，守衛仍須觸發（序號判斷，不靠時間戳）
+  const sameMs = "2026-12-28T02:00:00.000Z";
+  const guardRoom = { messages: [{ kind: "ai", at: sameMs, text: "先擲攀爬。" }, { kind: "roll", at: sameMs, text: "攀爬失敗" }],
+    pendingRolls: [{ status: "done", success: false, resolvedAt: sameMs, resolvedAfterMsg: 2, characterName: "阿嵐", label: "攀爬", dc: 30, result: 5 }] };
+  check("敘事守衛同毫秒仍觸發（序號判斷）", !!narrationContradiction(guardRoom, "你成功命中落腳點！"));
+  guardRoom.messages.push({ kind: "ai", at: sameMs, text: "攀爬失敗，你滑了下來。" });
+  check("敘事守衛已被後續敘事消化則不觸發", narrationContradiction(guardRoom, "你成功命中落腳點！") === null);
+  const realRandom = Math.random;
+  const mkRoom = () => ({
+    players: [{ id: "p1", displayName: "玩家一", isHost: true }],
+    characters: [{ id: "c1", ownerId: "p1", name: "坦克", ancestry: "人類", className: "戰士", level: 1, abilities: { str: 16, dex: 10, con: 14, int: 10, wis: 10, cha: 10 }, hp: 30, maxHp: 30, ac: 10, xp: 0, conditions: "", equipmentItems: [], currency: { gp: 0 } }],
+    messages: [], rolls: [], combat: { active: false, round: 0, turnIndex: 0, entries: [] },
+    customMonsters: [], lootPool: [], quests: [], beats: [], pendingRolls: [], actionAudit: [],
+    pinnedMemory: [], snapshots: [], director: { text: "", pending: false }, storyMemory: {},
+    handouts: [], recaps: [], encounters: [], tokens: [], map: null, lastEncounterMaxCr: 0,
+  });
+  try {
+    Math.random = () => 0.5; // d20=11，傷害骰取中間值，結果可預測
+    check("parseMonsterAttacks 解析撕咬", parseMonsterAttacks("撕咬 +7，1d6+4；爪擊 +7，2d6+4")[0].bonus === 7
+      && parseMonsterAttacks("撕咬 +7，1d6+4")[0].damage === "1d6+4");
+    check("CR->XP SRD 表", crToXp(0.25) === 50 && crToXp(1) === 200 && crToXp(5) === 1800 && crToXp(0.125) === 25);
+    check("loot gp 上限依 CR", lootGpCapForCr(0) === 100 && lootGpCapForCr(5) === 1500 && lootGpCapForCr(20) === 25000);
+    check("parseAiActions 無效 JSON 進 rejected", parseAiActions("文\n```actions\n{bad\n```").rejected.length === 1
+      && parseAiActions("文\n```actions\n{bad\n```").rejected[0].reason.includes("JSON"));
+
+    // C：庫內怪物鎖值 + 自訂怪物照常（clamp）
+    let room = mkRoom();
+    let res = applyAiActions(room, [{ type: "start_encounter", monsters: [{ name: "哥布林", count: 1, hp: 999, ac: 30, cr: 20, attacks: "核彈 +99，9d20" }] }]);
+    const gob = room.combat.entries.find((e) => e.isNpc);
+    check("C 庫內怪物 hp/ac/cr/attacks 不被覆寫", gob.hp === 7 && gob.ac === 15 && gob.cr === 0.25 && gob.attacks.includes("彎刀"), JSON.stringify(gob));
+    check("C 模型給的庫內數字記進 rejected+audit", res.rejected.length >= 4 && room.actionAudit.at(-1).rejected.length >= 4
+      && res.rejected.every((r) => r.partial));
+    room = mkRoom();
+    res = applyAiActions(room, [{ type: "start_encounter", monsters: [{ name: "霧鰻王", count: 1, hp: 9999, ac: 14, cr: 2, attacks: "咬擊 +5，1d8+3" }] }]);
+    const custom = room.combat.entries.find((e) => e.isNpc);
+    check("C 庫外自訂怪物吃模型數字並 clamp", custom.hp === 999 && custom.ac === 14 && custom.cr === 2 && custom.attacks.includes("咬擊"));
+
+    // A：怪物 attack server 結算（巨魔撕咬 +7，1d6+4；nat11 命中 AC10，傷害 4+4=8）
+    room = mkRoom();
+    applyAiActions(room, [{ type: "start_encounter", monsters: [{ name: "巨魔", count: 1 }] }]);
+    const hpBefore = room.characters[0].hp;
+    res = applyAiActions(room, [{ type: "attack", attacker: "巨魔", target: "坦克", attackName: "撕咬" }]);
+    check("A 怪物攻擊命中扣血", room.characters[0].hp === hpBefore - 8, `hp=${room.characters[0].hp}`);
+    check("A rolls 留下 d20 與傷害骰", room.rolls.some((r) => r.sides === 20 && r.dice[0] === 11)
+      && room.rolls.some((r) => r.sides === 6 && r.label.includes("傷害")));
+    check("A actionAudit summary 含攻擊結算", room.actionAudit.at(-1).summary.includes("撕咬") && res.applied.length === 1);
+    // A：沒命中不扣血（AC30）
+    room.characters[0].ac = 30;
+    room.combat.entries.find((e) => !e.isNpc).ac = 30;
+    const hp2 = room.characters[0].hp;
+    applyAiActions(room, [{ type: "attack", attacker: "巨魔", target: "坦克", attackName: "爪擊" }]);
+    check("A 未命中不扣血", room.characters[0].hp === hp2 && room.messages.some((m) => m.text.includes("未命中")));
+    // A：角色 attack 用行動卡加值（2+str3=+5，nat11=16 vs 巨魔 AC15 命中，1d8+3=5+3=8）
+    const trollHp = room.combat.entries.find((e) => e.isNpc).hp;
+    applyAiActions(room, [{ type: "attack", attacker: "坦克", target: "巨魔", attackName: "長劍" }]);
+    check("A 角色攻擊 server 結算", room.combat.entries.find((e) => e.isNpc).hp === trollHp - 8);
+    // A：damage dice server 擲 + 舊 amount 相容
+    const hp3 = room.characters[0].hp;
+    applyAiActions(room, [{ type: "damage", target: "坦克", dice: "2d6" }]);
+    check("A damage dice 由 server 擲", room.characters[0].hp === hp3 - 8);
+    applyAiActions(room, [{ type: "heal", target: "坦克", amount: 3 }]);
+    check("A 舊 amount 格式還能用", room.characters[0].hp === hp3 - 5);
+    // B：未知 type / 找不到目標進 rejected（不靜默丟掉）
+    res = applyAiActions(room, [{ type: "fireball", target: "坦克" }, { type: "damage", target: "不存在的人", amount: 5 }]);
+    check("B 未知 type 與找不到目標進 rejected", res.rejected.length === 2
+      && res.rejected[0].reason.includes("未知") && res.rejected[1].reason.includes("找不到目標")
+      && room.actionAudit.at(-1).rejected.length === 2);
+
+    // D：xp 非戰鬥上限（Lv1 上限 75）+ 戰鬥中拒絕；loot gp 上限 clamp 並記錄
+    room = mkRoom();
+    check("D aiXpCap Lv1 = 75", aiXpCap(room) === 75);
+    res = applyAiActions(room, [{ type: "xp", target: "坦克", amount: 5000 }]);
+    check("D 過量 xp 被 clamp 並記錄", room.characters[0].xp === 75 && res.rejected.some((r) => r.reason.includes("上限")));
+    res = applyAiActions(room, [{ type: "loot", items: [{ gp: 999999 }] }]);
+    check("D 過量 loot gp 被擋下並記錄", room.lootPool.some((x) => x.name === "金幣" && x.qty === 100)
+      && res.rejected.some((r) => r.reason.includes("loot gp")));
+    applyAiActions(room, [{ type: "start_encounter", monsters: [{ name: "哥布林", count: 1 }] }]);
+    res = applyAiActions(room, [{ type: "xp", target: "all", amount: 10 }]);
+    check("D 戰鬥中 xp action 被拒絕", res.rejected.some((r) => r.reason.includes("戰鬥 XP")));
+    // PR1 review：庫內怪物攻擊全有傷害骰；沒寫骰的自訂攻擊依武器推定，不退回裸 1d6
+    check("PR1 庫內怪物攻擊全有傷害骰", MONSTERS.every((m) => parseMonsterAttacks(m.attacks).every((x) => x.damage && x.damage !== "1d6")),
+      JSON.stringify(MONSTERS.flatMap((m) => parseMonsterAttacks(m.attacks).filter((x) => !x.damage || x.damage === "1d6").map((x) => m.name + x.name))));
+    check("PR1 骷髏短弓傷害骰 1d6+2", parseMonsterAttacks(MONSTERS.find((m) => m.id === "skeleton").attacks).find((x) => x.name === "短弓").damage === "1d6+2");
+    check("PR1 自訂短弓推定 1d6+2、輕弩 1d8+1、棍棒 1d4",
+      parseMonsterAttacks("短弓 +4")[0].damage === "1d6+2"
+      && parseMonsterAttacks("輕弩 +3")[0].damage === "1d8+1"
+      && parseMonsterAttacks("棍棒 +2")[0].damage === "1d4");
+    // PR2 review：rejected 帶正確單位名稱；attack 守衛抓未命中卻寫砍中
+    room = mkRoom();
+    applyAiActions(room, [{ type: "start_encounter", monsters: [{ name: "哥布林", count: 1 }] }]);
+    res = applyAiActions(room, [{ type: "damage", target: "不存在的人", amount: 1 }]);
+    check("PR2 rejected 附正確單位名稱", res.rejected[0].reason.includes("正確單位名稱") && res.rejected[0].reason.includes("坦克") && res.rejected[0].reason.includes("哥布林"));
+    check("PR2 validUnitNames", validUnitNames(room).includes("坦克") && validUnitNames(room).includes("哥布林"));
+    room.characters[0].ac = 30; room.combat.entries.find((e) => !e.isNpc).ac = 30;
+    applyAiActions(room, [{ type: "attack", attacker: "哥布林", target: "坦克", attackName: "彎刀" }]);
+    check("PR2 attack 守衛抓未命中寫砍中", narrationContradiction(room, "哥布林一刀砍中坦克，鮮血直流！")?.kind === "attack");
+    check("PR2 attack 守衛不誤殺未命中敘事", narrationContradiction(room, "哥布林的彎刀擦過坦克，沒有命中。") === null);
+    check("PR2 attack 守衛不提單位不觸發", narrationContradiction(room, "遠處有人砍中了什麼東西。") === null);
+    // PR4 review：非金幣物品共用預算（CR0 上限 100：寶石 80x2 只給 1 件，再加金幣 50 只剩 20）
+    room = mkRoom();
+    res = applyAiActions(room, [{ type: "loot", items: [{ name: "寶石", qty: 2, value: 80 }, { gp: 50 }] }]);
+    const gem = room.lootPool.find((x) => x.name === "寶石");
+    const coin = room.lootPool.find((x) => x.name === "金幣");
+    check("PR4 loot 共用預算 clamp 數量與金幣", gem.qty === 1 && coin.qty === 20
+      && res.rejected.some((r) => r.reason.includes("共用預算") || r.reason.includes("剩餘預算")), JSON.stringify(room.lootPool));
+    // PR4 review：怪物全滅自動結算 XP，不等正式 end；end 不重複發
+    room = mkRoom();
+    applyAiActions(room, [{ type: "start_encounter", monsters: [{ name: "哥布林", count: 1 }] }]);
+    applyAiActions(room, [{ type: "damage", target: "哥布林", dice: "2d6" }]); // 8 傷害 > 7 HP
+    check("PR4 全滅自動結算 XP", room.characters[0].xp === 50 && room.combat.active
+      && room.messages.some((m) => m.text.includes("自動結算")), `xp=${room.characters[0].xp}`);
+  } finally {
+    Math.random = realRandom;
+  }
+
+  // A：resolveNpcChain 怪物回合自動攻擊隨機存活玩家
+  let ar = await call(env, "POST", "/api/rooms", { name: "NPC攻擊房", hostName: "DM3", aiDm: true });
+  const acode = ar.data.code, ahost = ar.data.token;
+  ar = await call(env, "POST", `/api/rooms/${acode}/join`, { displayName: "阿友" });
+  const afriend = ar.data.token;
+  ar = await call(env, "POST", `/api/rooms/${acode}/characters`, { token: afriend, character: { name: "阿嵐", ancestry: "人類", className: "戰士", level: 1, abilities: { str: 16, dex: 14, con: 12, int: 10, wis: 10, cha: 10 }, hp: 20, maxHp: 20, ac: 10 } });
+  Math.random = () => 0.5;
+  try {
+    ar = await call(env, "POST", `/api/rooms/${acode}/combat`, { token: ahost, action: "start", entries: [{ name: "哥布林", initiative: 20, hp: 7, maxHp: 7, ac: 15, isNpc: true, cr: 0.25, monsterId: "goblin" }, { name: "阿嵐", initiative: 10, hp: 20, maxHp: 20, ac: 10 }] });
+  } finally { Math.random = realRandom; }
+  check("A 怪物回合自動攻擊玩家", ar.data.room.messages.some((m) => m.text.includes("哥布林") && m.text.includes("攻擊 阿嵐"))
+    && ar.data.room.rolls.some((r) => r.sides === 20) && ar.data.room.characters[0].hp === 14, JSON.stringify(ar.data.room.messages.slice(-4)));
+
+  // D：戰後 XP 等於 CR 對應值總和（哥布林 CR0.25=50，單人全拿）
+  const xpBefore = ar.data.room.characters[0].xp || 0;
+  ar = await call(env, "POST", `/api/rooms/${acode}/combat`, { token: ahost, action: "update", entryId: ar.data.room.combat.entries.find((e) => e.isNpc).id, hp: 0 });
+  check("PR4 怪物全滅未 end 就自動結算 XP", ar.data.room.characters[0].xp === xpBefore + 50 && ar.data.room.combat.active);
+  ar = await call(env, "POST", `/api/rooms/${acode}/combat`, { token: ahost, action: "end" });
+  check("D 戰後 XP = CR 表總和且 end 不重複發", ar.data.room.characters[0].xp === xpBefore + 50
+    && ar.data.room.messages.some((m) => m.text.includes("遭遇戰 XP 結算") && m.text.includes("50 XP")), JSON.stringify(ar.data.room.characters[0].xp));
+
+  // B：rejected 回饋模型重試一次 + 敘事延後（紀錄不出現錯誤敘事）
+  const captured2 = [];
+  const queue2 = [];
+  globalThis.fetch = async (url, opts) => {
+    captured2.push(JSON.parse(opts.body));
+    return new Response(JSON.stringify({ text: queue2.shift() || "敘事推進。" }), { headers: { "content-type": "application/json" } });
+  };
+  const envMock2 = { ...env, AI_PROVIDER: "n8n-webhook", N8N_AI_WEBHOOK_URL: "https://example.invalid/webhook" };
+  queue2.push("落石砸中不存在的人！\n```actions\n" + JSON.stringify([{ type: "damage", target: "不存在的人", amount: 3 }]) + "\n```",
+    "落石擦過阿嵐肩膀。\n```actions\n" + JSON.stringify([{ type: "damage", target: "阿嵐", dice: "1d4" }]) + "\n```");
+  const hpB = ar.data.room.characters[0].hp;
+  ar = await call(envMock2, "POST", `/api/rooms/${acode}/ai`, { token: ahost, mode: "dm", prompt: "落石陷阱" });
+  check("B 模型收到 rejected 原因並重試", captured2.length === 2 && captured2[1].context.includes("找不到目標")
+    && captured2[1].context.includes("正確單位名稱") && captured2[1].context.includes("阿嵐")
+    && captured2[1].context.includes("系統驗證失敗"), JSON.stringify(captured2[1]?.context).slice(0, 200));
+  check("B 重試修正後結算且紀錄無錯誤敘事", ar.data.room.characters[0].hp < hpB
+    && !JSON.stringify(ar.data.room.messages).includes("砸中不存在的人")
+    && ar.data.room.messages.some((m) => m.kind === "ai" && m.text.includes("擦過阿嵐")));
+  // B：重試仍失敗 -> narrationContradiction 改寫，紀錄不出現矛盾敘事
+  queue2.push("石階濕滑，先擲攀爬。\n```actions\n" + JSON.stringify([{ type: "request_roll", characterName: "阿嵐", label: "攀爬", ability: "str", dc: 30, modifier: -10 }]) + "\n```");
+  ar = await call(envMock2, "POST", `/api/rooms/${acode}/ai`, { token: ahost, mode: "dm", prompt: "攀爬" });
+  const climb2 = ar.data.room.pendingRolls.at(-1).id;
+  ar = await call(env, "POST", `/api/rooms/${acode}/roll`, { token: afriend, pendingRollId: climb2 });
+  check("B 攀爬必失敗（前置）", ar.data.pendingRoll.success === false);
+  const callsB = captured2.length;
+  queue2.push("你成功命中落腳點，爬上去了！\n```actions\n" + JSON.stringify([{ type: "damage", target: "不存在的人", amount: 1 }]) + "\n```",
+    "你成功命中落腳點，爬上去了！\n```actions\n" + JSON.stringify([{ type: "damage", target: "還是不存在", amount: 1 }]) + "\n```",
+    "攀爬失敗，你滑了下來。");
+  ar = await call(envMock2, "POST", `/api/rooms/${acode}/ai`, { token: ahost, mode: "dm", prompt: "結算攀爬" });
+  check("B 重試仍失敗走敘事守衛改寫", captured2.length === callsB + 3 && ar.data.text.includes("滑了下來")
+    && !ar.data.room.messages.some((m) => m.kind === "ai" && m.text.includes("成功命中落腳點")), JSON.stringify(ar.data.text));
+  // PR2 review：partial-only 修正不重試（只呼叫一次）；attack 未命中敘事寫砍中走守衛改寫
+  const callsP = captured2.length;
+  queue2.push("哥布林現身！\n```actions\n" + JSON.stringify([{ type: "start_encounter", monsters: [{ name: "哥布林", count: 1, hp: 999 }] }]) + "\n```");
+  ar = await call(envMock2, "POST", `/api/rooms/${acode}/ai`, { token: ahost, mode: "dm", prompt: "哥布林" });
+  check("PR2 partial-only 不重試", captured2.length === callsP + 1, `calls=${captured2.length - callsP}`);
+  const callsA = captured2.length;
+  Math.random = () => 0; // d20=1 必未命中
+  queue2.push("哥布林一刀砍中阿嵐，鮮血直流！\n```actions\n" + JSON.stringify([{ type: "attack", attacker: "哥布林", target: "阿嵐", attackName: "彎刀" }]) + "\n```",
+    "哥布林的彎刀落空，擦過阿嵐的衣角。");
+  try {
+    ar = await call(envMock2, "POST", `/api/rooms/${acode}/ai`, { token: ahost, mode: "dm", prompt: "哥布林攻擊" });
+  } finally { Math.random = realRandom; }
+  check("PR2 attack 未命中敘事守衛改寫", captured2.length === callsA + 2 && ar.data.text.includes("落空")
+    && !ar.data.room.messages.some((m) => m.kind === "ai" && m.text.includes("砍中阿嵐")), JSON.stringify(ar.data.text));
+  globalThis.fetch = realFetch;
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
