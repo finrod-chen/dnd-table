@@ -1340,6 +1340,8 @@ function ensureRoomShape(room) {
   if (room.lastRecapMsgSeq > (room.messages || []).length) room.lastRecapMsgSeq = (room.messages || []).length;
   // recap 進行中旗標逾 2 分鐘回收（Worker 中斷），避免永久擋住自動 recap
   if (room._recapInFlight && room._recapStartedAt && Date.now() - room._recapStartedAt > 120_000) { room._recapInFlight = false; room._recapClaimId = null; }
+  // AI 回合 claim 逾 2 分鐘回收（Worker 中斷），避免永久擋住 AI DM；格式異常一併清掉
+  if (room._aiTurnInFlight !== undefined && !aiTurnClaim(room)) room._aiTurnInFlight = null;
   // recap 失敗退避狀態（舊房間補預設）：連續失敗次數 / 上次嘗試與失敗時間 / 失敗時訊息數
   if (!Number.isFinite(room.lastRecapAttemptAt)) room.lastRecapAttemptAt = null;
   if (!Number.isFinite(room.lastRecapFailureAt)) room.lastRecapFailureAt = null;
@@ -1629,10 +1631,44 @@ async function adoptLatestRoom(room, hooks) {
   ensureRoomShape(room);
   return room;
 }
+// ---- AI 回合互斥 claim ----
+// aiTurn 開始先落盤 _aiTurnInFlight {claimId, startedAt}，手動 "ai" op 與 runTurnAdvance
+// （隊友/DM 自動推進）共用同一 claim：撞到回 409，不會同時結算兩次。逾 2 分鐘回收
+// （Worker 中斷）；結束（成功或失敗）只釋放自己的 claim，不清別人的。
+const AI_TURN_CLAIM_TTL_MS = 120_000;
+function aiTurnClaim(room) {
+  const c = room?._aiTurnInFlight;
+  if (!c || typeof c !== "object" || !c.claimId || !Number.isFinite(c.startedAt)) return null;
+  if (Date.now() - c.startedAt > AI_TURN_CLAIM_TTL_MS) return null;
+  return c;
+}
+function claimAiTurn(room) {
+  if (aiTurnClaim(room)) return null;
+  const claimId = uid();
+  room._aiTurnInFlight = { claimId, startedAt: Date.now() };
+  return claimId;
+}
+function releaseAiTurnClaim(room, claimId) {
+  if (room?._aiTurnInFlight?.claimId === claimId) room._aiTurnInFlight = null;
+}
+async function aiTurn(room, env, mode, promptText, hooks) {
+  ensureRoomShape(room);
+  const claimId = claimAiTurn(room);
+  if (!claimId) {
+    return { ok: false, status: 409, reason: "ai-in-flight", error: "AI 正在回應中，請稍候" };
+  }
+  await persistRoom(room, hooks); // claim 先落盤，並發請求看得到互斥狀態
+  try {
+    return await aiTurnInner(room, env, mode, promptText, hooks);
+  } finally {
+    // adopt 後 room 可能是最新狀態；只釋放自己的 claim，呼叫端最終 put 落盤
+    releaseAiTurnClaim(room, claimId);
+  }
+}
 // 成功才計入每小時上限並寫入紀錄；失敗回 {ok:false,status,error} 不寫訊息。
 // 並發：每次 callAI/generateScene 前 persist、回來後 adopt 最新房間再套用產出
 // （actions 結算、AI 訊息、aiCalls 都落在最新狀態上），期間插入的訊息/擲骰/狀態不被舊快照覆寫。
-async function aiTurn(room, env, mode, promptText, hooks) {
+async function aiTurnInner(room, env, mode, promptText, hooks) {
   ensureRoomShape(room);
   if (!aiConfigured(env)) {
     return { ok: false, status: 501, reason: "ai-not-configured", error: "AI 尚未設定：站長需在 Worker 設定 AI_PROVIDER 與 AI_API_KEY（或 N8N_AI_WEBHOOK_URL）後才能使用。", aiConfigured: false };
@@ -1750,7 +1786,10 @@ export const RECAP_SEGMENT_MAX_CHARS = 12000; // 單段餵給模型的紀錄上�
 export const RECAP_SUMMARY_MAX_CHARS = 1500;
 const RECAP_BACKOFF_BASE_MS = 10 * 60_000; // 失敗後至少等 10 分鐘或 +20 則新訊息才重試，連續失敗等待倍增
 const RECAP_BACKOFF_MAX_MS = 24 * 3600_000;
-const RECAP_BACKOFF_MESSAGE_ESCAPE = 20;
+const RECAP_BACKOFF_MESSAGE_ESCAPE = 20; // 訊息逃逸門檻基數：20 × 2^(failures-1)，上限 200
+function recapBackoffMessageThreshold(failures) {
+  return Math.min(200, RECAP_BACKOFF_MESSAGE_ESCAPE * 2 ** Math.max(0, failures - 1));
+}
 function parseRecapJson(raw) {
   const t = String(raw || "").trim();
   const fenced = t.match(/```(?:json)?\s*([\s\S]*?)```/);
@@ -1800,7 +1839,7 @@ function autoRecapBackoffActive(room) {
   if (!room.recapFailures || !room.lastRecapFailureAt) return false;
   if (Date.now() - room.lastRecapFailureAt >= recapBackoffWaitMs(room.recapFailures)) return false;
   const newCount = room.messages.slice(room.lastRecapFailureMsgSeq || 0).filter((m) => m.kind !== "whisper").length;
-  return newCount < RECAP_BACKOFF_MESSAGE_ESCAPE; // +20 則新訊息可提前重試
+  return newCount < recapBackoffMessageThreshold(room.recapFailures); // 訊息門檻隨連續失敗倍增（20/40/80…上限 200）
 }
 function autoRecapFreshCount(room) {
   return room.messages.slice(room.lastRecapMsgSeq).filter((m) => m.kind !== "whisper").length;
@@ -1855,7 +1894,7 @@ export async function generateRecap(room, env, { trigger = "manual", title = "",
   const { fromSeq, uptoSeq, lines, recent } = recapSegment(room);
   if (!lines.length) { await releaseOwnClaim(); return { ok: false, skipped: true, reason: "no-new-messages" }; }
   const old = room.storyMemory;
-  const context = `你是桌上角色扮演的紀錄員，用繁體中文整理 session recap。劇本《${room.adventure.title}》。只根據紀錄整理，不要編造未發生的事；擲骰結果照實引用。\n既有劇情記憶（舊 summary）：${old.summary || "（無）"}\n既有未解線索：${old.threads || "（無）"}\n既有 NPC 筆記：${old.npcNotes || "（無）"}\n任務：把舊 summary 與本段新紀錄合併壓縮成不超過 1,500 字的新 summary，保留舊劇情的重要事實，不要遺失。只輸出 JSON，不要其他文字，格式：{"recap":"本段提要 150-300 字","summary":"合併後累積 summary（<=1500 字）","threads":["未解線索一","未解線索二"],"npcNotes":[{"name":"NPC 名稱","note":"筆記"}]}。threads 以新清單為準（已解的移除）；npcNotes 只列本段有新資訊的 NPC，server 會依名稱合併。`;
+  const context = `你是桌上角色扮演的紀錄員，用繁體中文整理 session recap。劇本《${room.adventure.title}》。只根據紀錄整理，不要編造未發生的事；擲骰結果照實引用。\n既有劇情記憶（舊 summary）：${old.summary || "（無）"}\n既有未解線索：${old.threads || "（無）"}\n既有 NPC 筆記：${old.npcNotes || "（無）"}\n任務：把舊 summary 與本段新紀錄合併壓縮成不超過 1,500 字的新 summary，保留舊劇情的重要事實，不要遺失。只輸出 JSON，不要其他文字，格式：{"recap":"本段提要 150-300 字","summary":"合併後累積 summary（<=1500 字）","threads":["未解線索一","未解線索二"],"npcNotes":[{"name":"NPC 名稱","note":"筆記"}]}。threads 以新清單為準（已解的移除；回空陣列表示無變化，server 會保留舊線索）；npcNotes 只列本段有新資訊的 NPC，server 會依名稱合併。`;
   // claim 先落盤（比照自動推進 claim）：並發 op 看得到 in-flight，不會同時觸發第二次 recap
   const myClaimId = ownClaim ? claimId : uid();
   room._recapInFlight = true;
@@ -1938,7 +1977,9 @@ export async function generateRecap(room, env, { trigger = "manual", title = "",
   room.recaps = room.recaps.slice(-5); // 只保留最近 5 則原文
   room.storyMemory = {
     summary,
-    threads: parsed.threads.slice(0, 20).map((x) => clampStr(x, 200).trim()).filter(Boolean).join("\n").slice(0, 2000),
+    // 空 threads 不清空線索：模型沒給新清單就保留舊的（以最新房間為底）
+    threads: parsed.threads.slice(0, 20).map((x) => clampStr(x, 200).trim()).filter(Boolean).join("\n").slice(0, 2000)
+      || room.storyMemory?.threads || old.threads || "",
     // 以最新房間的 npcNotes 為底合併，期間新增的 NPC 不被舊快照蓋掉；超長丟最舊、留最近更新
     npcNotes: mergeNpcNotes(room.storyMemory?.npcNotes || old.npcNotes, parsed.npcNotes),
   };
@@ -2134,6 +2175,7 @@ async function maybeCompanionTurn(room, env, hooks) {
   }
   const res = await aiTurn(room, env, "companion", "所有真人玩家已行動完畢，輪到你行動一次：以角色身分做一個具體行動或發言，不要替其他玩家或 DM 做決定；需要檢定時說出你想做的檢定。", hooks);
   tf = room.turnFlow; // aiTurn adopt 最新房間後 turnFlow 物件可能已換
+  if (!res.ok && res.reason === "ai-in-flight") return { acted: false, reason: "ai-in-flight" }; // 互斥撞到不算失敗，不標記本回合
   tf.companionRound = tf.round;
   if (!res.ok) {
     systemMsg(room, `☾ AI 隊友「${room.aiCompanion.name}」自動行動失敗（${res.error}），本回合不再重試。`);
@@ -2162,6 +2204,10 @@ async function runTurnAdvance(room, env, hooks, { manual = false, force = false,
     tf.companionRound = tf.round;
     resetTurnRound(room, "forced");
     return { triggered: true, advanced: true, reason: "forced", companionActed: false };
+  }
+  // 與手動 "ai" op 共用 aiTurn claim：AI 回應中不推進、不標記失敗，等它結束後下次觸發再試
+  if (aiTurnClaim(room)) {
+    return { triggered: false, advanced: false, reason: "ai-in-flight", status: 409, error: "AI 正在回應中，請稍候" };
   }
   if (!manual && !tf.settings.autoAdvance) {
     // 自動推進關閉：隊友仍可自動行動，之後停在 dm 等房主
@@ -2211,8 +2257,12 @@ async function runTurnAdvance(room, env, hooks, { manual = false, force = false,
         return failAdvance("rate-limited", `✦ 全員已行動，但自動推進太頻繁（最小間隔 ${Math.round(minMs / 1000)} 秒）。請房主手動推進或稍後再試。`);
       }
     }
-    companionActed = (await maybeCompanionTurn(room, env, hooks)).acted;
+    const companionRes = await maybeCompanionTurn(room, env, hooks);
+    companionActed = companionRes.acted;
     tf = room.turnFlow; // adopt 後重讀，避免寫到舊 turnFlow 物件
+    if (companionRes.reason === "ai-in-flight") {
+      return { triggered: false, advanced: false, reason: "ai-in-flight", status: 409, error: "AI 正在回應中，請稍候", companionActed };
+    }
     if (!room.aiDm) {
       // 真人 DM：手動推進才換回合；自動觸發只讓隊友行動後停在 dm
       if (manual) {
@@ -2226,6 +2276,9 @@ async function runTurnAdvance(room, env, hooks, { manual = false, force = false,
     const names = turnWaitingPlayers(room).map((p) => playerTurnLabel(room, p).name).join("、");
     const res = await aiTurn(room, env, "dm", `所有玩家（${names}）已行動完畢（第 ${tf.round} 回合）。請裁定他們行動的結果、敘事推進到下一回合，需要檢定時明確說出檢定種類與 DC，不要替玩家決定行動；最後提示玩家接下來可以做什麼。`, hooks);
     tf = room.turnFlow;
+    if (!res.ok && res.reason === "ai-in-flight") {
+      return { triggered: false, advanced: false, reason: "ai-in-flight", status: 409, error: "AI 正在回應中，請稍候", companionActed };
+    }
     if (!res.ok) {
       return failAdvance(res.reason || "ai-failed", `✦ 全員已行動，但 AI DM 自動推進失敗（${res.error}）。本回合不再自動重試，請房主手動推進。`);
     }
@@ -3528,7 +3581,8 @@ export async function handleRoomOp(room, op, body, env, hooks) {
       if (mode === "companion" && !room.aiCompanion) return { room, status: 400, data: { error: "尚未加入 AI 隊友（房主可在「設定」分頁加入）" } };
       const res = await aiTurn(room, env, mode, clampStr(body.prompt || "請推進劇情", 500), hooks);
       if (!res.ok) {
-        return { room, status: res.status, data: { error: res.error, ...(res.aiConfigured === false ? { aiConfigured: false } : {}) } };
+        // 409 互斥：不落盤舊快照，避免蓋掉正在回應的那次 AI 結算
+        return { room, noPersist: res.reason === "ai-in-flight", status: res.status, data: { error: res.error, ...(res.aiConfigured === false ? { aiConfigured: false } : {}) } };
       }
       if (mode === "dm") {
         await recordForLinkedPlayers(env, room, (acct) => {
