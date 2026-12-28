@@ -874,18 +874,23 @@ function economyFor(room, playerId) {
 export function maybeAutoAwardEncounterXp(room) {
   const c = room.combat;
   if (!c?.active || c.xpAwarded || room._xpAwarding) return false;
-  const npcs = (c.entries || []).filter((e) => e.isNpc);
-  if (!npcs.length || !npcs.every((e) => e.hp <= 0)) return false;
+  // 「全倒」只看敵對怪物，友善 NPC 存活不擋結算、被打倒也不給 XP
+  const hostiles = (c.entries || []).filter((e) => e.isNpc && !isFriendlyNpcEntry(room, e));
+  if (!hostiles.length || !hostiles.every((e) => e.hp <= 0)) return false;
+  if (!Array.isArray(c.xpAwardedIds)) c.xpAwardedIds = [];
+  const unawarded = hostiles.filter((e) => !c.xpAwardedIds.includes(e.id));
+  if (!unawarded.length) { c.xpAwarded = true; return false; }
   room._xpAwarding = true;
   try {
     c.xpAwarded = true;
-    const encounterXp = npcs.reduce((sum, e) => sum + crToXp(e.cr), 0);
+    c.xpAwardedIds.push(...unawarded.map((e) => e.id));
+    const encounterXp = unawarded.reduce((sum, e) => sum + crToXp(e.cr), 0);
     const living = (room.characters || []).filter((ch) => ch.hp > 0);
     if (encounterXp > 0 && living.length) {
       const share = Math.floor(encounterXp / living.length);
       let remainder = encounterXp - share * living.length;
       const grantSummaries = living.map((ch) => grantXp(room, ch, share + (remainder-- > 0 ? 1 : 0)));
-      systemMsg(room, `✦ 遭遇戰 XP 結算（server 依 SRD CR 表，怪物全數倒下自動結算）：擊敗 ${npcs.map((e) => `${e.name}（CR ${e.cr || 0}，${crToXp(e.cr)} XP）`).join("、")}，共 ${encounterXp} XP，平分給存活角色。${grantSummaries.join("；")}`);
+      systemMsg(room, `✦ 遭遇戰 XP 結算（server 依 SRD CR 表，怪物全數倒下自動結算）：擊敗 ${unawarded.map((e) => `${e.name}（CR ${e.cr || 0}，${crToXp(e.cr)} XP）`).join("、")}，共 ${encounterXp} XP，平分給存活角色。${grantSummaries.join("；")}`);
     }
     return true;
   } finally { room._xpAwarding = false; }
@@ -1152,9 +1157,12 @@ export function applyAiActions(room, actions, opts = {}) {
             characterId: c.id, portraitId: c.portraitId || defaultPortrait(c.ancestry, c.className),
             portraitUrl: c.portraitUrl || null, cr: 0, monsterId: null, attacks: "",
           }));
-          room.combat = { active: true, round: 1, turnIndex: 0, entries: [...party, ...monsterEntries].sort((x, y) => y.initiative - x.initiative) };
+          room.combat = { active: true, round: 1, turnIndex: 0, xpAwarded: false, xpAwardedIds: [], entries: [...party, ...monsterEntries].sort((x, y) => y.initiative - x.initiative) };
           room.turnFlow.actedPlayerIds = [];
         } else {
+          // 增援加入：重新開啟 XP 結算，已發過的 entry id 保留避免重複
+          room.combat.xpAwarded = false;
+          if (!Array.isArray(room.combat.xpAwardedIds)) room.combat.xpAwardedIds = [];
           room.combat.entries.push(...monsterEntries);
           room.combat.entries.sort((x, y) => y.initiative - x.initiative);
           room.combat.turnIndex = Math.min(room.combat.turnIndex, room.combat.entries.length - 1);
@@ -1224,17 +1232,20 @@ export function applyAiActions(room, actions, opts = {}) {
           let qty = isCoin ? gp : clampInt(it.qty, 1, 99, 1);
           if (!isCoin && it.qty !== undefined && Number(it.qty) !== qty) reject(a, `loot qty ${it.qty} 已 clamp 為 ${qty}`, true);
           let value = clampInt(it.value, 0, 999999, 0);
-          if (!isCoin && value > 0) {
-            // 非金幣物品以 value×qty 計入共用預算，超過就減量/降值/略過並記錄
-            const affordable = Math.floor(gpBudget / value);
+          if (!isCoin) {
+            // 非金幣物品以 value×qty 計入共用預算；value=0 以 1 gp 計，避免無限量
+            const unit = Math.max(1, value);
+            const affordable = Math.floor(gpBudget / unit);
             if (affordable <= 0) {
-              if (gpBudget > 0) { value = gpBudget; qty = 1; reject(a, `loot「${name}」價值超過剩餘預算 ${gpBudget}（上限 ${cap}，遭遇最高 CR ${maxCr}），已 clamp 價值為 ${value}`, true); }
+              if (gpBudget > 0 && value > 0) { value = gpBudget; qty = 1; reject(a, `loot「${name}」價值超過剩餘預算 ${gpBudget}（上限 ${cap}，遭遇最高 CR ${maxCr}），已 clamp 價值為 ${value}`, true); gpBudget -= value * qty; }
               else { reject(a, `loot「${name}」超過共用預算上限 ${cap}（遭遇最高 CR ${maxCr}），未發放`, true); continue; }
-            } else if (qty > affordable) {
-              reject(a, `loot「${name}」x${qty} 價值 ${value * qty} 超過剩餘預算 ${gpBudget}（上限 ${cap}），已 clamp 為 x${affordable}`, true);
-              qty = affordable;
+            } else {
+              if (qty > affordable) {
+                reject(a, `loot「${name}」x${qty} 價值 ${unit * qty} 超過剩餘預算 ${gpBudget}（上限 ${cap}），已 clamp 為 x${affordable}`, true);
+                qty = affordable;
+              }
+              gpBudget -= unit * qty;
             }
-            gpBudget -= value * qty;
           }
           room.lootPool.push({ id: uid(), name, kind: isCoin ? "貨幣" : clampStr(it.kind || "奇物", 20), rarity: "普通", qty, value: gp || value, notes: "AI DM 發放", source: "ai" });
           names.push(isCoin ? `${qty} gp` : `${name} x${qty}`);
@@ -3053,7 +3064,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
             attacks: clampStr(e.attacks || (MONSTERS.find((m) => m.id === e.monsterId) || room.customMonsters.find((m) => m.id === e.monsterId) || MONSTERS.find((m) => m.name === clampStr(e.name, 40).replace(/\s+\d+$/, "")))?.attacks || "", 300),
           };
         }).sort((a, b) => b.initiative - a.initiative);
-        room.combat = { active: true, round: 1, turnIndex: 0, entries };
+        room.combat = { active: true, round: 1, turnIndex: 0, xpAwarded: false, xpAwardedIds: [], entries };
         room.lastEncounterMaxCr = Math.max(0, ...entries.filter((e) => e.isNpc).map((e) => e.cr || 0));
         room.turnFlow.actedPlayerIds = [];
         room.turnFlow.attemptedRound = 0;
@@ -3081,8 +3092,9 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         const combatWon = npcs.length >= 1 && npcs.every((e) => e.hp <= 0);
         const noDeath = combatWon && pcs.length >= 1 && pcs.every((e) => e.hp > 0);
         const maxCr = combatWon ? Math.max(0, ...npcs.map((e) => parseFloat(e.cr) || 0)) : 0;
-        const defeated = npcs.filter((e) => e.hp <= 0);
-        const encounterXp = room.combat.xpAwarded ? 0 : defeated.reduce((sum, e) => sum + crToXp(e.cr), 0);
+        const awardedIds = Array.isArray(room.combat.xpAwardedIds) ? room.combat.xpAwardedIds : [];
+        const defeated = npcs.filter((e) => e.hp <= 0 && !isFriendlyNpcEntry(room, e) && !awardedIds.includes(e.id));
+        const encounterXp = defeated.reduce((sum, e) => sum + crToXp(e.cr), 0);
         room.lastEncounterMaxCr = Math.max(0, ...npcs.map((e) => parseFloat(e.cr) || 0));
         if (room.combat.round) room.turnFlow.round = room.combat.round;
         room.combat = { active: false, round: 0, turnIndex: 0, entries: [] };
@@ -3403,7 +3415,8 @@ export async function handleRoomOp(room, op, body, env, hooks) {
           const suffix = count > 1 ? ` ${i + 1}` : "";
           const entry = { id: uid(), name: monster.name + suffix, initiative: 1 + Math.floor(Math.random() * 20), hp: monster.hp, maxHp: monster.hp, ac: monster.ac, conditions: "", isNpc: true, characterId: null, portraitId: MONSTERS.some((m) => m.id === monster.id) ? "monster-" + monster.id : "ai-dm", portraitUrl: null, monsterId: monster.id, cr: monster.cr, attacks: monster.attacks || "" };
           room.lastEncounterMaxCr = Math.max(encounterMaxCr(room), monster.cr || 0);
-          if (!room.combat.active) { autoSnapshot(room, "戰鬥開始前（自動）"); room.combat = { active: true, round: 1, turnIndex: 0, entries: [] }; }
+          if (!room.combat.active) { autoSnapshot(room, "戰鬥開始前（自動）"); room.combat = { active: true, round: 1, turnIndex: 0, xpAwarded: false, xpAwardedIds: [], entries: [] }; }
+          else { room.combat.xpAwarded = false; if (!Array.isArray(room.combat.xpAwardedIds)) room.combat.xpAwardedIds = []; } // 增援加入重新開啟 XP 結算
           room.combat.entries.push(entry);
           const gx = (room.tokens.length * 2) % room.map.cols, gy = Math.floor(room.tokens.length * 2 / room.map.cols) % room.map.rows;
           if (room.tokens.length < 60) room.tokens.push({ id: uid(), label: (monster.name + suffix).slice(0, 20), x: gx, y: gy, color: "#822000", ownerId: player.id, characterId: null, portraitId: MONSTERS.some((m) => m.id === monster.id) ? "monster-" + monster.id : "ai-dm", portraitUrl: null, monsterId: monster.id });
