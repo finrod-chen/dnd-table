@@ -2632,6 +2632,77 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
         await runOp(store, "loot", { token, characterId: charId2, action: "sell", name: "治療藥水" });
         check("賣光清掉所有同名 worldState 記錄", !store.get().worldState.items.some((it) => it.name === "治療藥水" && it.ownerId === charId2));
       }
+
+      // 世界狀態 DM 編輯器：worldEdit 權限/復活/snapshot/audit/rewind/上限/過濾 view
+      {
+        const { worldStateContext: wsCtx } = await import("../src/worker.js");
+        const { store, token } = await makeStore("世界編輯房", true);
+        const hostView = await runOp(store, "view", { token });
+        const npc = hostView.data.room.npcs[0];
+        const joined = await runOp(store, "join", { displayName: "編輯朋友" });
+        const friendToken = joined.data.token;
+        // 非房主 403
+        const denied = await runOp(store, "directorTools", { token: friendToken, action: "worldEdit", kind: "location", op: "upsert", name: "偷改地點" });
+        check("非房主 worldEdit 回 403", denied.status === 403 && !store.get().worldState.locations.some((l) => l.name === "偷改地點"));
+        // 先登記死亡 NPC + 地點/陣營/物品，再復活
+        let res = await runOp(store, "directorTools", { token, action: "worldEdit", kind: "npc", op: "upsert", npcId: npc.id, alive: false, location: "沉鐘塔", notes: "DM 秘密筆記" });
+        check("worldEdit 登記死亡 NPC", res.status === 200 && store.get().worldState.npcs[npc.id].alive === false);
+        await runOp(store, "directorTools", { token, action: "worldEdit", kind: "location", op: "upsert", name: "沉鐘塔", discovered: true, notes: "塔頂有鐘" });
+        await runOp(store, "directorTools", { token, action: "worldEdit", kind: "location", op: "upsert", name: "秘密地窖", discovered: false, notes: "未發現" });
+        await runOp(store, "directorTools", { token, action: "worldEdit", kind: "faction", op: "upsert", name: "守鐘人", reputation: 99, notes: "陣營筆記" });
+        check("worldEdit 陣營聲望 clamp +5", store.get().worldState.factions[0].reputation === 5);
+        await runOp(store, "directorTools", { token, action: "worldEdit", kind: "item", op: "upsert", name: "沉鐘鑰匙", ownerType: "party", ownerId: "party" });
+        const tower = store.get().worldState.locations.find((l) => l.name === "沉鐘塔");
+        await runOp(store, "directorTools", { token, action: "worldEdit", kind: "currentLocation", op: "upsert", currentLocationId: tower.id });
+        check("worldEdit 設定目前地點", store.get().worldState.currentLocationId === tower.id);
+        const badCurrent = await runOp(store, "directorTools", { token, action: "worldEdit", kind: "currentLocation", op: "upsert", currentLocationId: "不存在" });
+        check("worldEdit 目前地點不存在回 400", badCurrent.status === 400 && store.get().worldState.currentLocationId === tower.id);
+        // 戰鬥中倒下單位復活：不動 combat、回提示
+        const seeded = clone(store.get());
+        seeded.combat = { active: true, round: 1, turnIndex: 0, entries: [{ id: "e-npc", name: npc.name, isNpc: true, hp: 0, maxHp: 10, ac: 12, initiative: 10 }] };
+        store.set(seeded);
+        const snapsBefore = store.get().snapshots.length;
+        res = await runOp(store, "directorTools", { token, action: "worldEdit", kind: "npc", op: "upsert", npcId: npc.id, alive: true });
+        const afterRevive = store.get();
+        check("復活 NPC alive + snapshot + audit(dm)", res.status === 200 && afterRevive.worldState.npcs[npc.id].alive === true
+          && afterRevive.snapshots.length === snapsBefore + 1
+          && afterRevive.snapshots.at(-1).label === "DM 編輯世界狀態" && afterRevive.snapshots.at(-1).auto === true
+          && afterRevive.actionAudit.at(-1).source === "dm" && afterRevive.actionAudit.at(-1).summary.includes("復活"));
+        check("復活戰鬥中倒下 NPC 不動 combat 並附提示", res.data.hint === "戰鬥中的單位需另外處理"
+          && afterRevive.combat.entries[0].hp === 0);
+        // rewind 還原編輯前（死亡）狀態
+        const snapId = afterRevive.snapshots.at(-1).id;
+        res = await runOp(store, "directorTools", { token, action: "rewind", snapshotId: snapId });
+        check("rewind 還原 worldEdit 前狀態", res.status === 200 && store.get().worldState.npcs[npc.id].alive === false);
+        // 刪除目前地點清 currentLocationId
+        res = await runOp(store, "directorTools", { token, action: "worldEdit", kind: "location", op: "delete", id: tower.id });
+        check("刪除目前地點清掉 currentLocationId", res.status === 200 && store.get().worldState.currentLocationId === null
+          && !store.get().worldState.locations.some((l) => l.id === tower.id));
+        // 超過上限 400（陣營 20）
+        const full = clone(store.get());
+        full.worldState.factions = Array.from({ length: 20 }, (_, i) => ({ id: `ff${i}`, name: `滿陣營${i}`, reputation: 0, notes: "" }));
+        store.set(full);
+        res = await runOp(store, "directorTools", { token, action: "worldEdit", kind: "faction", op: "upsert", name: "第二十一陣營" });
+        check("worldEdit 超過上限回 400 中文錯誤", res.status === 400 && /上限 20/.test(res.data.error)
+          && store.get().worldState.factions.length === 20);
+        // 非房主 view 過濾：無 notes、無未發現地點；房主完整；context 不受影響
+        const friendView = await runOp(store, "view", { token: friendToken });
+        const fws = friendView.data.room.worldState;
+        check("非房主 view 看不到 NPC notes 與未發現地點", fws.npcs[npc.id].notes === undefined
+          && !fws.locations.some((l) => l.name === "秘密地窖")
+          && fws.factions.every((f) => f.notes === undefined)
+          && fws.items.some((it) => it.name === "沉鐘鑰匙"));
+        const hostView2 = await runOp(store, "view", { token });
+        const hws = hostView2.data.room.worldState;
+        check("房主 view 看得到完整 worldState", hws.npcs[npc.id].notes === "DM 秘密筆記"
+          && hws.locations.some((l) => l.name === "秘密地窖" && l.notes === "未發現"));
+        const ctxRoom = clone(store.get());
+        ctxRoom.worldState.locations.push({ id: "loc-tower2", name: "沉鐘塔", discovered: true, notes: "塔頂有鐘" });
+        ctxRoom.worldState.currentLocationId = "loc-tower2";
+        ctxRoom.worldState.npcs[npc.id].location = "沉鐘塔";
+        const ctx = wsCtx(ctxRoom);
+        check("worldStateContext 不受 view 過濾影響", ctx.includes("沉鐘塔") && ctx.includes("塔頂有鐘") && ctx.includes(npc.name));
+      }
     }
     globalThis.fetch = realFetch;
   }
