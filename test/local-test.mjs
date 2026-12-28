@@ -1565,7 +1565,14 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
 
 // ---- Server 擁有數字 A-D：attack 結算 / rejected 回饋 / 庫內鎖值 / loot·xp 上限 ----
 {
-  const { parseAiActions, applyAiActions, parseMonsterAttacks, crToXp, lootGpCapForCr, aiXpCap } = await import("../src/worker.js");
+  const { parseAiActions, applyAiActions, parseMonsterAttacks, crToXp, lootGpCapForCr, aiXpCap, narrationContradiction } = await import("../src/worker.js");
+  // flaky 修復回歸：結算與上一則 AI 敘事同毫秒，守衛仍須觸發（序號判斷，不靠時間戳）
+  const sameMs = "2026-12-28T02:00:00.000Z";
+  const guardRoom = { messages: [{ kind: "ai", at: sameMs, text: "先擲攀爬。" }, { kind: "roll", at: sameMs, text: "攀爬失敗" }],
+    pendingRolls: [{ status: "done", success: false, resolvedAt: sameMs, resolvedAfterMsg: 2, characterName: "阿嵐", label: "攀爬", dc: 30, result: 5 }] };
+  check("敘事守衛同毫秒仍觸發（序號判斷）", !!narrationContradiction(guardRoom, "你成功命中落腳點！"));
+  guardRoom.messages.push({ kind: "ai", at: sameMs, text: "攀爬失敗，你滑了下來。" });
+  check("敘事守衛已被後續敘事消化則不觸發", narrationContradiction(guardRoom, "你成功命中落腳點！") === null);
   const realRandom = Math.random;
   const mkRoom = () => ({
     players: [{ id: "p1", displayName: "玩家一", isHost: true }],

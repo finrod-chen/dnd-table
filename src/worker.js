@@ -1222,11 +1222,20 @@ export function applyAiActions(room, actions, opts = {}) {
   }
   return { applied, rejected, summaries };
 }
-function narrationContradiction(room, text) {
+export function narrationContradiction(room, text) {
   const done = [...(room.pendingRolls || [])].reverse().find((r) => r.status === "done");
   if (!done || !done.resolvedAt) return null;
-  const lastAiAt = [...(room.messages || [])].reverse().find((m) => m.kind === "ai")?.at;
-  if (lastAiAt && done.resolvedAt <= lastAiAt) return null; // 舊檢定不干擾新敘事，降低誤判
+  // 用訊息序號判斷檢定是否已被後續 AI 敘事消化，不靠毫秒時間戳（同毫秒會誤判為舊檢定）。
+  const msgs = room.messages || [];
+  let lastAiIdx = -1;
+  for (let i = msgs.length - 1; i >= 0; i--) { if (msgs[i].kind === "ai") { lastAiIdx = i; break; } }
+  if (Number.isInteger(done.resolvedAfterMsg)) {
+    if (lastAiIdx >= done.resolvedAfterMsg) return null; // 結算後已有 AI 敘事，舊檢定不干擾
+  } else {
+    // 舊房間無序號：嚴格小於才算舊檢定，同毫秒視為剛結算。
+    const lastAiAt = lastAiIdx >= 0 ? msgs[lastAiIdx].at : null;
+    if (lastAiAt && done.resolvedAt < lastAiAt) return null;
+  }
   const t = String(text || "");
   if (done.success === false && /(成功|命中|擊中|打中)/.test(t) && !/(沒有命中|未命中|沒打中|沒有成功|未能|失敗|落空)/.test(t)) return done;
   if (done.success === true && /(檢定失敗|攻擊落空|落空|閃開了攻擊|沒有命中|未命中)/.test(t)) return done;
@@ -2919,6 +2928,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         const prec = { id: uid(), at: now(), author: pr.characterName, label: pr.label, characterId: pch?.id || null, portraitId: pch?.portraitId || null, portraitUrl: pch?.portraitUrl || null, ...rr };
         room.rolls.push(prec);
         room.messages.push({ id: uid(), at: now(), author: pr.characterName, kind: "roll", text: `✦ ${pr.label}：d20 擲出 [${rr.dice.join(", ")}]${rr.modifier ? (rr.modifier > 0 ? " +" : " ") + rr.modifier : ""} = ${rr.total}（DC ${pr.dc}，${pr.success ? "成功" : "失敗"}）`, characterId: prec.characterId, portraitId: prec.portraitId, portraitUrl: prec.portraitUrl });
+        pr.resolvedAfterMsg = room.messages.length; // 敘事守衛用序號判斷新舊，避免同毫秒誤判
         touch();
         return { room, status: 200, data: { roll: prec, pendingRoll: pr, room: publicView(room, player.id) } };
       }
