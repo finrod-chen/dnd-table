@@ -2509,6 +2509,37 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
           && intro.text.includes("隊伍狀態：阿嵐 HP 9/14") && intro.text.includes("可行的下一步")
           && intro.text.includes("找出沉鐘下落") && store.get()._introInFlight === false, JSON.stringify(store.get().messages.slice(-3)) + " failures=" + store.get().introFailures);
       }
+      // 回歸：reopen 觸發 intro 後，第一個遊玩 op 不得因仍閒置 >6 小時再觸發一次
+      {
+        const { store, token } = await setupIntroRoom("IntroReopen不重複房");
+        const room = clone(store.get());
+        room.status = "closed"; room.closedAt = new Date().toISOString();
+        room.lastActivityAt = Date.now() - 7 * 3600_000;
+        store.set(room);
+        handlers = [() => jsonRes("reopen 後的開場提要。")];
+        await runOp(store, "lifecycle", { token, action: "reopen" });
+        await store.flush();
+        await runOp(store, "message", { token, kind: "chat", text: "reopen 後第一句" });
+        await store.flush();
+        check("reopen 後 message 只有 1 則 recap-intro",
+          store.get().messages.filter((m) => m.kind === "recap-intro").length === 1,
+          JSON.stringify(store.get().messages.filter((m) => m.kind === "recap-intro").map((m) => m.text)));
+      }
+      // 回歸：閒置 6 小時後 join 觸發 intro，第一個遊玩 op 不得再觸發一次
+      {
+        const { store, token } = await setupIntroRoom("IntroJoin不重複房");
+        const room = clone(store.get());
+        room.lastActivityAt = Date.now() - 7 * 3600_000;
+        store.set(room);
+        handlers = [() => jsonRes("join 後的開場提要。")];
+        await runOp(store, "join", { displayName: "閒置後朋友" });
+        await store.flush();
+        await runOp(store, "message", { token, kind: "chat", text: "join 後第一句" });
+        await store.flush();
+        check("閒置 join 後 message 只有 1 則 recap-intro",
+          store.get().messages.filter((m) => m.kind === "recap-intro").length === 1,
+          JSON.stringify(store.get().messages.filter((m) => m.kind === "recap-intro").map((m) => m.text)));
+      }
       // 閒置未滿 6 小時不觸發、超過觸發；join/ttsReserve 不更新 lastActivityAt
       {
         const { store, token } = await setupIntroRoom("IntroIdle房");
@@ -2597,7 +2628,7 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
         const owned = store.get().worldState.items.filter((it) => it.name === "治療藥水" && it.ownerType === "character" && it.ownerId === charId2);
         check("商店買的物品登記 worldState", owned.length === 2);
         await runOp(store, "loot", { token, characterId: charId2, action: "sell", name: "治療藥水" });
-        check("賣一瓶未賣光記錄保留", store.get().worldState.items.filter((it) => it.name === "治療藥水").length === 2);
+        check("賣一瓶未賣光刪一筆記錄", store.get().worldState.items.filter((it) => it.name === "治療藥水").length === 1);
         await runOp(store, "loot", { token, characterId: charId2, action: "sell", name: "治療藥水" });
         check("賣光清掉所有同名 worldState 記錄", !store.get().worldState.items.some((it) => it.name === "治療藥水" && it.ownerId === charId2));
       }

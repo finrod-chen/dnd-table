@@ -2473,6 +2473,8 @@ function scheduleIntro(room, env, hooks) {
   room._introInFlight = true;
   room._introStartedAt = Date.now();
   room._introClaimId = claimId;
+  // 排程成功即刷新 lastActivityAt：reopen/join 觸發後，第一個遊玩 op 不會因仍閒置 >6 小時再觸發一次
+  room.lastActivityAt = Date.now();
   const task = async () => {
     if (!hooks?.load) {
       try { return await generateIntro(room, env, { hooks, claimId }); } catch { return { ok: false, skipped: true }; }
@@ -4446,6 +4448,9 @@ async function handleRoomOpInner(room, op, body, env, hooks) {
           ch.equipmentItems = ch.equipmentItems.filter((x) => x !== found);
           // 整疊賣光：清掉該角色所有同名 worldState 記錄（買多次會有多筆）
           room.worldState.items = room.worldState.items.filter((it) => !(it.name === name && it.ownerType === "character" && it.ownerId === ch.id));
+        } else {
+          // 部分賣出：刪一筆該角色同名 worldState 記錄，與背包數量同步
+          removeWorldItem(room, (it) => it.name === name && it.ownerType === "character" && it.ownerId === ch.id);
         }
         ch.currency.gp = Math.min(999999, (ch.currency.gp || 0) + price);
         ch.inventory = ch.equipmentItems.map((x) => `${x.name} x${x.qty}`).join("、").slice(0, 500);
