@@ -2280,6 +2280,116 @@ check("戰鬥勝利自動擲戰利品", r.data.room.lootPool.length > poolBefore
         && store.get().messages.some((m) => m.text.includes("重擲期間的並發訊息"))
         && store.get().messages.find((m) => m.id === "ai-msg-reroll").text === "新敘事。");
     }
+    // 17) 世界狀態：npc/location/faction/item actions、死亡鎖定、undo、context 上限、並發合併
+    {
+      const { applyAiActions: applyWs, worldStateContext, validNpcNames } = await import("../src/worker.js");
+      const { store, token } = await makeStore("世界狀態房", true);
+      const view = await runOp(store, "view", { token });
+      const npc = view.data.room.npcs[0];
+      check("validNpcNames 含劇本 NPC", validNpcNames(store.get()).includes(npc.name));
+      let room = clone(store.get());
+      let res = applyWs(room, [
+        { type: "location_update", name: "霧汐港碼頭", discovered: true, setCurrent: true, note: "潮濕的石階" },
+        { type: "npc_update", name: npc.name, location: "霧汐港碼頭", dispositionDelta: 5, note: "在碼頭徘徊" },
+        { type: "faction_update", name: "守鐘人", reputationDelta: 1 },
+        { type: "loot", items: [{ name: "沉鐘鑰匙", qty: 1, value: 10 }] },
+      ]);
+      check("worldState 四 action 結算", res.applied.length === 4
+        && room.worldState.locations[0].name === "霧汐港碼頭"
+        && room.worldState.currentLocationId === room.worldState.locations[0].id
+        && room.worldState.npcs[npc.id].location === "霧汐港碼頭"
+        && room.npcDialogues[npc.id].disposition === 1
+        && res.rejected.some((r) => r.partial && r.reason.includes("dispositionDelta"))
+        && room.worldState.factions[0].reputation === 1
+        && room.worldState.items.some((it) => it.name === "沉鐘鑰匙" && it.ownerType === "party"),
+        JSON.stringify(res.rejected));
+      // item_transfer：from 不對 hard reject；正確 from 可轉交；不存在物品不憑空生成
+      res = applyWs(room, [{ type: "item_transfer", item: "沉鐘鑰匙", from: npc.name, to: "隊伍" }]);
+      check("item_transfer from 不對被拒絕", res.applied.length === 0 && res.rejected.some((r) => !r.partial && r.reason.includes("目前屬於"))
+        && room.worldState.items[0].ownerType === "party");
+      res = applyWs(room, [
+        { type: "item_transfer", item: "沉鐘鑰匙", from: "隊伍", to: npc.name },
+        { type: "item_transfer", item: "不存在的神器", from: "隊伍", to: npc.name },
+      ]);
+      check("item_transfer 正確轉交且不憑空生成", res.applied.length === 1
+        && room.worldState.items[0].ownerType === "npc" && room.worldState.items[0].ownerId === npc.id
+        && res.rejected.some((r) => r.reason.includes("不能憑空生成")));
+      // 未知 NPC hard reject 附正確名稱
+      res = applyWs(room, [{ type: "npc_update", name: "不存在的人", alive: false }]);
+      check("未知 NPC hard reject 附正確名稱", res.applied.length === 0
+        && res.rejected.some((r) => !r.partial && r.reason.includes(npc.name)));
+      // undo 還原 worldState 與好感度（preState 含兩者）
+      store.set(room);
+      const dispBefore = store.get().npcDialogues[npc.id].disposition;
+      room = clone(store.get());
+      applyWs(room, [{ type: "npc_update", name: npc.name, dispositionDelta: 1, note: "undo 前" }]);
+      store.set(room);
+      check("undo 前好感已變", store.get().npcDialogues[npc.id].disposition === dispBefore + 1);
+      const undoRes = await runOp(store, "directorTools", { token, action: "undoAction" });
+      check("undo 還原 worldState 與好感度", undoRes.status === 200
+        && store.get().npcDialogues[npc.id].disposition === dispBefore
+        && !store.get().worldState.npcs[npc.id].notes.includes("undo 前"));
+      // 死亡鎖定：不能復活/移動/改好感，只能加 note；不能對話
+      room = clone(store.get());
+      applyWs(room, [{ type: "npc_update", name: npc.name, alive: false }]);
+      res = applyWs(room, [
+        { type: "npc_update", name: npc.name, alive: true },
+        { type: "npc_update", name: npc.name, location: "別處" },
+        { type: "npc_update", name: npc.name, dispositionDelta: 1 },
+        { type: "npc_update", name: npc.name, note: "遺體在碼頭" },
+      ]);
+      check("死亡 NPC 不能復活或移動、只能加 note", room.worldState.npcs[npc.id].alive === false
+        && room.worldState.npcs[npc.id].location === "霧汐港碼頭"
+        && room.worldState.npcs[npc.id].notes.includes("遺體在碼頭")
+        && res.rejected.filter((r) => !r.partial).length === 3, JSON.stringify(res.rejected));
+      store.set(room);
+      const talkDead = await runOp(store, "npcDialogue", { token, action: "talk", npcId: npc.id, text: "你還好嗎" });
+      check("死亡 NPC 不能對話回 400", talkDead.status === 400 && talkDead.data.error.includes("已死亡"));
+      // recap npcNotes 死亡前綴
+      seedMessages(store, 3);
+      handlers = [() => jsonRes(recapJson("死亡 summary。", { npcNotes: [{ name: npc.name, note: "死於碼頭" }] }))];
+      const recapRes = await runOp(store, "recap", { token, action: "generate" });
+      check("recap 死亡 NPC 筆記加前綴", recapRes.status === 200
+        && store.get().storyMemory.npcNotes.includes(`${npc.name}：（已死亡）死於碼頭`),
+        store.get().storyMemory.npcNotes);
+      // context 長度上限：塞滿陣營/物品/死亡名單仍 <=800
+      room = clone(store.get());
+      room.worldState.factions = Array.from({ length: 20 }, (_, i) => ({ id: `f${i}`, name: `陣營${i}很長的名字`, reputation: 5, notes: "" }));
+      room.worldState.items = Array.from({ length: 100 }, (_, i) => ({ id: `i${i}`, name: `重要物品${i}`, ownerType: "party", ownerId: "party" }));
+      const ctx = worldStateContext(room);
+      check("worldState context 不超過 800 字", ctx.length <= 800 && ctx.includes("世界狀態"), `len=${ctx.length}`);
+      // 未知 NPC 觸發重試，retry context 附 validNpcNames，修正後套用
+      const npc2 = view.data.room.npcs[1];
+      let retryCtx = "";
+      handlers = [
+        () => jsonRes("敘事。\n```actions\n" + JSON.stringify([{ type: "npc_update", name: "打錯的名字", note: "x" }]) + "\n```"),
+        (body) => { retryCtx = body.context; return jsonRes("修正敘事。\n```actions\n" + JSON.stringify([{ type: "npc_update", name: npc2.name, note: "重試後登記" }]) + "\n```"); },
+      ];
+      const retryRes = await runOp(store, "ai", { token, mode: "dm", prompt: "推進" });
+      check("未知 NPC hard reject 觸發重試並附正確名稱", retryRes.status === 200
+        && retryCtx.includes("正確 NPC 名稱") && retryCtx.includes(npc2.name)
+        && store.get().worldState.npcs[npc2.id].notes.includes("重試後登記"));
+      // aiTurn reload-merge：AI 期間並發改 worldState 不遺失，actions 套在最新狀態
+      handlers = [() => {
+        const concurrent = clone(store.get());
+        concurrent.worldState.factions.push({ id: "conc-fac", name: "並發陣營", reputation: 2, notes: "" });
+        store.set(concurrent);
+        return jsonRes("推進。\n```actions\n" + JSON.stringify([{ type: "faction_update", name: "守鐘人", reputationDelta: 1 }]) + "\n```");
+      }];
+      const concRes = await runOp(store, "ai", { token, mode: "dm", prompt: "推進" });
+      check("aiTurn 並發 worldState 修改不遺失", concRes.status === 200
+        && store.get().worldState.factions.some((f) => f.name === "並發陣營")
+        && store.get().worldState.factions.some((f) => f.name === "守鐘人"));
+      // 圖片 API fetch 帶 90 秒 timeout signal（generations；edits/artifact 共用同一寫法）
+      let imgSignal = null;
+      globalThis.fetch = async (url, opts) => {
+        imgSignal = opts.signal;
+        return new Response(JSON.stringify({ data: [{ b64_json: "iVBORw0KGgo=" }] }), { headers: { "content-type": "application/json" } });
+      };
+      const envImg = { ...env, IMAGE_PROVIDER: "openai-compatible", IMAGE_BASE_URL: "https://img.example.invalid/v1", IMAGE_MODEL: "img-model", IMAGE_API_KEY: "k" };
+      const sceneRes = await runOp(store, "scene", { token, kind: "scene", prompt: "碼頭" }, envImg);
+      check("圖片 API fetch 帶 AbortSignal timeout", sceneRes.status === 200 && imgSignal instanceof AbortSignal);
+    }
     globalThis.fetch = realFetch;
   }
 
