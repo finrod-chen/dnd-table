@@ -704,6 +704,7 @@ async function downloadMartArtifact(env, url) {
   }
   const res = await fetch(parsed.toString(), {
     headers: { authorization: `Bearer ${imageApiKey(env)}`, accept: "image/*" },
+    signal: AbortSignal.timeout(90_000), // 逾時視為圖片失敗（呼叫端 catch 改程序生成圖）
   });
   if (!res.ok) throw new Error(`MartLLM artifact 下載回應 ${res.status}`);
   const declared = Number(res.headers.get("content-length") || 0);
@@ -760,6 +761,7 @@ async function callImage(env, prompt, kind, room = null) {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${imageApiKey(env)}` },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(90_000), // images/generations 與 images/edits 共用；逾時視為失敗
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -934,6 +936,118 @@ function targetHint(room) {
   const names = validUnitNames(room);
   return names.length ? `；正確單位名稱：${names.join("、")}` : "";
 }
+export function validNpcNames(room) {
+  return [...new Set(npcCatalog(room).map((n) => n.name).filter(Boolean))];
+}
+// ---- 世界狀態（NPC 生死/地點/陣營/物品歸屬）：server 權威登記，模型只能用 action 改 ----
+// 好感度沿用 room.npcDialogues[npcId].disposition（-5~+5），worldState 不另建第二套。
+export function defaultWorldState() {
+  return { npcs: {}, locations: [], currentLocationId: null, factions: [], items: [] };
+}
+function normalizeWorldState(room) {
+  const ws = (room.worldState && typeof room.worldState === "object" && !Array.isArray(room.worldState))
+    ? room.worldState : defaultWorldState();
+  const npcs = {};
+  if (ws.npcs && typeof ws.npcs === "object" && !Array.isArray(ws.npcs)) {
+    for (const [id, v] of Object.entries(ws.npcs).slice(0, 100)) {
+      if (!v || typeof v !== "object") continue;
+      npcs[clampStr(id, 80)] = {
+        alive: v.alive !== false,
+        location: clampStr(v.location, 80),
+        notes: clampStr(v.notes, 500),
+      };
+    }
+  }
+  const seenLoc = new Set();
+  const locations = (Array.isArray(ws.locations) ? ws.locations : []).slice(0, 50)
+    .map((l) => ({
+      id: clampStr(l?.id, 80) || uid(), name: clampStr(l?.name, 80).trim(),
+      discovered: !!l?.discovered, notes: clampStr(l?.notes, 500),
+    }))
+    .filter((l) => l.name && !seenLoc.has(l.name) && seenLoc.add(l.name));
+  const seenFac = new Set();
+  const factions = (Array.isArray(ws.factions) ? ws.factions : []).slice(0, 20)
+    .map((f) => ({
+      id: clampStr(f?.id, 80) || uid(), name: clampStr(f?.name, 80).trim(),
+      reputation: clampInt(f?.reputation, -5, 5, 0), notes: clampStr(f?.notes, 500),
+    }))
+    .filter((f) => f.name && !seenFac.has(f.name) && seenFac.add(f.name));
+  const items = (Array.isArray(ws.items) ? ws.items : []).slice(0, 100)
+    .map((it) => ({
+      id: clampStr(it?.id, 80) || uid(), name: clampStr(it?.name, 80).trim(),
+      ownerType: ["character", "npc", "location", "party"].includes(it?.ownerType) ? it.ownerType : "party",
+      ownerId: clampStr(it?.ownerId, 80) || "party",
+    }))
+    .filter((it) => it.name);
+  room.worldState = {
+    npcs, locations, factions, items,
+    currentLocationId: locations.some((l) => l.id === ws.currentLocationId) ? ws.currentLocationId : null,
+  };
+  return room.worldState;
+}
+function worldNpc(room, npc) {
+  const ws = room.worldState;
+  if (!ws.npcs[npc.id]) ws.npcs[npc.id] = { alive: true, location: "", notes: "" };
+  return ws.npcs[npc.id];
+}
+function findWorldLocation(room, name, create = false) {
+  const q = clampStr(name, 80).trim();
+  if (!q) return null;
+  let loc = room.worldState.locations.find((l) => l.name === q);
+  if (!loc && create && room.worldState.locations.length < 50) {
+    loc = { id: uid(), name: q, discovered: false, notes: "" };
+    room.worldState.locations.push(loc);
+  }
+  return loc || null;
+}
+function appendNote(old, note, max = 500) {
+  const n = clampStr(note, max).trim();
+  if (!n) return clampStr(old, max);
+  const joined = old ? `${old}；${n}` : n;
+  return joined.length > max ? joined.slice(joined.length - max) : joined;
+}
+function ownerLabel(room, ownerType, ownerId) {
+  if (ownerType === "party") return "隊伍";
+  if (ownerType === "character") return room.characters.find((c) => c.id === ownerId)?.name || ownerId;
+  if (ownerType === "npc") return npcCatalog(room).find((n) => n.id === ownerId)?.name || ownerId;
+  if (ownerType === "location") return room.worldState.locations.find((l) => l.id === ownerId)?.name || ownerId;
+  return ownerId;
+}
+function resolveOwner(room, spec) {
+  const q = clampStr(typeof spec === "object" && spec ? (spec.name ?? spec.id ?? spec.ownerId) : spec, 80).trim();
+  if (!q) return null;
+  if (q === "party" || q === "隊伍") return { ownerType: "party", ownerId: "party", label: "隊伍" };
+  const ch = room.characters.find((c) => c.name === q || c.id === q);
+  if (ch) return { ownerType: "character", ownerId: ch.id, label: ch.name };
+  const npc = npcCatalog(room).find((n) => n.name === q || n.id === q);
+  if (npc) return { ownerType: "npc", ownerId: npc.id, label: npc.name };
+  const loc = room.worldState.locations.find((l) => l.name === q || l.id === q);
+  if (loc) return { ownerType: "location", ownerId: loc.id, label: loc.name };
+  return null;
+}
+export function worldStateContext(room) {
+  ensureRoomShape(room);
+  const ws = room.worldState;
+  const catalog = npcCatalog(room);
+  const byId = new Map(catalog.map((n) => [n.id, n]));
+  const current = ws.locations.find((l) => l.id === ws.currentLocationId) || null;
+  const parts = [];
+  if (current) parts.push(`目前地點：${current.name}${current.notes ? `（${current.notes}）` : ""}`);
+  if (current) {
+    const here = Object.entries(ws.npcs)
+      .filter(([, v]) => v.location === current.name)
+      .map(([id, v]) => `${byId.get(id)?.name || id}（${v.alive ? "存活" : "已死亡"}，好感 ${clampInt(room.npcDialogues[id]?.disposition, -5, 5, 0)}）`);
+    if (here.length) parts.push(`此地 NPC：${here.join("、")}`);
+  }
+  if (ws.factions.length) parts.push(`陣營聲望：${ws.factions.map((f) => `${f.name} ${f.reputation > 0 ? "+" : ""}${f.reputation}`).join("、")}`);
+  const dead = Object.entries(ws.npcs).filter(([, v]) => !v.alive).map(([id]) => byId.get(id)?.name || id);
+  if (dead.length) parts.push(`已死亡 NPC：${dead.join("、")}`);
+  const partyItems = ws.items.filter((it) => it.ownerType === "party").map((it) => it.name);
+  if (partyItems.length) parts.push(`隊伍重要物品：${partyItems.join("、")}`);
+  if (!parts.length) return "";
+  const text = `世界狀態：${parts.join("；")}`;
+  return text.length > 800 ? text.slice(0, 799) + "…" : text;
+}
 export function parseMonsterAttacks(attacks) {
   const out = [];
   for (const seg of String(attacks || "").split(/[；;]/)) {
@@ -1075,6 +1189,7 @@ export function applyAiActions(room, actions, opts = {}) {
   const preState = stripLargeData(deepClone({
     characters: room.characters, combat: room.combat, lootPool: room.lootPool,
     quests: room.quests, pendingRolls: room.pendingRolls, rolls: room.rolls,
+    worldState: room.worldState, npcDialogues: room.npcDialogues,
     lastEncounterMaxCr: room.lastEncounterMaxCr || 0,
   }));
   for (const a of list) {
@@ -1247,7 +1362,13 @@ export function applyAiActions(room, actions, opts = {}) {
               gpBudget -= unit * qty;
             }
           }
-          room.lootPool.push({ id: uid(), name, kind: isCoin ? "貨幣" : clampStr(it.kind || "奇物", 20), rarity: "普通", qty, value: gp || value, notes: "AI DM 發放", source: "ai" });
+          const lootItem = { id: uid(), name, kind: isCoin ? "貨幣" : clampStr(it.kind || "奇物", 20), rarity: "普通", qty, value: gp || value, notes: "AI DM 發放", source: "ai" };
+          room.lootPool.push(lootItem);
+          // 新物品只能透過既有 loot 進入世界狀態（隊伍持有），item_transfer 不憑空生成
+          if (!isCoin) {
+            if (room.worldState.items.length < 100) room.worldState.items.push({ id: lootItem.id, name, ownerType: "party", ownerId: "party" });
+            else reject(a, `世界物品已達上限 100，「${name}」未登記進世界狀態`, true);
+          }
           names.push(isCoin ? `${qty} gp` : `${name} x${qty}`);
         }
         if (!names.length) { reject(a, `loot 金幣全數超過上限 ${cap}（遭遇最高 CR ${maxCr}），未發放`); continue; }
@@ -1263,6 +1384,79 @@ export function applyAiActions(room, actions, opts = {}) {
           : [resolveTarget(room, a.target)?.character].filter(Boolean);
         if (!targets.length) { reject(a, `找不到 XP 目標「${clampStr(a.target, 40)}」${targetHint(room)}`); continue; }
         for (const ch of targets) done(a, grantXp(room, ch, amount));
+      } else if (a.type === "npc_update") {
+        const npc = npcCatalog(room).find((n) => n.name === clampStr(a.name, 80).trim());
+        if (!npc) { reject(a, `找不到 NPC「${clampStr(a.name, 80)}」；正確 NPC 名稱：${validNpcNames(room).join("、")}`); continue; }
+        const st = worldNpc(room, npc);
+        const wantsRevive = a.alive === true && !st.alive;
+        const wantsMove = a.location !== undefined && clampStr(a.location, 80).trim() !== st.location;
+        const wantsDisp = a.dispositionDelta !== undefined && Number(a.dispositionDelta) !== 0;
+        if (!st.alive && (wantsRevive || wantsMove || wantsDisp)) {
+          reject(a, `NPC「${npc.name}」已死亡，不能復活、移動或改好感度，只能加 note`); continue;
+        }
+        if (a.alive === undefined && a.location === undefined && a.dispositionDelta === undefined && !clampStr(a.note, 500).trim()) {
+          reject(a, "npc_update 需要 alive/location/dispositionDelta/note 至少一項"); continue;
+        }
+        const changes = [];
+        if (a.alive === false && st.alive) { st.alive = false; changes.push("已死亡"); }
+        if (a.location !== undefined && st.alive) {
+          const locName = clampStr(a.location, 80).trim();
+          if (locName && !findWorldLocation(room, locName, true)) reject(a, `地點已達上限 50，「${locName}」未登記`, true);
+          st.location = locName; changes.push(`位於${locName || "未知地點"}`);
+        }
+        if (a.dispositionDelta !== undefined && st.alive) {
+          const delta = clampInt(a.dispositionDelta, -1, 1, 0);
+          if (Number(a.dispositionDelta) !== delta) reject(a, `dispositionDelta ${a.dispositionDelta} 已 clamp 為 ${delta}（-1~+1）`, true);
+          if (delta) {
+            const thread = room.npcDialogues[npc.id] || { npcId: npc.id, name: npc.name, disposition: 0, messages: [] };
+            thread.disposition = clampInt((thread.disposition || 0) + delta, -5, 5, 0);
+            room.npcDialogues[npc.id] = thread;
+            changes.push(`好感 ${delta > 0 ? "+" : ""}${delta}（現 ${thread.disposition}）`);
+          }
+        }
+        if (clampStr(a.note, 500).trim()) { st.notes = appendNote(st.notes, a.note); changes.push("筆記更新"); }
+        done(a, `NPC「${npc.name}」${changes.join("、") || "無變化"}`);
+      } else if (a.type === "location_update") {
+        const name = clampStr(a.name, 80).trim();
+        if (!name) { reject(a, "location_update 需要 name"); continue; }
+        let loc = findWorldLocation(room, name, false);
+        if (!loc) {
+          if (room.worldState.locations.length >= 50) { reject(a, `地點已達上限 50，「${name}」未建立`); continue; }
+          loc = findWorldLocation(room, name, true);
+        }
+        if (a.discovered !== undefined) loc.discovered = !!a.discovered;
+        if (clampStr(a.note, 500).trim()) loc.notes = appendNote(loc.notes, a.note);
+        if (a.setCurrent) { room.worldState.currentLocationId = loc.id; loc.discovered = true; }
+        done(a, `地點「${loc.name}」${a.setCurrent ? "設為目前地點" : "更新"}${loc.discovered ? "（已探索）" : ""}`);
+      } else if (a.type === "faction_update") {
+        const name = clampStr(a.name, 80).trim();
+        if (!name) { reject(a, "faction_update 需要 name"); continue; }
+        let fac = room.worldState.factions.find((f) => f.name === name);
+        if (!fac) {
+          if (room.worldState.factions.length >= 20) { reject(a, `陣營已達上限 20，「${name}」未建立`); continue; }
+          fac = { id: uid(), name, reputation: 0, notes: "" };
+          room.worldState.factions.push(fac);
+        }
+        if (a.reputationDelta !== undefined) {
+          const delta = clampInt(a.reputationDelta, -1, 1, 0);
+          if (Number(a.reputationDelta) !== delta) reject(a, `reputationDelta ${a.reputationDelta} 已 clamp 為 ${delta}（-1~+1）`, true);
+          fac.reputation = clampInt(fac.reputation + delta, -5, 5, 0);
+        }
+        if (clampStr(a.note, 500).trim()) fac.notes = appendNote(fac.notes, a.note);
+        done(a, `陣營「${fac.name}」聲望 ${fac.reputation > 0 ? "+" : ""}${fac.reputation}`);
+      } else if (a.type === "item_transfer") {
+        const itemName = clampStr(a.item, 80).trim();
+        const item = room.worldState.items.find((it) => it.name === itemName || it.id === itemName);
+        if (!item) { reject(a, `找不到物品「${itemName}」；物品不能憑空生成，新物品只能透過 loot`); continue; }
+        const from = resolveOwner(room, a.from);
+        const currentLabel = ownerLabel(room, item.ownerType, item.ownerId);
+        if (!from || from.ownerType !== item.ownerType || from.ownerId !== item.ownerId) {
+          reject(a, `物品「${item.name}」目前屬於「${currentLabel}」，與 from「${clampStr(a.from, 80)}」不符`); continue;
+        }
+        const to = resolveOwner(room, a.to);
+        if (!to) { reject(a, `找不到接收者「${clampStr(a.to, 80)}」；可用隊伍、角色名、NPC 名或已登記地點名`); continue; }
+        item.ownerType = to.ownerType; item.ownerId = to.ownerId;
+        done(a, `物品「${item.name}」由${from.label}轉交給${to.label}`);
       } else if (a.type === "quest") {
         const title = clampStr(a.title, 80).trim();
         if (!title) { reject(a, "quest 需要 title"); continue; }
@@ -1369,6 +1563,7 @@ function ensureRoomShape(room) {
   if (!Array.isArray(room.actionAudit)) room.actionAudit = [];
   if (!Number.isFinite(parseFloat(room.lastEncounterMaxCr))) room.lastEncounterMaxCr = 0;
   if (!room.actionEconomy || typeof room.actionEconomy !== "object" || Array.isArray(room.actionEconomy)) room.actionEconomy = {};
+  normalizeWorldState(room);
   seedBeatsAndQuests(room);
   // 原地正規化保持物件參照：推進流程中途呼叫 ensureRoomShape 不可換掉 turnFlow，否則 tf 參照變舊、inFlight 卡死
   if (!room.turnFlow || typeof room.turnFlow !== "object") room.turnFlow = normalizeTurnFlow(room.turnFlow);
@@ -1440,6 +1635,7 @@ function newRoom({ name, hostName, passwordHash, aiDm, scenarioId, discordUrl, _
     npcDialogues: {}, lootPool: [], shopOpen: false, lastEncounterMaxCr: 0,
     snapshots: [], director: { text: "", at: null, pending: false },
     pinnedMemory: [], quests: [], beats: [], pendingRolls: [], actionAudit: [], actionEconomy: {},
+    worldState: defaultWorldState(),
   };
   seedBeatsAndQuests(room, true);
   return room;
@@ -1498,6 +1694,7 @@ function publicView(room, viewerId) {
     pendingRolls: room.pendingRolls,
     actionAudit: isHost ? room.actionAudit.map(({ preState, ...rest }) => rest) : [],
     actionEconomy: refreshActionEconomy(room),
+    worldState: room.worldState,
     adventure: (() => {
       const adv = room.adventure || seedAdventure();
       const strip = (arr) => (arr || []).map((x) => ({ name: x.name, player: x.player, dm: isHost ? x.dm : undefined }));
@@ -1604,13 +1801,14 @@ function buildAiContext(room, mode) {
   const directorText = room.director.pending && room.director.text
     ? `【導演祕密指示】${room.director.text}\n請自然融入本次敘事，不要提及導演指示本身，也不要洩漏這段文字。` : "";
   const pendingText = room.pendingRolls.length ? `待擲/已擲檢定：${room.pendingRolls.slice(-6).map((r) => `${r.characterName}「${r.label}」DC ${r.dc} ${r.status === "done" ? `結果 ${r.result}（${r.success ? "成功" : "失敗"}）` : "待擲"}`).join("；")}` : "";
+  const worldText = worldStateContext(room);
   const combatText = room.combat?.active ? `戰鬥中（第 ${room.combat.round} 輪）：${room.combat.entries.map((e) => `${e.name} HP ${e.hp}/${e.maxHp} AC ${e.ac}${e.conditions ? " " + e.conditions : ""}`).join("；")}` : "";
   const actionsHelp = [
     "結構化結算（重要）：敘事寫完後，如需結算遊戲狀態，在文末附上一個 fenced block，格式 ```actions 後接 JSON 陣列再以 ``` 結尾。可用 type：",
-    'attack{attacker,target,attackName}（攻擊一律用 attack，不要用 damage 自己給數字；命中與傷害由 server 擲骰結算，attackName 用怪物攻擊名如「撕咬」或角色武器名）、request_roll{characterName,label,ability,dc,modifier}（需要檢定時用這個，不要自己編造擲骰結果）、start_encounter{monsters:[{name,count}]} 或 {monsterIds:[...]}（庫內怪物只需給名稱與數量，hp/ac/cr/attacks 由 server 鎖定，不要給數字；只有庫外自訂怪物才給 hp/ac/cr/attacks）、damage{target,dice}（只用於陷阱、法術等非攻擊情境，dice 如 "2d6" 由 server 擲）、heal{target,dice}、condition{target,condition,remove}、loot{items:[{name,qty,gp,value}]}（金幣與物品價值共用同一預算上限，依遭遇最高 CR，超過會被 server clamp）、xp{target 或 "all",amount}（只用於非戰鬥獎勵，上限為隊伍平均等級升級所需 XP 的 25%；戰鬥 XP 由 server 依 CR 結算，不要自己發）、quest{title,detail,status}。',
+    'attack{attacker,target,attackName}（攻擊一律用 attack，不要用 damage 自己給數字；命中與傷害由 server 擲骰結算，attackName 用怪物攻擊名如「撕咬」或角色武器名）、request_roll{characterName,label,ability,dc,modifier}（需要檢定時用這個，不要自己編造擲骰結果）、start_encounter{monsters:[{name,count}]} 或 {monsterIds:[...]}（庫內怪物只需給名稱與數量，hp/ac/cr/attacks 由 server 鎖定，不要給數字；只有庫外自訂怪物才給 hp/ac/cr/attacks）、damage{target,dice}（只用於陷阱、法術等非攻擊情境，dice 如 "2d6" 由 server 擲）、heal{target,dice}、condition{target,condition,remove}、loot{items:[{name,qty,gp,value}]}（金幣與物品價值共用同一預算上限，依遭遇最高 CR，超過會被 server clamp）、xp{target 或 "all",amount}（只用於非戰鬥獎勵，上限為隊伍平均等級升級所需 XP 的 25%；戰鬥 XP 由 server 依 CR 結算，不要自己發）、quest{title,detail,status}、npc_update{name,alive,location,dispositionDelta,note}（name 必須是 NPC 目錄正確名稱；dispositionDelta -1~+1；已死亡 NPC 只能加 note）、location_update{name,discovered,note,setCurrent}、faction_update{name,reputationDelta,note}（reputationDelta -1~+1）、item_transfer{item,from,to}（物品必須已存在且目前屬於 from，from/to 用隊伍、角色名、NPC 名或已登記地點名；不能憑空生成物品，新物品只能透過 loot）。NPC 生死、地點、陣營、物品歸屬一律用 action 改，不要只寫在敘事裡。',
     "數字一律由 server 決定，你只表達意圖。target/attacker 用角色或戰鬥單位的正確名稱。沒有要結算時不要附區塊；區塊外不要提及這些指令。",
   ].join("\n");
-  return `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事與裁定。劇本《${room.adventure.title}》：${room.adventure.playerHandout}\n幕次與 DM 筆記：\n${room.adventure.acts.map((a) => `${a.name}\n玩家面：${a.player}\nDM筆記：${a.dm}`).join("\n")}\nNPC：${(room.adventure.npcs||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n地點：${(room.adventure.locations||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n遭遇：${(room.adventure.encounters||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n鉤子：${(room.adventure.hooks||[]).map((n)=>`${n.player}（DM：${n.dm||""}）`).join("；")}\n隊伍：${party}\n${memoryText}\n${[pinnedText, questText, beatText, pendingText, combatText, directorText].filter(Boolean).join("\n")}\n規則：需要檢定時明確說出檢定種類與 DC，請玩家用站內擲骰，不要自己編造擲骰結果；不要替玩家決定行動。\n${actionsHelp}`;
+  return `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事與裁定。劇本《${room.adventure.title}》：${room.adventure.playerHandout}\n幕次與 DM 筆記：\n${room.adventure.acts.map((a) => `${a.name}\n玩家面：${a.player}\nDM筆記：${a.dm}`).join("\n")}\nNPC：${(room.adventure.npcs||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n地點：${(room.adventure.locations||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n遭遇：${(room.adventure.encounters||[]).map((n)=>`${n.name}：${n.player}（DM：${n.dm||""}）`).join("；")}\n鉤子：${(room.adventure.hooks||[]).map((n)=>`${n.player}（DM：${n.dm||""}）`).join("；")}\n隊伍：${party}\n${memoryText}\n${[pinnedText, questText, beatText, pendingText, combatText, worldText, directorText].filter(Boolean).join("\n")}\n規則：需要檢定時明確說出檢定種類與 DC，請玩家用站內擲骰，不要自己編造擲骰結果；不要替玩家決定行動。\n${actionsHelp}`;
 }
 function aiCallsRemaining(room) {
   const hourAgo = Date.now() - 3600_000;
@@ -1743,7 +1941,7 @@ async function aiTurnInner(room, env, mode, promptText, hooks, claimId = null) {
       // 驗證失敗回饋：把 rejected 原因當 system 訊息丟回模型，最多重試一次。
       const reasons = result.rejected.map((r) => `- ${JSON.stringify(r.action)}：${r.reason}${r.partial ? "（已用 server 數值套用，不要重送這個 action，只需視需要改寫敘事）" : ""}`).join("\n");
       const appliedText = result.summaries.length ? result.summaries.join("；") : "（無）";
-      const retryContext = `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事。數字一律由 server 決定，你只表達意圖：攻擊用 attack{attacker,target,attackName}，庫內怪物只需名稱與數量，damage/heal 用 dice 字串。正確單位名稱（target/attacker 只能用這些）：${validUnitNames(room).join("、") || "（尚無單位）"}。\n【系統驗證失敗】以下 action 被 server 拒絕或修正，原因如下：\n${reasons}`;
+      const retryContext = `你是桌上角色扮演遊戲的主持人（DM），用繁體中文敘事。數字一律由 server 決定，你只表達意圖：攻擊用 attack{attacker,target,attackName}，庫內怪物只需名稱與數量，damage/heal 用 dice 字串。正確單位名稱（target/attacker 只能用這些）：${validUnitNames(room).join("、") || "（尚無單位）"}。正確 NPC 名稱（npc_update 的 name 只能用這些）：${validNpcNames(room).join("、") || "（尚無 NPC）"}。\n【系統驗證失敗】以下 action 被 server 拒絕或修正，原因如下：\n${reasons}`;
       await persistRefreshing(); // 已結算 actions 先落盤，重試 await 期間的並發變更 adopt 後不遺失
       try {
         const retried = await callAI(env, {
@@ -1836,9 +2034,13 @@ function parseRecapJson(raw) {
   return obj;
 }
 // npcNotes 合併：更新過的 NPC 移到最後（最近更新），超長時從最舊的丟，永遠保留最新 NPC。
-function mergeNpcNotes(oldText, notes) {
+function mergeNpcNotes(oldText, notes, deadNames = new Set()) {
   const map = new Map();
-  const setNote = (name, note) => { if (map.has(name)) map.delete(name); map.set(name, note); };
+  const setNote = (name, note) => {
+    if (map.has(name)) map.delete(name);
+    const v = deadNames.has(name) && note && !note.startsWith("（已死亡）") ? `（已死亡）${note}` : note;
+    map.set(name, v);
+  };
   for (const line of String(oldText || "").split("\n")) {
     const m = line.trim().match(/^([^：:]{1,40})[：:]\s*(.+)$/);
     if (m) setNote(m[1].trim(), m[2].trim());
@@ -2016,7 +2218,9 @@ export async function generateRecap(room, env, { trigger = "manual", title = "",
     threads: parsed.threads.slice(0, 20).map((x) => clampStr(x, 200).trim()).filter(Boolean).join("\n").slice(0, 2000)
       || room.storyMemory?.threads || old.threads || "",
     // 以最新房間的 npcNotes 為底合併，期間新增的 NPC 不被舊快照蓋掉；超長丟最舊、留最近更新
-    npcNotes: mergeNpcNotes(room.storyMemory?.npcNotes || old.npcNotes, parsed.npcNotes),
+    npcNotes: mergeNpcNotes(room.storyMemory?.npcNotes || old.npcNotes, parsed.npcNotes,
+      new Set(Object.entries(room.worldState?.npcs || {}).filter(([, v]) => v && v.alive === false)
+        .map(([id]) => npcCatalog(room).find((n) => n.id === id)?.name).filter(Boolean))),
   };
   room.lastRecapAttemptAt = attemptAt;
   room.recapFailures = 0;
@@ -3862,6 +4066,11 @@ export async function handleRoomOp(room, op, body, env, hooks) {
     case "npcDialogue": {
       const npc = npcCatalog(room).find((x) => x.id === body.npcId);
       if (!npc) return { room, status: 404, data: { error: "找不到這位 NPC" } };
+      ensureRoomShape(room);
+      const npcState = room.worldState.npcs[npc.id];
+      if (npcState && npcState.alive === false && body.action !== "setDisposition") {
+        return { room, status: 400, data: { error: `「${npc.name}」已死亡，無法對話` } };
+      }
       let thread = room.npcDialogues[npc.id] || { npcId: npc.id, name: npc.name, disposition: 0, messages: [] };
       room.npcDialogues[npc.id] = thread;
       if (body.action === "dmReply") {
@@ -3902,7 +4111,7 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         return { room, status: 429, data: { error: "本房間 AI 呼叫已達每小時上限", dialogue: thread, room: publicView(room, player.id) } };
       }
       const history = thread.messages.slice(-12).map((m) => `${m.author}：${m.text}`).join("\n");
-      const context = `你是桌上角色扮演遊戲中的 NPC「${npc.name}」，用繁體中文以第一人稱回覆玩家，不要跳出角色，不要替玩家或 DM 做決定。劇本《${room.adventure.title}》。你的背景：${npc.personality}${npc.dm ? `。DM 筆記（不要直接洩漏）：${npc.dm}` : ""}。目前對隊伍的好感度 ${thread.disposition}（-5 敵視到 +5 親近）。回覆第一行必須是 DISPOSITION:+1 或 DISPOSITION:0 或 DISPOSITION:-1（依玩家言行判斷好感變化），第二行起才是你的台詞（100 字內）。`;
+      const context = `你是桌上角色扮演遊戲中的 NPC「${npc.name}」，用繁體中文以第一人稱回覆玩家，不要跳出角色，不要替玩家或 DM 做決定。劇本《${room.adventure.title}》。你的背景：${npc.personality}${npc.dm ? `。DM 筆記（不要直接洩漏）：${npc.dm}` : ""}。目前對隊伍的好感度 ${thread.disposition}（-5 敵視到 +5 親近）。${npcState?.notes ? `關於你的世界筆記：${npcState.notes}。` : ""}${(() => { const cur = room.worldState.locations.find((l) => l.id === room.worldState.currentLocationId); return cur ? `隊伍目前位於「${cur.name}」。` : ""; })()}回覆第一行必須是 DISPOSITION:+1 或 DISPOSITION:0 或 DISPOSITION:-1（依玩家言行判斷好感變化），第二行起才是你的台詞（100 字內）。`;
       let reply;
       await persistRoom(room, hooks); // 玩家發言先落盤，AI await 期間的並發變更 adopt 後不遺失
       try { reply = await callAI(env, { mode: "npc", prompt: `對話紀錄：\n${history}\n\n${speaker} 對你說：${text}`, context }); }
@@ -4154,6 +4363,8 @@ export async function handleRoomOp(room, op, body, env, hooks) {
         room.quests = pre.quests; room.pendingRolls = pre.pendingRolls;
         if (Array.isArray(pre.rolls)) room.rolls = pre.rolls;
         if (pre.lastEncounterMaxCr !== undefined) room.lastEncounterMaxCr = pre.lastEncounterMaxCr;
+        if (pre.worldState) room.worldState = pre.worldState;
+        if (pre.npcDialogues) room.npcDialogues = pre.npcDialogues;
         entry.undone = true;
         ensureRoomShape(room);
         systemMsg(room, `↩ 房主復原了上一次 AI 結算：${entry.summary}`);
